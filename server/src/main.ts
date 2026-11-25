@@ -2,12 +2,22 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEnvFile } from 'node:process';
 import { abrirBanco } from './banco.js';
 import { Barramento } from './eventos.js';
-import { Cache } from './fontes.js';
-import { areas, coluna, monitorarLinear, type EstadoLinear } from './linear.js';
+import { Cache, orca as cli } from './fontes.js';
+import { areas, coluna, criarTarefa, labelPessoal, monitorarLinear, type EstadoLinear } from './linear.js';
 import { monitorarOrca, type EstadoOrca } from './orca.js';
 import { filaDecisao } from './decisoes.js';
+import { ConflitoFoco, Foco } from './foco.js';
+import { lerCorpo, RequisicaoInvalida } from './http.js';
+import { monitorarBrain } from './brain.js';
+
+try {
+  loadEnvFile();
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+}
 import { rotas, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
@@ -27,17 +37,27 @@ const db = abrirBanco();
 const eventos = new Barramento(db);
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
+const brain = new Cache(db, eventos, 'brain', null);
+const foco = new Foco(db, eventos);
+const acoesFoco = {
+  [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
+  [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
+} as const;
+let criandoPessoal = false;
 function snapshot(): EstadoPainel {
+  const totais = foco.totais();
   return {
     ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor,
+    foco_ativo: foco.ativa(), foco_hoje_s: totais.hoje_s,
     agents: orca.valor.agents,
     decisoes: filaDecisao(linear.valor.issues, orca.valor),
     tarefas: linear.valor.issues.map(issue => ({
-      ...issue, coluna_painel: coluna(issue),
+      ...issue, coluna_painel: coluna(issue), foco_total_s: (totais.porTarefa.get(issue.id) ?? 0) +
+        (totais.porTarefa.get(issue.identificador) ?? 0),
       agent_ativo: orca.valor.agents.find(agent =>
         agent.estado === 'working' && [issue.id, issue.identificador].includes(agent.tarefa_id ?? '')) ?? null,
     })),
-    saude: { ...estado.saude, linear: linear.saude, orca: orca.saude },
+    saude: { linear: linear.saude, orca: orca.saude, brain: brain.saude },
   };
 }
 const server = createServer(async (req, res) => {
@@ -59,6 +79,50 @@ const server = createServer(async (req, res) => {
       if (req.method === 'GET' && path === rotas.eventos) {
         return eventos.conectar(res, Number(req.headers['last-event-id'] ?? searchParams.get('desde') ?? eventos.cursor));
       }
+      if (req.method === 'GET' && path === rotas.foco) return json(200, foco.ativa());
+      if (req.method === 'POST' && path === rotas.iniciarFoco) {
+        const { tarefa_id, tipo, duracao_planejada_s, mover_para_em_andamento } = await lerCorpo(req);
+        const issue = linear.valor.issues.find(item => item.id === tarefa_id || item.identificador === tarefa_id);
+        if (!issue || issue.arquivada) return json(404, { erro: 'Tarefa Linear indisponível.' });
+        if (tipo !== undefined && tipo !== 'pomodoro' && tipo !== 'livre' ||
+            duracao_planejada_s !== undefined && (typeof duracao_planejada_s !== 'number' ||
+              !Number.isInteger(duracao_planejada_s) || duracao_planejada_s <= 0 || duracao_planejada_s > 86400) ||
+            mover_para_em_andamento !== undefined && typeof mover_para_em_andamento !== 'boolean') {
+          return json(400, { erro: 'Parâmetros de foco inválidos.' });
+        }
+        return json(201, foco.iniciar({ tarefa_id: issue.id, tipo, duracao_planejada_s },
+          mover_para_em_andamento && issue.estado === 'Todo' ? issue.identificador : undefined));
+      }
+      if (req.method === 'POST' && Object.hasOwn(acoesFoco, path)) {
+        const { id, nota } = await lerCorpo(req);
+        if (typeof id !== 'string' || nota !== undefined && (typeof nota !== 'string' || nota.length > 500)) {
+          return json(400, { erro: 'Parâmetros de foco inválidos.' });
+        }
+        return json(200, foco.transicionar(id, acoesFoco[path as keyof typeof acoesFoco], nota as string | undefined));
+      }
+      if (req.method === 'POST' && path === rotas.tarefaPessoal) {
+        const { titulo, descricao } = await lerCorpo(req);
+        if (typeof titulo !== 'string' || !titulo.trim() || titulo.length > 250 ||
+            descricao !== undefined && (typeof descricao !== 'string' || descricao.length > 10000)) {
+          return json(400, { erro: 'Preencha um título válido e confira a descrição.' });
+        }
+        if (criandoPessoal) return json(409, { erro: 'Já existe uma criação de tarefa em andamento.' });
+        if (linear.valor.labels && !linear.valor.labels.includes(labelPessoal())) {
+          return json(503, { erro: 'A label de tarefas pessoais precisa ser configurada no time OCE.' });
+        }
+        criandoPessoal = true;
+        try {
+          const issue = await criarTarefa(titulo.trim(), descricao ?? '');
+          const issues = [...linear.valor.issues.filter(item => item.id !== issue.id), issue];
+          issues.sort((a, b) => a.id.localeCompare(b.id));
+          linear.atualizar({ ...linear.valor, issues }, 'tarefa.mudou');
+          return json(201, { ...issue, coluna_painel: coluna(issue) });
+        } catch {
+          return json(503, { erro: 'Não foi possível confirmar a criação. Confira o Linear antes de tentar novamente.' });
+        } finally {
+          criandoPessoal = false;
+        }
+      }
       return json(404, { erro: 'Rota indisponível.' });
     }
     const file = resolve(staticRoot, '.' + decodeURIComponent(path === '/' ? '/index.html' : path));
@@ -69,11 +133,16 @@ const server = createServer(async (req, res) => {
     if (!buffer) return json(404, { erro: 'Arquivo indisponível.' });
     res.writeHead(200, { 'Content-Type': mime[extname(file)]! });
     res.end(buffer);
-  } catch {
-    json(400, { erro: 'Requisição inválida.' });
+  } catch (error) {
+    if (error instanceof ConflitoFoco) return json(409, { erro: error.message });
+    if (error instanceof RequisicaoInvalida || error instanceof SyntaxError || error instanceof URIError) {
+      return json(400, { erro: 'Requisição inválida.' });
+    }
+    json(500, { erro: 'Falha interna do painel.' });
   }
 });
 server.listen(4411, '127.0.0.1', () => {
-  monitorarLinear(linear);
+  monitorarLinear(linear, cli, () => foco.sincronizarLinear(cli));
   monitorarOrca(orca);
+  monitorarBrain(brain);
 });

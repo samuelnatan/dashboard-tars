@@ -57,12 +57,12 @@ export class Cache<T> {
     });
   }
 
-  monitorar(ms: number, ler: () => Promise<void>, aviso: string) {
+  monitorar(ms: number, ler: () => Promise<void | string>, aviso: string) {
     let intervalo = ms;
     const poll = async () => {
       try {
-        await ler();
-        this.sinalizar({ estado: 'ok', aviso: null });
+        const avisoLeitura = await ler();
+        this.sinalizar(avisoLeitura ? { estado: 'atrasado', aviso: avisoLeitura } : { estado: 'ok', aviso: null });
         intervalo = ms;
       } catch {
         this.sinalizar({ estado: 'erro', aviso });

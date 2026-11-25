@@ -11,6 +11,12 @@ export const areas: Area[] = [
   { id: 'pessoal', nome: 'Pessoal', projetos_linear: [] },
 ];
 const dia = 86400_000;
+export const labelPessoal = () => process.env.PAINEL_LABEL_PESSOAL || 'pessoal';
+export const labelGate = () => process.env.PAINEL_LABEL_GATE || 'gate-samuel';
+export function avisoLabels(labels: string[]): string | undefined {
+  const ausentes = [labelPessoal(), labelGate()].filter(label => !labels.includes(label));
+  return ausentes.length ? 'Configure as labels no Linear (OCE): ' + ausentes.join(', ') + '.' : undefined;
+}
 const area = (nome = ''): AreaId =>
   areas.find(item => item.projetos_linear.some(prefixo => nome.startsWith(prefixo + ' ')))?.id ?? 'pessoal';
 
@@ -23,6 +29,7 @@ export interface Issue extends Tarefa {
 export interface EstadoLinear {
   issues: Issue[];
   projetos: Projeto[];
+  labels?: string[];
 }
 
 export function mapearIssue(item: Linha, bloqueada_por: string[] = []): Issue {
@@ -34,7 +41,7 @@ export function mapearIssue(item: Linha, bloqueada_por: string[] = []): Issue {
   return {
     id: item.id, identificador: item.identifier, titulo: item.title, descricao: item.description ?? '',
     url: item.url, estado: item.state?.name ?? '', projeto_id: item.project?.id ?? null,
-    area_id: labels.includes('pessoal') ? 'pessoal' : area(item.project?.name),
+    area_id: labels.includes(labelPessoal()) ? 'pessoal' : area(item.project?.name),
     prioridade: item.priority ?? 0, prazo: item.dueDate ?? null, labels, responsavel,
     relacoes: { bloqueada_por }, coluna_painel: null, agent_ativo: null, foco_total_s: 0,
     atualizada_em: item.updatedAt, criada_em: item.createdAt ?? item.updatedAt,
@@ -48,18 +55,19 @@ export function coluna(issue: Issue, agora = Date.now()): Tarefa['coluna_painel'
   if (issue.arquivada) return null;
   if (issue.estado === 'Done') return agora - Date.parse(issue.concluida_em ?? issue.atualizada_em) <= 7 * dia ? 'feito' : null;
   if (['Canceled', 'Duplicate'].includes(issue.estado)) return null;
-  if (issue.relacoes.bloqueada_por.length || issue.labels.includes('gate-samuel') || issue.estado === 'Blocked') return 'em_espera';
-  if (issue.estado === 'Todo' && issue.labels.includes('pessoal')) return 'a_fazer';
+  if (issue.relacoes.bloqueada_por.length || issue.labels.includes(labelGate()) || issue.estado === 'Blocked') return 'em_espera';
+  if (issue.estado === 'Todo' && issue.labels.includes(labelPessoal())) return 'a_fazer';
   if (agora - Date.parse(issue.atualizada_em) > 5 * dia) return 'em_espera';
   if (issue.estado === 'In Progress') return 'em_andamento';
   if (['Todo', 'Backlog'].includes(issue.estado) && issue.minha && issue.prioridade >= 1 && issue.prioridade <= 3) return 'a_fazer';
   return null;
 }
 
-export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca) {
+export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca, sincronizar = async () => {}) {
   let ultimaCarga = 0;
   let ultimaLeitura = 0;
   cache.monitorar(30000, async () => {
+    await sincronizar();
     const agora = Date.now();
     const completa = agora - ultimaCarga >= 600000;
     const resposta = await cli('linear', 'list-issues', '--team', 'OCE', '--order-by', 'updatedAt',
@@ -85,15 +93,20 @@ export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca) {
       issues.set(item.id, mapearIssue(item, bloqueadores));
     }
     let projetos = cache.valor.projetos;
+    const labels = lista((await cli('linear', 'team', 'labels', '--team', 'OCE')).labels).map(label => String(label.name)).sort();
     if (completa) {
       const resposta = await cli('linear', 'project', 'list');
       if (resposta.truncated || resposta.meta?.partial) throw new Error('Projetos incompletos.');
       projetos = lista(resposta.projects).map(item => ({ id: item.id, nome: item.name, area_id: area(item.name) }))
         .sort((a, b) => a.id.localeCompare(b.id));
     }
-    cache.atualizar({ issues: [...issues.values()].sort((a, b) => a.id.localeCompare(b.id)), projetos }, 'tarefa.mudou');
+    for (const issue of cache.valor.issues) {
+      if (!anteriores.has(issue.id) && !issues.has(issue.id)) issues.set(issue.id, issue);
+    }
+    cache.atualizar({ issues: [...issues.values()].sort((a, b) => a.id.localeCompare(b.id)), projetos, labels }, 'tarefa.mudou');
     ultimaLeitura = agora;
     if (completa) ultimaCarga = agora;
+    return avisoLabels(labels);
   }, 'Linear indisponível. Exibindo a última sincronização.');
 }
 
@@ -103,7 +116,7 @@ export async function criarTarefa(titulo: string, descricao: string, cli: Cli = 
     const arquivo = join(pasta, 'descricao.md');
     await writeFile(arquivo, descricao);
     const resposta = await cli('linear', 'save-issue', '--team', 'OCE', '--title=' + titulo,
-      '--body-file', arquivo, '--state', 'Todo', '--label', 'pessoal', '--assignee', 'me');
+      '--body-file', arquivo, '--state', 'Todo', '--label=' + labelPessoal(), '--assignee', 'me');
     return mapearIssue(resposta.issue);
   } finally {
     await rm(pasta, { recursive: true, force: true });

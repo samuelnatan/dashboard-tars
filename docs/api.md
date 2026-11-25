@@ -28,5 +28,11 @@ Erros JSON contêm `erro`. Uma transição de foco incompatível com a
 sessão atual retorna 409. Ao iniciar foco,
 `mover_para_em_andamento: true` pede a mudança de estado no Linear.
 
-O primeiro PR implementa saúde e snapshot inicial. As demais rotas
-são parte do contrato da versão e chegam nos PRs seguintes.
+O início de foco retorna 201. Se o usuário solicitar a mudança no
+Linear, o servidor registra o pedido no SQLite e tenta aplicá-lo na
+sincronização seguinte, enquanto a tarefa estiver em `Todo`.
+
+O aceite com o Linear ao vivo depende das labels `pessoal` e
+`gate-samuel` no time OCE. Para usar nomes diferentes, configure
+`PAINEL_LABEL_PESSOAL` e `PAINEL_LABEL_GATE` no arquivo `.env`.
+A saúde do Linear avisa quando faltam labels.
