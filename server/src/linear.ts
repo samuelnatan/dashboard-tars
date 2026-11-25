@@ -15,6 +15,7 @@ const area = (nome = ''): AreaId =>
   areas.find(item => item.projetos_linear.some(prefixo => nome.startsWith(prefixo + ' ')))?.id ?? 'pessoal';
 
 export interface Issue extends Tarefa {
+  criada_em: string;
   concluida_em: string | null;
   minha: boolean;
   arquivada: boolean;
@@ -36,7 +37,8 @@ export function mapearIssue(item: Linha, bloqueada_por: string[] = []): Issue {
     area_id: labels.includes('pessoal') ? 'pessoal' : area(item.project?.name),
     prioridade: item.priority ?? 0, prazo: item.dueDate ?? null, labels, responsavel,
     relacoes: { bloqueada_por }, coluna_painel: null, agent_ativo: null, foco_total_s: 0,
-    atualizada_em: item.updatedAt, concluida_em: item.completedAt ?? null,
+    atualizada_em: item.updatedAt, criada_em: item.createdAt ?? item.updatedAt,
+    concluida_em: item.completedAt ?? null,
     minha: responsavel?.toLowerCase() === (process.env.PAINEL_LINEAR_RESPONSAVEL || 'samuelnatanr').toLowerCase(),
     arquivada: Boolean(item.archivedAt),
   };

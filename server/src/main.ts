@@ -7,6 +7,7 @@ import { Barramento } from './eventos.js';
 import { Cache } from './fontes.js';
 import { areas, coluna, monitorarLinear, type EstadoLinear } from './linear.js';
 import { monitorarOrca, type EstadoOrca } from './orca.js';
+import { filaDecisao } from './decisoes.js';
 import { rotas, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
@@ -30,6 +31,7 @@ function snapshot(): EstadoPainel {
   return {
     ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor,
     agents: orca.valor.agents,
+    decisoes: filaDecisao(linear.valor.issues, orca.valor),
     tarefas: linear.valor.issues.map(issue => ({
       ...issue, coluna_painel: coluna(issue),
       agent_ativo: orca.valor.agents.find(agent =>

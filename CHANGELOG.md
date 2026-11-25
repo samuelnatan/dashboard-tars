@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ### Added
 
+- Fila da Home com portões do Linear, perguntas de bots e workers bloqueados (OCE-26).
+
 - Agents e bots do Orca com estado em tempo real e vínculo a tarefas (OCE-25).
 
 - Sincronização incremental das issues e dos projetos do Linear com cache local (OCE-24).
