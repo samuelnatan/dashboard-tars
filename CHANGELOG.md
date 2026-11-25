@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ### Added
 
+- Interface da Home / Foco em `web/` (Vite + React + TypeScript): tema escuro com acento verde-limão a partir da referência 01 (OCE-30), kanban pessoal com selo de agent e criação de tarefa pessoal (OCE-27), pomodoro ligado a uma tarefa com notificação do navegador e foco acumulado (OCE-28) e bloco "Precisa de você" com Agents ao vivo e Atividade (OCE-26). Fala com o servidor por REST e SSE; com `?dados=mock`, usa dados de exemplo.
+
 - Lockfile da raiz para reproduzir a instalação dos workspaces do servidor e da Home (OCE-22).
 
 - Atualizações do Linear e do Orca com polling independente e a label `blocked` para decisões (OCE-24, OCE-25, OCE-26).

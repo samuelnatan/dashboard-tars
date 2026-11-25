@@ -1,0 +1,105 @@
+/*
+ * Tokens do Dashboard TARS (OCE-30), a partir da referência 01
+ * (docs/referencias/ref-01-dark-verde-neon.png): quase preto levemente
+ * esverdeado, cartões um degrau acima, acento verde-limão só para ação
+ * primária, seleção e "ao vivo". Vermelho fica reservado para "precisa de você".
+ */
+:root {
+  color-scheme: dark;
+
+  /* Superfícies (neutros puxados para o matiz do acento, 0.005–0.012 de croma) */
+  --fundo: oklch(0.155 0.006 125);
+  --superficie-1: oklch(0.185 0.007 125); /* navegação e trilho lateral */
+  --superficie-2: oklch(0.215 0.008 125); /* cartões */
+  --superficie-3: oklch(0.255 0.009 125); /* hover, campos, cartão dentro de coluna */
+  --superficie-4: oklch(0.3 0.01 125); /* ativo/pressionado */
+  --borda: oklch(0.3 0.01 125);
+  --borda-forte: oklch(0.38 0.012 125);
+
+  /* Tinta: contraste AA conferido contra --superficie-2 */
+  --tinta: oklch(0.965 0.006 125); /* ~15:1 */
+  --tinta-2: oklch(0.83 0.01 125); /* ~10:1 */
+  --tinta-3: oklch(0.7 0.012 125); /* ~6:1, mínimo para texto */
+  --tinta-desligada: oklch(0.55 0.01 125); /* só ícones/estados desabilitados */
+
+  /* Acento verde-limão */
+  --acento: oklch(0.9 0.19 124);
+  --acento-hover: oklch(0.94 0.17 124);
+  --acento-tinta: oklch(0.2 0.04 124); /* texto sobre o acento */
+  --acento-suave: oklch(0.9 0.19 124 / 0.12);
+  --acento-trilho: oklch(0.38 0.08 124); /* trilho do anel do pomodoro (mesma rampa) */
+  --acento-texto: oklch(0.88 0.17 124); /* acento usado como texto sobre superfícies */
+
+  /* Estados (sempre com ícone e rótulo, nunca só cor) */
+  --perigo: oklch(0.7 0.17 25);
+  --perigo-suave: oklch(0.7 0.17 25 / 0.14);
+  --alerta: oklch(0.84 0.14 80);
+  --alerta-suave: oklch(0.84 0.14 80 / 0.14);
+  --info: oklch(0.76 0.11 245);
+  --ok: var(--acento);
+
+  /* Áreas: paleta categórica validada (dataviz, modo escuro, 4 slots, ΔE CVD ≥ 8.4) */
+  --area-canais: #3987e5;
+  --area-lowticket: #d95926;
+  --area-engenharia: #199e70;
+  --area-pessoal: #c98500;
+
+  /* Tipografia: uma família, escala 1.2 fixa em rem */
+  --fonte: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --t-xs: 0.75rem;
+  --t-sm: 0.8125rem;
+  --t-md: 0.875rem;
+  --t-lg: 1rem;
+  --t-xl: 1.25rem;
+  --t-2xl: 1.5rem;
+  --t-3xl: 2rem;
+  --t-kpi: 2.25rem;
+  --t-cronometro: 2.875rem;
+  --t-cronometro-grande: 6rem;
+
+  /* Espaço (4px) */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 20px;
+  --e-6: 24px;
+  --e-8: 32px;
+  --e-10: 40px;
+
+  --raio-sm: 8px;
+  --raio-md: 12px;
+  --raio-lg: 16px;
+  --raio-pilula: 999px;
+
+  --sombra-elevada: 0 12px 32px oklch(0 0 0 / 0.45);
+  --anel-foco: 0 0 0 2px var(--fundo), 0 0 0 4px var(--acento);
+
+  /* Movimento: curto e com saída exponencial */
+  --curva-saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-rapida: 120ms;
+  --dur-media: 200ms;
+
+  /* Camadas */
+  --z-pegajoso: 10;
+  --z-popover: 20;
+  --z-aviso: 40;
+
+  --largura-nav: 224px;
+  --largura-trilho: 320px;
+  --altura-topo: 60px;
+}
+
+@media (max-width: 1439px) {
+  :root {
+    --largura-nav: 72px;
+    --largura-trilho: 300px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-rapida: 0ms;
+    --dur-media: 0ms;
+  }
+}
