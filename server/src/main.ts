@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { abrirBanco } from './banco.js';
+import { Barramento } from './eventos.js';
 import { rotas, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
@@ -17,13 +19,15 @@ const mime: Record<string, string> = {
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
 };
 const origin = 'http://127.0.0.1:4411';
+const db = abrirBanco();
+const eventos = new Barramento(db);
 const server = createServer(async (req, res) => {
   const json = (status: number, data: unknown) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(data));
   };
   try {
-    const path = new URL(req.url ?? '/', origin).pathname;
+    const { pathname: path, searchParams } = new URL(req.url ?? '/', origin);
     if (path.startsWith('/api/')) {
       if (req.method === 'POST' && (
         req.headers['x-painel'] !== '1' ||
@@ -31,7 +35,11 @@ const server = createServer(async (req, res) => {
         req.headers['content-type']?.split(';')[0] !== 'application/json'
       )) return json(403, { erro: 'Requisição de escrita recusada.' });
       if (req.method === 'GET' && path === rotas.saude) return json(200, estado.saude);
-      if (req.method === 'GET' && path === rotas.estado) return json(200, estado);
+      if (req.method === 'GET' && path === rotas.estado) return json(200, { ...estado, evento_id: eventos.cursor });
+      if (req.method === 'GET' && path === rotas.atividade) return json(200, eventos.recentes());
+      if (req.method === 'GET' && path === rotas.eventos) {
+        return eventos.conectar(res, Number(req.headers['last-event-id'] ?? searchParams.get('desde') ?? eventos.cursor));
+      }
       return json(404, { erro: 'Rota indisponível.' });
     }
     const file = resolve(staticRoot, '.' + decodeURIComponent(path === '/' ? '/index.html' : path));
