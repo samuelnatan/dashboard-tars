@@ -66,7 +66,7 @@ export class Barramento {
     const enviar = (evento: Evento) => {
       escrever(`id: ${evento.id}\nevent: ${evento.tipo}\ndata: ${JSON.stringify(evento)}\n\n`);
     };
-    escrever(': conectado\n\n');
+    escrever('retry: 3000\n: conectado\n\n');
     for (const evento of this.replay(desde)) enviar(evento);
     this.listeners.on('evento', enviar);
     const heartbeat = setInterval(() => escrever(': heartbeat\n\n'), 15000);

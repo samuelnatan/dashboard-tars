@@ -17,7 +17,7 @@ export interface EstadoOrca {
 const normalizarEstado = (estado: unknown): Agent['estado'] => {
   if (estado === 'working' || estado === 'running') return 'working';
   if (estado === 'blocked' || estado === 'waiting_for_input') return 'blocked';
-  if (estado === 'done' || estado === 'completed' || estado === 'failed') return 'done';
+  if (estado === 'done' || estado === 'completed') return 'done';
   return 'idle';
 };
 const data = (valor: unknown): string | null =>
@@ -68,7 +68,13 @@ export function mapearBot(bot: Linha, work: Linha[], items: Linha[]): EstadoOrca
   return { agents, perguntas };
 }
 
-export function monitorarOrca(cache: Cache<EstadoOrca>, cli: Cli = orca) {
+export function monitorarOrca(cache: Cache<EstadoOrca>, executar: Cli = orca) {
+  let fila: Promise<unknown> = Promise.resolve();
+  const cli: Cli = (...args) => {
+    const leitura = fila.then(() => executar(...args));
+    fila = leitura.catch(() => {});
+    return leitura;
+  };
   const nomes = ['TARS', 'HAL', 'STUDIO'];
   const leituras = new Map<string, EstadoOrca>();
   const resultados = new Map<string, boolean>();
@@ -85,16 +91,19 @@ export function monitorarOrca(cache: Cache<EstadoOrca>, cli: Cli = orca) {
     return catalogo;
   }
   function atualizar() {
-    if (resultados.size < nomes.length + 1) return;
+
     const falhas = [...resultados].filter(([, ok]) => !ok).map(([nome]) => nome);
     cache.sinalizar(falhas.length
       ? { estado: 'erro', aviso: `Orca indisponível (${falhas.join(', ')}). Exibindo a última sincronização.` }
-      : { estado: 'ok', aviso: null });
-    if (leituras.size < nomes.length + 1) return;
+      : resultados.size === nomes.length + 1
+        ? { estado: 'ok', aviso: null }
+        : { estado: 'atrasado', aviso: 'Aguardando sincronizacao do Orca.' });
+    if (!leituras.size) return;
     const agents = (leituras.get('workspaces')?.agents ?? []).map(agent => ({ ...agent }));
     const perguntas: PerguntaOrca[] = [];
     for (const nome of nomes) {
-      const leitura = leituras.get(nome)!;
+      const leitura = leituras.get(nome);
+      if (!leitura) continue;
       const porWorkspace = new Map(leitura.agents.filter(agent => agent.workspace)
         .map(agent => [agent.workspace, agent]));
       for (const agent of agents) {
@@ -102,40 +111,40 @@ export function monitorarOrca(cache: Cache<EstadoOrca>, cli: Cli = orca) {
         if (!agent.url && correspondente) agent.url = correspondente.url;
       }
       agents.push(...leitura.agents.filter(agent =>
-        agent.tipo === 'bot' || !agent.workspace || !agents.some(outro => outro.workspace === agent.workspace && outro.estado === agent.estado)));
+        !agents.some(outro => outro.id === agent.id)));
       perguntas.push(...leitura.perguntas);
     }
     const antes = new Map(cache.valor.perguntas.map(item => [item.id, JSON.stringify(item)]));
     const extras = perguntas.filter(item => antes.get(item.id) !== JSON.stringify(item)).map(item => ({
-      fonte: 'orca' as const, tipo: 'agent.pergunta' as const, entidade: 'decisao', entidade_id: item.id, dados: {},
+      fonte: 'orca' as const, tipo: 'agent.pergunta' as const, entidade: 'decisao', entidade_id: item.id, dados: { nome: item.titulo, resumo: 'Pergunta aguardando resposta' },
     }));
     cache.atualizar({
       agents: agents.sort((a, b) => a.id.localeCompare(b.id)),
       perguntas: perguntas.sort((a, b) => a.id.localeCompare(b.id)),
     }, 'agent.estado', extras);
   }
-  function agendarLeitura(nome: string, ler: () => Promise<EstadoOrca>) {
-    agendar(4000, async () => {
+  function agendarLeitura(nome: string, ler: () => Promise<EstadoOrca>, intervalo = 4000, atraso = 0) {
+    agendar(intervalo, async () => {
       leituras.set(nome, await ler());
       resultados.set(nome, true);
       atualizar();
     }, () => {
       resultados.set(nome, false);
       atualizar();
-    });
+    }, atraso);
   }
   agendarLeitura('workspaces', async () => {
     const worktrees = await cli('worktree', 'ps');
     if (worktrees.truncated) throw new Error('Workspaces incompletos.');
     return { agents: agentesWorkspace(lista(worktrees.worktrees)), perguntas: [] };
   });
-  for (const nome of nomes) {
+  for (const [indice, nome] of nomes.entries()) {
     agendarLeitura(nome, async () => {
       const bot = (await bots()).find(item => item.name === nome);
       if (!bot) return { agents: [], perguntas: [] };
       const work = await cli('bot', 'work', 'list', '--bot', nome);
       const items = await cli('bot', 'item', 'list', '--bot', nome, '--limit', '100');
       return mapearBot(bot, lista(work.items), lista(items.items));
-    });
+    }, 24000, 1500 + indice * 7000);
   }
 }

@@ -34,8 +34,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run lint --workspaces --if-present
-      - run: npm run test --workspaces --if-present
       - run: npm run build
   segredos:
     name: Gitleaks
@@ -48,3 +46,23 @@ jobs:
       - run: go install github.com/zricethezav/gitleaks/v8@v8.24.3
       - run: |
           "$(go env GOPATH)/bin/gitleaks" git --redact=100 --no-banner
+
+  web:
+    name: Interface web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        if: hashFiles('web/package.json') != ''
+        with:
+          node-version: 22
+          cache: npm
+      - if: hashFiles('web/package.json') != ''
+        run: |
+          npm ci
+          npm run lint --workspace web
+          npm run typecheck --workspace web
+          npm run test --workspace web
+          npm run build --workspace web

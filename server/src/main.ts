@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -44,6 +45,7 @@ const acoesFoco = {
   [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
 } as const;
 let criandoPessoal = false;
+db.exec('CREATE TABLE IF NOT EXISTS tarefa_pendente (chave TEXT PRIMARY KEY, id TEXT NOT NULL)');
 function snapshot(): EstadoPainel {
   const totais = foco.totais();
   return {
@@ -60,17 +62,22 @@ function snapshot(): EstadoPainel {
     saude: { linear: linear.saude, orca: orca.saude, brain: brain.saude },
   };
 }
-const server = createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   const json = (status: number, data: unknown) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(data));
   };
+  const host = req.headers.host?.toLowerCase();
+  if (host !== '127.0.0.1:4411' && host !== 'localhost:4411') {
+    return json(403, { erro: 'Host inv?lido.' });
+  }
   try {
+    if (req.url?.startsWith('/api/')) foco.verificar();
     const { pathname: path, searchParams } = new URL(req.url ?? '/', origin);
     if (path.startsWith('/api/')) {
       if (req.method === 'POST' && (
         req.headers['x-painel'] !== '1' ||
-        req.headers.origin !== origin && !(process.argv.includes('--dev') && req.headers.origin === 'http://127.0.0.1:5173') ||
+        req.headers.origin !== 'http://' + host && !(process.argv.includes('--dev') && req.headers.origin === 'http://127.0.0.1:5173') ||
         req.headers['content-type']?.split(';')[0] !== 'application/json'
       )) return json(403, { erro: 'Requisição de escrita recusada.' });
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
@@ -112,10 +119,14 @@ const server = createServer(async (req, res) => {
         }
         criandoPessoal = true;
         try {
-          const issue = await criarTarefa(titulo.trim(), descricao ?? '');
+          const chave = createHash('sha256').update(JSON.stringify([titulo.trim(), descricao ?? ''])).digest('hex');
+          db.prepare('INSERT OR IGNORE INTO tarefa_pendente VALUES (?, ?)').run(chave, randomUUID());
+          const writeId = String(db.prepare('SELECT id FROM tarefa_pendente WHERE chave = ?').get(chave)?.id);
+          const issue = await criarTarefa(titulo.trim(), descricao ?? '', cli, writeId);
           const issues = [...linear.valor.issues.filter(item => item.id !== issue.id), issue];
           issues.sort((a, b) => a.id.localeCompare(b.id));
           linear.atualizar({ ...linear.valor, issues }, 'tarefa.mudou');
+          db.prepare('DELETE FROM tarefa_pendente WHERE chave = ?').run(chave);
           return json(201, { ...issue, coluna_painel: coluna(issue) });
         } catch {
           return json(503, { erro: 'Não foi possível confirmar a criação. Confira o Linear antes de tentar novamente.' });
@@ -141,7 +152,11 @@ const server = createServer(async (req, res) => {
     json(500, { erro: 'Falha interna do painel.' });
   }
 });
-server.listen(4411, '127.0.0.1', () => {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(4411, '127.0.0.1', () => {
+  foco.verificar(true);
+  setInterval(() => {
+    try { foco.verificar(); } catch { /* O proximo ciclo tenta novamente. */ }
+  }, 5000).unref();
   monitorarLinear(linear, cli, () => foco.sincronizarLinear(cli));
   monitorarOrca(orca);
   monitorarBrain(brain);

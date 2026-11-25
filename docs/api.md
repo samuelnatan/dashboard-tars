@@ -41,3 +41,8 @@ A saúde do Linear avisa quando faltam labels.
 Links de perguntas de itens locais abrem o bot correspondente no
 Orca. A seleção do item ocorre dentro do app. Workers associados a
 bots também têm link para o bot.
+
+Os totais `foco_hoje_s` e `Tarefa.foco_total_s` somam apenas
+sessões encerradas e contabilizáveis. A interface soma o tempo
+da sessão aberta para exibir o total em tempo real. Eventos da
+atividade incluem os campos `dados.nome` e `dados.resumo`.

@@ -10,7 +10,7 @@ export type Cli = (...args: string[]) => Promise<Linha>;
 export const orca: Cli = async (...args) => {
   const arquivo = process.env.PAINEL_ORCA || (process.platform === 'win32' ? 'orca.exe' : 'orca');
   const { stdout } = await promisify(execFile)(arquivo, [...args, '--json'], {
-    timeout: 30000, maxBuffer: 24 * 1024 * 1024, windowsHide: true,
+    timeout: 30000, maxBuffer: 12 * 1024 * 1024, windowsHide: true,
   });
   const resposta = JSON.parse(stdout);
   if (resposta.ok !== true || !resposta.result) throw new Error('Falha na CLI do Orca.');
@@ -24,7 +24,7 @@ export function lista(valor: unknown): Linha[] {
   return valor;
 }
 
-export function agendar(ms: number, ler: () => Promise<void>, falhou: () => void) {
+export function agendar(ms: number, ler: () => Promise<void>, falhou: () => void | Promise<void>, atraso = 0) {
   let intervalo = ms;
   const poll = async () => {
     const inicio = Date.now();
@@ -32,12 +32,12 @@ export function agendar(ms: number, ler: () => Promise<void>, falhou: () => void
       await ler();
       intervalo = ms;
     } catch {
-      falhou();
+      try { await falhou(); } catch { /* O pr?ximo ciclo recupera o monitor. */ }
       intervalo = Math.min(intervalo * 2, ms * 2);
     }
     setTimeout(poll, Math.max(500, intervalo - (Date.now() - inicio))).unref();
   };
-  void poll();
+  setTimeout(poll, atraso).unref();
 }
 
 type Fonte = 'linear' | 'orca' | 'brain';
@@ -57,7 +57,8 @@ export class Cache<T> {
     const publicados = transacao(this.db, () => {
       this.db.prepare('INSERT OR REPLACE INTO cache VALUES (?, ?)').run(this.fonte, payload);
       return [
-        this.eventos.registrar({ fonte: this.fonte, tipo, entidade: this.fonte, entidade_id: this.fonte, dados: {} }),
+        this.eventos.registrar({ fonte: this.fonte, tipo, entidade: this.fonte, entidade_id: this.fonte,
+          dados: { nome: this.fonte, resumo: 'Dados atualizados' } }),
         ...extras.map(extra => this.eventos.registrar(extra)),
       ];
     });
@@ -69,7 +70,7 @@ export class Cache<T> {
     if (this.saude.estado === saude.estado && this.saude.aviso === saude.aviso) return;
     this.saude = saude;
     this.eventos.emitir({
-      fonte: this.fonte, tipo: 'fonte.saude', entidade: 'fonte', entidade_id: this.fonte, dados: { ...saude },
+      fonte: this.fonte, tipo: 'fonte.saude', entidade: 'fonte', entidade_id: this.fonte, dados: { ...saude, nome: this.fonte, resumo: saude.aviso ?? 'Fonte sincronizada' },
     });
   }
 

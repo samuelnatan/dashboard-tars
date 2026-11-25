@@ -35,7 +35,7 @@ test('cria tarefa pessoal no Linear com argumentos e arquivo de descrição', as
   const tarefa = await criarTarefa('Revisar manhã', 'Texto de teste', async (...args) => {
     assert.deepEqual(args.slice(0, 5), ['linear', 'save-issue', '--team', 'OCE', '--title=Revisar manhã']);
     assert.equal(await readFile(args[6]!, 'utf8'), 'Texto de teste');
-    assert.deepEqual(args.slice(7), ['--state', 'Todo', '--label=pessoal', '--assignee', 'me']);
+    assert.deepEqual(args.slice(7, 13), ['--state', 'Todo', '--label=pessoal', '--assignee', 'me']);
     return { issue: base };
   });
   assert.equal(coluna(tarefa), 'a_fazer');

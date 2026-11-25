@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -79,12 +80,27 @@ export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca, sin
   cache.monitorar(30000, async () => {
     const agora = Date.now();
     const completa = agora - ultimaCarga >= 600000;
-    const resposta = await cli('linear', 'list-issues', '--team', 'OCE', '--order-by', 'updatedAt',
-      ...(completa ? [] : ['--updated-at', new Date(ultimaLeitura - 1000).toISOString()]));
-    if (resposta.truncated || resposta.meta?.partial) throw new Error('Leitura incompleta.');
+    const filtros = completa
+      ? [['--state', 'open'], ['--state', 'completed', '--updated-at', '-P14D']]
+      : [['--updated-at', new Date(ultimaLeitura - 1000).toISOString()]];
+    const itens: Linha[] = [];
+    for (const filtro of filtros) {
+      const cursores = new Set<string>();
+      let cursor: string | undefined;
+      do {
+        const resposta = await cli('linear', 'list-issues', '--team', 'OCE', '--order-by', 'updatedAt',
+          '--limit', '50', ...filtro, ...(cursor ? ['--cursor', cursor] : []));
+        if (resposta.meta?.partial) throw new Error('Leitura incompleta.');
+        itens.push(...lista(resposta.issues));
+        if (!resposta.truncated && !resposta.meta?.hasMore) break;
+        cursor = resposta.meta?.nextCursor;
+        if (!cursor || cursores.has(cursor)) throw new Error('Cursor Linear inv?lido.');
+        cursores.add(cursor);
+      } while (cursor);
+    }
     const anteriores = new Map(cache.valor.issues.map(issue => [issue.id, issue]));
     const issues = completa ? new Map<string, Issue>() : new Map(anteriores);
-    for (const item of lista(resposta.issues)) {
+    for (const item of itens) {
       const anterior = anteriores.get(item.id);
       if (anterior?.atualizada_em !== item.updatedAt) proximasRelacoes.delete(item.id);
       issues.set(item.id, mapearIssue(item, anterior?.relacoes.bloqueada_por));
@@ -116,10 +132,17 @@ export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca, sin
       (proximasRelacoes.get(issue.id) ?? 0) <= agora);
     for (const issue of candidatas) {
       if (Date.now() - agora > 16000) break;
-      const detalhe = await cli('linear', 'issue', issue.identificador, '--relations');
-      if (detalhe.meta?.partial || detalhe.meta?.sections?.relations?.hasMore) throw new Error('Relações indisponíveis.');
+      let relacoes: Linha[];
+      try {
+        const detalhe = await cli('linear', 'issue', issue.identificador, '--relations');
+        if (detalhe.meta?.partial || detalhe.meta?.sections?.relations?.hasMore) throw new Error('Leitura parcial.');
+        relacoes = lista(detalhe.relations ?? []);
+      } catch {
+        proximasRelacoes.set(issue.id, agora + 60000);
+        continue;
+      }
       proximasRelacoes.set(issue.id, agora + 600000);
-      const bloqueada_por = bloqueadores(lista(detalhe.relations ?? []));
+      const bloqueada_por = bloqueadores(relacoes);
       cache.atualizar({
         ...cache.valor, issues: cache.valor.issues.map(atual =>
           atual.id === issue.id ? { ...atual, relacoes: { bloqueada_por } } : atual),
@@ -130,13 +153,13 @@ export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca, sin
   }, 'Linear indisponível. Exibindo a última sincronização.');
 }
 
-export async function criarTarefa(titulo: string, descricao: string, cli: Cli = orca): Promise<Issue> {
+export async function criarTarefa(titulo: string, descricao: string, cli: Cli = orca, writeId: string = randomUUID()): Promise<Issue> {
   const pasta = await mkdtemp(join(tmpdir(), 'painel-'));
   try {
     const arquivo = join(pasta, 'descricao.md');
     await writeFile(arquivo, descricao);
     const resposta = await cli('linear', 'save-issue', '--team', 'OCE', '--title=' + titulo,
-      '--body-file', arquivo, '--state', 'Todo', '--label=' + labelPessoal(), '--assignee', 'me');
+      '--body-file', arquivo, '--state', 'Todo', '--label=' + labelPessoal(), '--assignee', 'me', '--write-id', writeId);
     return mapearIssue(resposta.issue);
   } finally {
     await rm(pasta, { recursive: true, force: true });
