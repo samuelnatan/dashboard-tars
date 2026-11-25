@@ -22,5 +22,5 @@ test('mapeia pergunta pendente e worker bloqueado nas respostas do bot', () => {
   assert.equal(estado.agents.length, 2);
   assert.equal(estado.agents[0]?.estado, 'blocked');
   assert.deepEqual(estado.perguntas.map(item => item.titulo), ['Aprovar?']);
-  assert.equal(new URL(estado.perguntas[0]!.url!).searchParams.get('item'), 'open');
+  assert.equal(estado.perguntas[0]?.url, 'orca://bot/bot');
 });
