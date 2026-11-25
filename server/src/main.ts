@@ -4,6 +4,8 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abrirBanco } from './banco.js';
 import { Barramento } from './eventos.js';
+import { Cache } from './fontes.js';
+import { areas, coluna, monitorarLinear, type EstadoLinear } from './linear.js';
 import { rotas, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
@@ -21,6 +23,14 @@ const mime: Record<string, string> = {
 const origin = 'http://127.0.0.1:4411';
 const db = abrirBanco();
 const eventos = new Barramento(db);
+const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
+function snapshot(): EstadoPainel {
+  return {
+    ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor,
+    tarefas: linear.valor.issues.map(issue => ({ ...issue, coluna_painel: coluna(issue) })),
+    saude: { ...estado.saude, linear: linear.saude },
+  };
+}
 const server = createServer(async (req, res) => {
   const json = (status: number, data: unknown) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -34,8 +44,8 @@ const server = createServer(async (req, res) => {
         req.headers.origin !== origin && !(process.argv.includes('--dev') && req.headers.origin === 'http://127.0.0.1:5173') ||
         req.headers['content-type']?.split(';')[0] !== 'application/json'
       )) return json(403, { erro: 'Requisição de escrita recusada.' });
-      if (req.method === 'GET' && path === rotas.saude) return json(200, estado.saude);
-      if (req.method === 'GET' && path === rotas.estado) return json(200, { ...estado, evento_id: eventos.cursor });
+      if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
+      if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === rotas.atividade) return json(200, eventos.recentes());
       if (req.method === 'GET' && path === rotas.eventos) {
         return eventos.conectar(res, Number(req.headers['last-event-id'] ?? searchParams.get('desde') ?? eventos.cursor));
@@ -54,4 +64,4 @@ const server = createServer(async (req, res) => {
     json(400, { erro: 'Requisição inválida.' });
   }
 });
-server.listen(4411, '127.0.0.1');
+server.listen(4411, '127.0.0.1', () => monitorarLinear(linear));

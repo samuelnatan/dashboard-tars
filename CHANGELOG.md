@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ### Added
 
+- Sincronização incremental das issues e dos projetos do Linear com cache local (OCE-24).
+
 - Log SQLite e SSE com heartbeat, replay e reset de cursor (OCE-23).
 
 - Servidor local em 127.0.0.1:4411, scripts de início e contrato da Home (OCE-22).
