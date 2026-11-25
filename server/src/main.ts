@@ -6,6 +6,7 @@ import { abrirBanco } from './banco.js';
 import { Barramento } from './eventos.js';
 import { Cache } from './fontes.js';
 import { areas, coluna, monitorarLinear, type EstadoLinear } from './linear.js';
+import { monitorarOrca, type EstadoOrca } from './orca.js';
 import { rotas, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
@@ -24,11 +25,17 @@ const origin = 'http://127.0.0.1:4411';
 const db = abrirBanco();
 const eventos = new Barramento(db);
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
+const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 function snapshot(): EstadoPainel {
   return {
     ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor,
-    tarefas: linear.valor.issues.map(issue => ({ ...issue, coluna_painel: coluna(issue) })),
-    saude: { ...estado.saude, linear: linear.saude },
+    agents: orca.valor.agents,
+    tarefas: linear.valor.issues.map(issue => ({
+      ...issue, coluna_painel: coluna(issue),
+      agent_ativo: orca.valor.agents.find(agent =>
+        agent.estado === 'working' && [issue.id, issue.identificador].includes(agent.tarefa_id ?? '')) ?? null,
+    })),
+    saude: { ...estado.saude, linear: linear.saude, orca: orca.saude },
   };
 }
 const server = createServer(async (req, res) => {
@@ -64,4 +71,7 @@ const server = createServer(async (req, res) => {
     json(400, { erro: 'Requisição inválida.' });
   }
 });
-server.listen(4411, '127.0.0.1', () => monitorarLinear(linear));
+server.listen(4411, '127.0.0.1', () => {
+  monitorarLinear(linear);
+  monitorarOrca(orca);
+});
