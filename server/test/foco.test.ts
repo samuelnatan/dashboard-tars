@@ -30,3 +30,24 @@ test('persiste sessão e pausas, calcula tempo líquido e exclui descarte do tot
   ]);
   db.close();
 });
+
+test('pausa na ultima observacao e encerra no teto planejado', () => {
+  const db = new DatabaseSync(':memory:');
+  const bus = new Barramento(db);
+  let agora = Date.parse('2026-11-25T12:00:00Z');
+  let foco = new Foco(db, bus, () => agora);
+  const { id } = foco.iniciar({ tarefa_id: 'OCE-1', duracao_planejada_s: 10 });
+  agora += 5000;
+  foco.verificar();
+  agora += 60000;
+  foco = new Foco(db, bus, () => agora);
+  foco.verificar(true);
+  assert.equal(foco.ativa()?.foco_liquido_s, 5);
+  assert.equal(foco.totais().hoje_s, 0);
+  foco.transicionar(id, 'retomar');
+  agora += 6000;
+  foco.verificar();
+  assert.equal(foco.ativa(), null);
+  assert.equal(foco.totais().hoje_s, 10);
+  db.close();
+});
