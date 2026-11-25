@@ -6,6 +6,7 @@ import { renderizarApp } from '../teste/renderizar';
 describe('Foco (OCE-28)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 10, 25, 12));
   });
   afterEach(() => {
     vi.useRealTimers();
