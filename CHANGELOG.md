@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ### Added
 
+- CI com lint de Markdown, build, typecheck, testes Node 22 e Gitleaks (OCE-29).
+
 - API de foco offline com pausas, totais e sessões persistentes, e criação de tarefas pessoais (OCE-27, OCE-28).
 
 - Fila da Home com portões do Linear, perguntas de bots e workers bloqueados (OCE-26).
