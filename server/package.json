@@ -1,0 +1,5 @@
+{
+  "name": "@dashboard-tars/server",
+  "private": true,
+  "type": "module"
+}
