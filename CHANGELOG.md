@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ### Added
 
+- Lockfile da raiz para reproduzir a instalação dos workspaces do servidor e da Home (OCE-22).
+
 - Atualizações do Linear e do Orca com polling independente e a label `blocked` para decisões (OCE-24, OCE-25, OCE-26).
 
 - CI com lint de Markdown, build, typecheck, testes Node 22 e Gitleaks (OCE-29).
