@@ -34,6 +34,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run lint --workspaces --if-present
+      - run: npm run test --workspaces --if-present
       - run: npm run build
   segredos:
     name: Gitleaks
