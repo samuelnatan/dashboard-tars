@@ -44,4 +44,5 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: go install github.com/zricethezav/gitleaks/v8@v8.24.3
-      - run: "$(go env GOPATH)/bin/gitleaks" git --redact=100 --no-banner
+      - run: |
+          "$(go env GOPATH)/bin/gitleaks" git --redact=100 --no-banner
