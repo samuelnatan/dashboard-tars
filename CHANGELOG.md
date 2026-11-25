@@ -6,10 +6,14 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-11-25
+
 ### Added
 
 - Guia de contribuição, templates de PR e issues e convenções de formatação.
 - Validação do título de PR e lint de Markdown no GitHub Actions.
 
+[Unreleased]: https://github.com/samuelnatan/dashboard-tars/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/samuelnatan/dashboard-tars/releases/tag/v0.0.1
 [keep-a-changelog]: https://keepachangelog.com/pt-BR/1.1.0/
 [semver]: https://semver.org/lang/pt-BR/
