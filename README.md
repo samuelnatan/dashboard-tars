@@ -2,7 +2,7 @@
 
 Painel operacional do Samuel: foco, tarefas, projetos (Canais YouTube, LowTicket) e agents do Orca em tempo real.
 
-Status: em planejamento. A especificação será publicada em `docs/PRD.md`.
+Status: em planejamento. Especificação: [`docs/PRD.md`](docs/PRD.md).
 
 ## Desenvolvimento
 
