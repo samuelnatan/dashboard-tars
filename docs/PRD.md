@@ -615,7 +615,7 @@ Como a issue nasce no painel, o vínculo pedido → issue é direto, sem adivinh
 │                          └─ SQLite local  dados/painel.db                     │
 │                               (foco, snapshots, eventos, cache, pedidos)      │
 │                                                                              │
-│  Orca app/runtime · gh  (já instalados)                                        
+│  Orca app/runtime · gh  (já instalados)                                      │
 └──────────────────────────────┬───────────────────────────────────────────────┘
                                │ SMB via Tailscale
                      \\100.121.140.3\t\TARS-BRAIN  (share)
