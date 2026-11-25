@@ -17,8 +17,12 @@ export interface Painel {
   estado: EstadoPainel | null;
   atividade: Evento[];
   conexao: Conexao;
+  /** Há mudança avisada pelo stream que ainda não conseguimos ler. */
+  desatualizado: boolean;
   ocupado: boolean;
   aviso: Aviso | null;
+  /** Última sessão encerrada (POST ou evento `foco.concluido`), para iniciar a pausa. */
+  ultimoEncerramento: SessaoFoco | null;
   recarregar: () => void;
   iniciarFoco: (tarefaId: string, moverParaEmAndamento: boolean) => Promise<SessaoFoco | null>;
   acaoFoco: (acao: AcaoFoco) => Promise<SessaoFoco | null>;
@@ -30,49 +34,154 @@ const ContextoPainel = createContext<Painel | null>(null);
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.');
 
-/** Carrega o snapshot, assina o SSE e expõe as ações para a interface. */
+/** Atraso para juntar uma rajada de eventos numa leitura só, e o teto dessa espera. */
+const JUNTAR_MS = 200;
+const ESPERA_MAXIMA_MS = 1000;
+
+/** `dados` de um evento de foco do servidor trazem a sessão inteira. */
+function sessaoDoEvento(e: Evento): SessaoFoco | null {
+  const d = e.dados as Partial<SessaoFoco>;
+  return typeof d.id === 'string' && typeof d.fim === 'string' && typeof d.duracao_planejada_s === 'number' && typeof d.foco_liquido_s === 'number'
+    ? (d as SessaoFoco)
+    : null;
+}
+
+function msAteAmanha(): number {
+  const amanha = new Date();
+  amanha.setHours(24, 0, 1, 0);
+  return amanha.getTime() - Date.now();
+}
+
+/**
+ * Carrega o snapshot, assina o SSE e expõe as ações para a interface.
+ *
+ * Consistência: cada leitura recebe um número de ordem. Uma leitura só é
+ * aplicada se for mais nova que a última aplicada e que a última escrita local
+ * (uma leitura que saiu antes de um POST pode não ver o efeito dele). Um evento
+ * do stream deixa a leitura pendente até um snapshot ser aplicado, com nova
+ * tentativa e aviso de dados desatualizados.
+ */
 export function ProvedorPainel({ fonte, children }: { fonte: FonteDados; children: ReactNode }) {
   const [status, setStatus] = useState<StatusCarga>('carregando');
   const [erroCarga, setErroCarga] = useState<string | null>(null);
   const [estado, setEstado] = useState<EstadoPainel | null>(null);
   const [atividade, setAtividade] = useState<Evento[]>([]);
   const [conexao, setConexao] = useState<Conexao>('conectando');
+  const [desatualizado, setDesatualizado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [ultimoEncerramento, setUltimoEncerramento] = useState<SessaoFoco | null>(null);
   const [tentativa, setTentativa] = useState(0);
-  const sincronizar = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const ordem = useRef({ proxima: 0, aplicada: 0, escrita: 0, cursor: -1, reset: 0, aceitarCursorMenor: false });
+  const sync = useRef({ pendente: false, emVoo: false, desde: 0, falhas: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined });
+  const stream = useRef<{ fechar?: () => void; abrir?: (cursor: number) => void }>({});
+  const escritaEmCurso = useRef(false);
 
   const avisar = useCallback((tipo: Aviso['tipo'], texto: string) => setAviso({ id: Date.now(), tipo, texto }), []);
 
-  const atualizar = useCallback(
-    () =>
-      Promise.all([fonte.carregarEstado(), fonte.carregarAtividade().catch(() => null)]).then(([novo, eventos]) => {
-        setEstado(novo);
-        if (eventos) setAtividade(eventos);
-        return novo;
-      }),
-    [fonte],
+  /** Lê snapshot + atividade e aplica só se ainda for a leitura mais nova. */
+  const ler = useCallback(async (): Promise<EstadoPainel | null> => {
+    const o = ordem.current;
+    const n = ++o.proxima;
+    const reset = o.reset;
+    const [novo, eventos] = await Promise.all([fonte.carregarEstado(), fonte.carregarAtividade().catch(() => null)]);
+    if (reset !== o.reset || n <= o.aplicada || n <= o.escrita) return null;
+    if (novo.evento_id < o.cursor && !o.aceitarCursorMenor) return null;
+    const reancorar = o.aceitarCursorMenor;
+    o.aplicada = n;
+    o.cursor = novo.evento_id;
+    o.aceitarCursorMenor = false;
+    setEstado(novo);
+    if (eventos) setAtividade(eventos);
+    if (reancorar) {
+      stream.current.fechar?.();
+      stream.current.abrir?.(novo.evento_id);
+    }
+    return novo;
+  }, [fonte]);
+
+  const agendar = useCallback(
+    function programar(atraso: number) {
+      const s = sync.current;
+      clearTimeout(s.timer);
+      s.timer = setTimeout(() => {
+        if (s.emVoo) return;
+        s.pendente = false;
+        s.emVoo = true;
+        ler()
+          .then((novo) => {
+            if (!novo) {
+              s.pendente = true;
+              return;
+            }
+            s.falhas = 0;
+            setDesatualizado(false);
+          })
+          .catch(() => {
+            s.pendente = true;
+            s.falhas += 1;
+            setDesatualizado(true);
+          })
+          .finally(() => {
+            s.emVoo = false;
+            if (s.pendente) programar(s.falhas ? Math.min(30_000, 1000 * 2 ** s.falhas) : 0);
+            else s.desde = 0;
+          });
+      }, atraso);
+    },
+    [ler],
+  );
+
+  /** Pede uma leitura: junta rajadas, mas nunca espera mais que ESPERA_MAXIMA_MS. */
+  const pedirLeitura = useCallback(
+    (imediata = false) => {
+      const s = sync.current;
+      s.pendente = true;
+      if (!s.desde) s.desde = Date.now();
+      if (s.emVoo) return; // o finally reagenda
+      if (s.falhas && !imediata) return; // já há nova tentativa agendada com espera
+      const restante = Math.max(0, s.desde + ESPERA_MAXIMA_MS - Date.now());
+      agendar(imediata ? 0 : Math.min(JUNTAR_MS, restante));
+    },
+    [agendar],
   );
 
   // Carga inicial + assinatura do stream.
   useEffect(() => {
     let ativo = true;
-    let fechar: (() => void) | undefined;
-    atualizar()
-      .then((inicial) => {
+    const o = ordem.current;
+    o.cursor = -1;
+    const aoEvento = (evento: Evento) => {
+      if (evento.tipo === 'reset') {
+        // O servidor manda o cursor autoritativo; o snapshot seguinte reancora o stream.
+        o.reset += 1;
+        o.aceitarCursorMenor = true;
+        pedirLeitura(true);
+        return;
+      }
+      if (evento.tipo === 'foco.concluido') {
+        const sessao = sessaoDoEvento(evento);
+        if (sessao) setUltimoEncerramento((atual) => (atual?.id === sessao.id ? atual : sessao));
+      }
+      pedirLeitura();
+    };
+    const abrir = (cursor: number) => {
+      stream.current.fechar = fonte.assinar(cursor, aoEvento, setConexao);
+    };
+    stream.current.abrir = abrir;
+
+    const n = ++o.proxima;
+    Promise.all([fonte.carregarEstado(), fonte.carregarAtividade().catch(() => null)])
+      .then(([inicial, eventos]) => {
         if (!ativo) return;
+        o.aplicada = n;
+        o.cursor = inicial.evento_id;
+        setEstado(inicial);
+        if (eventos) setAtividade(eventos);
         setStatus('pronto');
         setErroCarga(null);
-        fechar = fonte.assinar(
-          inicial.evento_id,
-          (evento) => {
-            // O contrato manda buscar o snapshot de novo a cada evento (docs/api.md).
-            // Agrupamos rajadas para fazer uma leitura só.
-            clearTimeout(sincronizar.current);
-            sincronizar.current = setTimeout(() => void atualizar().catch(() => undefined), evento.tipo === 'reset' ? 0 : 200);
-          },
-          setConexao,
-        );
+        abrir(inicial.evento_id);
       })
       .catch((e: unknown) => {
         if (!ativo) return;
@@ -80,35 +189,63 @@ export function ProvedorPainel({ fonte, children }: { fonte: FonteDados; childre
         setErroCarga(mensagem(e));
         setConexao('fora_do_ar');
       });
+    const s = sync.current;
     return () => {
       ativo = false;
-      fechar?.();
-      clearTimeout(sincronizar.current);
+      stream.current.fechar?.();
+      stream.current = {};
+      clearTimeout(s.timer);
     };
-  }, [fonte, atualizar, tentativa]);
+  }, [fonte, tentativa, pedirLeitura]);
 
+  // Na virada do dia, o "foco hoje" do servidor zera: relê o snapshot.
+  useEffect(() => {
+    if (status !== 'pronto') return;
+    let timer: ReturnType<typeof setTimeout>;
+    const armar = () => {
+      timer = setTimeout(() => {
+        pedirLeitura(true);
+        armar();
+      }, msAteAmanha());
+    };
+    armar();
+    return () => clearTimeout(timer);
+  }, [status, pedirLeitura]);
+
+  /** Executa uma escrita: invalida leituras em voo, aplica a resposta e relê. */
   const executar = useCallback(
     async <T,>(acao: () => Promise<T>, aplicar?: (r: T) => void): Promise<T | null> => {
+      if (escritaEmCurso.current) return null;
+      escritaEmCurso.current = true;
       setOcupado(true);
       try {
         const r = await acao();
+        const o = ordem.current;
+        o.escrita = o.proxima;
         aplicar?.(r);
+        try {
+          if (!(await ler())) pedirLeitura(true);
+        } catch {
+          setDesatualizado(true);
+          pedirLeitura(true);
+        }
         return r;
       } catch (e) {
         avisar('erro', mensagem(e));
+        pedirLeitura(true);
         return null;
       } finally {
+        escritaEmCurso.current = false;
         setOcupado(false);
       }
     },
-    [avisar],
+    [avisar, ler, pedirLeitura],
   );
 
   const iniciarFoco = useCallback(
     (tarefaId: string, mover: boolean) =>
       executar(
         () => fonte.iniciarFoco({ tarefa_id: tarefaId, tipo: 'pomodoro', mover_para_em_andamento: mover }),
-        (sessao) => setEstado((e) => (e ? { ...e, foco_ativo: sessao } : e)),
       ),
     [executar, fonte],
   );
@@ -119,19 +256,9 @@ export function ProvedorPainel({ fonte, children }: { fonte: FonteDados; childre
       if (!focoId) return Promise.resolve(null);
       return executar(
         () => fonte.acaoFoco(acao, focoId),
-        (sessao) =>
-          setEstado((e) => {
-            if (!e) return e;
-            if (!sessao.fim) return { ...e, foco_ativo: sessao };
-            // Sessão encerrada: some da barra; o snapshot seguinte traz os totais.
-            const ganho = sessao.resultado === 'concluida' ? sessao.foco_liquido_s : 0;
-            return {
-              ...e,
-              foco_ativo: null,
-              foco_hoje_s: e.foco_hoje_s + ganho,
-              tarefas: e.tarefas.map((t) => (t.id === sessao.tarefa_id ? { ...t, foco_total_s: t.foco_total_s + ganho } : t)),
-            };
-          }),
+        (sessao) => {
+          if (sessao.resultado === 'concluida') setUltimoEncerramento(sessao);
+        },
       );
     },
     [executar, fonte, focoId],
@@ -157,8 +284,10 @@ export function ProvedorPainel({ fonte, children }: { fonte: FonteDados; childre
       estado,
       atividade,
       conexao,
+      desatualizado,
       ocupado,
       aviso,
+      ultimoEncerramento,
       recarregar: () => {
         setStatus('carregando');
         setTentativa((n) => n + 1);
@@ -168,7 +297,7 @@ export function ProvedorPainel({ fonte, children }: { fonte: FonteDados; childre
       criarTarefaPessoal,
       dispensarAviso: () => setAviso(null),
     }),
-    [fonte.tipo, status, erroCarga, estado, atividade, conexao, ocupado, aviso, iniciarFoco, acaoFoco, criarTarefaPessoal],
+    [fonte.tipo, status, erroCarga, estado, atividade, conexao, desatualizado, ocupado, aviso, ultimoEncerramento, iniciarFoco, acaoFoco, criarTarefaPessoal],
   );
 
   return <ContextoPainel.Provider value={valor}>{children}</ContextoPainel.Provider>;

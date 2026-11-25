@@ -114,7 +114,7 @@ export function criarFonteMock(opcoes: OpcoesMock = {}): FonteDados {
         resultado: null,
         nota: null,
       };
-      if (pedido.mover_para_em_andamento && (tarefa.estado === 'Todo' || tarefa.estado === 'Backlog')) {
+      if (pedido.mover_para_em_andamento && tarefa.estado === 'Todo') {
         tarefa.estado = 'In Progress';
         tarefa.coluna_painel = 'em_andamento';
         tarefa.atualizada_em = sessao.inicio;
@@ -122,7 +122,7 @@ export function criarFonteMock(opcoes: OpcoesMock = {}): FonteDados {
       }
       estado.foco_ativo = sessao;
       salvarFoco();
-      emitir('foco.iniciado', 'sessao_foco', sessao.id, { tarefa_id: tarefa.id, resumo: `Foco iniciado em ${tarefa.identificador}` });
+      emitir('foco.iniciado', 'foco', sessao.id, { ...sessao, nome: tarefa.identificador, resumo: `Foco iniciado em ${tarefa.identificador}` });
       return responder(sessao);
     },
 
@@ -160,7 +160,7 @@ export function criarFonteMock(opcoes: OpcoesMock = {}): FonteDados {
         estado.foco_ativo = null;
       }
       salvarFoco();
-      emitir(tipoEvento[acao], 'sessao_foco', sessao.id, { tarefa_id: sessao.tarefa_id, foco_liquido_s: sessao.foco_liquido_s });
+      emitir(tipoEvento[acao], 'foco', sessao.id, { ...sessao, nome: sessao.tarefa_id });
       return responder(sessao);
     },
 

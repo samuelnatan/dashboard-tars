@@ -11,7 +11,11 @@ function digitando(alvo: EventTarget | null): boolean {
  * Atalhos do PRD §3.1: `g h` Home, `g f` Foco, `f` focar na tarefa selecionada,
  * `espaço` pausa/retoma o foco.
  */
-export function useAtalhos(alternarPausa: () => void) {
+/**
+ * `alternarPausa` devolve `true` quando o atalho tem dono (há sessão); só então
+ * o padrão do Espaço (rolar a página) é cancelado.
+ */
+export function useAtalhos(alternarPausa: () => boolean) {
   useEffect(() => {
     let prefixoG = 0;
     const aoTeclar = (e: KeyboardEvent) => {
@@ -41,8 +45,9 @@ export function useAtalhos(alternarPausa: () => void) {
         // Espaço num botão ou link já tem dono.
         const ativo = document.activeElement as HTMLElement | null;
         if (ativo && ativo !== document.body && ativo.matches('button, a, [role="button"], summary')) return;
-        e.preventDefault();
-        alternarPausa();
+        // Segurar o Espaço repete a tecla: só o primeiro toque conta.
+        if (e.repeat) return;
+        if (alternarPausa()) e.preventDefault();
       }
     };
     window.addEventListener('keydown', aoTeclar);

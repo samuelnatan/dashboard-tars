@@ -43,6 +43,22 @@ describe('Foco (OCE-28)', () => {
     expect(await within(foco).findByText('Nenhum foco agora')).toBeInTheDocument();
   });
 
+  it('abre a pausa quando a conclusão chega pelo stream', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { estado, fonte } = renderizarApp();
+    await iniciarNaOce31(user);
+
+    await act(() => vi.advanceTimersByTimeAsync(25 * 60_000));
+    await act(async () => {
+      await fonte.acaoFoco('concluir', estado.foco_ativo!.id);
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    const foco = screen.getByRole('region', { name: 'Foco' });
+    expect(within(foco).getByText('Pausa curta')).toBeInTheDocument();
+    expect(within(foco).getByRole('timer')).toHaveTextContent(/04:59|05:00/);
+  });
+
   it('descarta só depois de confirmar', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderizarApp();

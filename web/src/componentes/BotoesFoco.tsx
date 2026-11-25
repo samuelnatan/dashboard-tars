@@ -1,22 +1,25 @@
 import { Check, Pause, Play, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { usePainel } from '../dados/painel';
-import { useIntervalo } from '../lib/intervalo';
 import { useFoco } from '../lib/useFoco';
 
-/** Pausar/retomar, concluir e descartar (com confirmação inline). */
+/**
+ * Pausar/retomar, concluir e descartar (com confirmação inline). A pausa de
+ * 5 min depois de um pomodoro cumprido é aberta por `useFoco`, tanto quando a
+ * conclusão vem daqui quanto quando o servidor conclui sozinho.
+ */
 export function BotoesFoco({ compacto = false }: { compacto?: boolean }) {
   const { acaoFoco, ocupado } = usePainel();
   const { sessao, pausada, restanteS } = useFoco();
-  const { iniciarIntervalo } = useIntervalo();
   const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
+  const botaoDescartar = useRef<HTMLButtonElement>(null);
   if (!sessao) return null;
   const tam = compacto ? 16 : 18;
   const cumprido = restanteS <= 0;
 
-  const concluir = async () => {
-    const r = await acaoFoco('concluir');
-    if (r && r.duracao_planejada_s <= r.foco_liquido_s) iniciarIntervalo(r.tarefa_id);
+  const manter = () => {
+    setConfirmandoDescarte(false);
+    requestAnimationFrame(() => botaoDescartar.current?.focus());
   };
 
   if (confirmandoDescarte) {
@@ -26,7 +29,7 @@ export function BotoesFoco({ compacto = false }: { compacto?: boolean }) {
         <button type="button" className="botao botao-perigo" disabled={ocupado} onClick={() => void acaoFoco('descartar').then(() => setConfirmandoDescarte(false))}>
           Descartar
         </button>
-        <button type="button" className="botao botao-fantasma" onClick={() => setConfirmandoDescarte(false)}>
+        <button type="button" className="botao botao-fantasma" onClick={manter} onKeyDown={(e) => e.key === 'Escape' && manter()} autoFocus>
           Manter
         </button>
       </div>
@@ -44,10 +47,11 @@ export function BotoesFoco({ compacto = false }: { compacto?: boolean }) {
           <Pause size={tam} aria-hidden /> Pausar
         </button>
       )}
-      <button type="button" className={`botao ${cumprido ? 'botao-primario' : 'botao-secundario'}`} disabled={ocupado} onClick={() => void concluir()}>
+      <button type="button" className={`botao ${cumprido ? 'botao-primario' : 'botao-secundario'}`} disabled={ocupado} onClick={() => void acaoFoco('concluir')}>
         <Check size={tam} aria-hidden /> Concluir
       </button>
       <button
+        ref={botaoDescartar}
         type="button"
         className="botao botao-fantasma"
         disabled={ocupado}

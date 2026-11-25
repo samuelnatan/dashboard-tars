@@ -731,6 +731,7 @@ code {
 }
 .sem-foco {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--e-3);
 }
 .sem-foco-titulo {
@@ -743,6 +744,7 @@ code {
 }
 .lista-focar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin-top: var(--e-1);
 }
@@ -832,8 +834,9 @@ code {
 }
 .barra-segmento-rotulo {
   font-size: var(--t-xs);
-  font-weight: 600;
-  color: oklch(0.98 0 0);
+  font-weight: 700;
+  /* Quase preto: >= 4,5:1 sobre as quatro cores de área. */
+  color: #0b0b0b;
 }
 .legenda {
   display: grid;

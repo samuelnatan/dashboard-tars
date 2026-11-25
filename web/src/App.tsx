@@ -17,12 +17,15 @@ import { Home } from './telas/Home';
 
 function Conteudo() {
   const rota = useRota();
-  const { status, acaoFoco } = usePainel();
+  const { status, acaoFoco, ocupado } = usePainel();
   const { sessao, pausada } = useFoco();
 
   const alternarPausa = useCallback(() => {
-    if (sessao) void acaoFoco(pausada ? 'retomar' : 'pausar');
-  }, [sessao, pausada, acaoFoco]);
+    if (!sessao) return false;
+    // Com uma escrita em curso, o Espaço é consumido sem disparar outra (evita 409).
+    if (!ocupado) void acaoFoco(pausada ? 'retomar' : 'pausar');
+    return true;
+  }, [sessao, pausada, acaoFoco, ocupado]);
   useAtalhos(alternarPausa);
 
   let tela;
@@ -34,7 +37,15 @@ function Conteudo() {
 
   return (
     <div className="casca">
-      <a className="pular" href="#conteudo">
+      <a
+        className="pular"
+        href="#conteudo"
+        onClick={(e) => {
+          // O hash é do roteador: só move o foco, sem trocar de tela.
+          e.preventDefault();
+          document.getElementById('conteudo')?.focus();
+        }}
+      >
         Pular para o conteúdo
       </a>
       <Navegacao atual={rota} />

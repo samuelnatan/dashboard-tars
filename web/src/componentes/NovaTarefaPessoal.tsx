@@ -12,6 +12,12 @@ export function NovaTarefaPessoal() {
   const idErro = useId();
   const campo = useRef<HTMLInputElement>(null);
 
+  const botao = useRef<HTMLButtonElement>(null);
+  const fechar = () => {
+    setAberto(false);
+    requestAnimationFrame(() => botao.current?.focus());
+  };
+
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     if (!titulo.trim()) {
@@ -23,13 +29,13 @@ export function NovaTarefaPessoal() {
     if (criada) {
       setTitulo('');
       setErro(null);
-      setAberto(false);
+      fechar();
     }
   };
 
   if (!aberto) {
     return (
-      <button type="button" className="botao-nova-tarefa" onClick={() => setAberto(true)}>
+      <button ref={botao} type="button" className="botao-nova-tarefa" onClick={() => setAberto(true)}>
         <Plus size={16} aria-hidden /> Tarefa pessoal
       </button>
     );
@@ -48,7 +54,7 @@ export function NovaTarefaPessoal() {
         aria-invalid={erro ? true : undefined}
         aria-describedby={erro ? idErro : undefined}
         onChange={(e) => setTitulo(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && setAberto(false)}
+        onKeyDown={(e) => e.key === 'Escape' && fechar()}
       />
       {erro && (
         <p id={idErro} className="campo-erro">
@@ -60,7 +66,7 @@ export function NovaTarefaPessoal() {
         <button type="submit" className="botao botao-primario botao-pequeno" disabled={ocupado}>
           Criar
         </button>
-        <button type="button" className="botao botao-fantasma botao-pequeno" onClick={() => setAberto(false)}>
+        <button type="button" className="botao botao-fantasma botao-pequeno" onClick={fechar}>
           Cancelar
         </button>
       </div>

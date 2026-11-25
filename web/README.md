@@ -5,12 +5,14 @@ App Vite + React + TypeScript da Home / Foco (v0.1.0). O servidor fica em `serve
 ## Rodar
 
 ```sh
-cd web
-npm install
+# Na raiz do repositório
+npm ci
 npm run dev
 ```
 
-O Vite abre em `http://127.0.0.1:5173` e encaminha `/api` (REST e SSE) para o servidor em `127.0.0.1:4411`.
+Acesse `http://127.0.0.1:5173/?dados=api` para usar o servidor em modo de desenvolvimento. O Vite encaminha REST e SSE para a porta 4411 com o Host esperado pelo servidor e preserva o Origin do navegador.
+
+Em produção, rode `npm start` na raiz e abra `http://127.0.0.1:4411`. O próprio servidor entrega a interface e a API na mesma origem.
 
 ## De onde vêm os dados
 
@@ -22,8 +24,7 @@ A camada `src/dados/` isola a interface da origem dos dados:
 A escolha segue esta ordem: `?dados=mock` ou `?dados=api` na URL, depois a variável `VITE_DADOS`, depois o padrão (mock no `npm run dev`, API no build).
 O indicador do topo mostra "dados de exemplo" quando o mock está ativo.
 
-`src/dados/contrato.ts` é uma cópia de `shared/contrato.ts`. Depois que o contrato estiver na `main`, troque a cópia por um reexport.
-O teste `contrato.test.ts` falha se as duas divergirem.
+`src/dados/contrato.ts` reexporta o contrato compartilhado em `shared/contrato.ts`.
 
 ## Validar
 

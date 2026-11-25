@@ -57,7 +57,9 @@ export function criarFonteApi(base = ''): FonteDados {
         const receber = (msg: MessageEvent<string>) => {
           try {
             const evento = JSON.parse(msg.data) as Evento;
-            ultimoId = Math.max(ultimoId, evento.id);
+            // `reset` traz o cursor autoritativo do servidor, que pode ser menor
+            // que o nosso (base recriada). Nos demais, o cursor só avança.
+            ultimoId = evento.tipo === 'reset' ? evento.id : Math.max(ultimoId, evento.id);
             aoEvento(evento);
           } catch {
             /* mensagem fora do contrato: ignora */

@@ -10,15 +10,26 @@ const ms = (iso: string) => new Date(iso).getTime();
  * Foco líquido em segundos no instante `agora`: fim (ou agora) − início − pausas.
  * Calculado sempre a partir dos carimbos, nunca somando ticks, para o cronômetro
  * continuar certo com a aba em segundo plano ou depois de recarregar.
+ * Com `desde`, conta só o trecho a partir desse instante (ex.: meia-noite),
+ * como o servidor faz para o "foco hoje".
  */
-export function focoLiquidoS(sessao: SessaoFoco, agora: number): number {
-  const fim = sessao.fim ? ms(sessao.fim) : agora;
+export function focoLiquidoS(sessao: SessaoFoco, agora: number, desde = 0): number {
+  const fim = Math.min(agora, sessao.fim ? ms(sessao.fim) : agora);
+  const inicio = Math.max(desde, ms(sessao.inicio));
+  if (fim <= inicio) return 0;
   let pausado = 0;
   for (const p of sessao.pausas) {
     const fimPausa = p.fim ? ms(p.fim) : fim;
-    pausado += Math.max(0, Math.min(fimPausa, fim) - ms(p.inicio));
+    pausado += Math.max(0, Math.min(fimPausa, fim) - Math.max(inicio, ms(p.inicio)));
   }
-  return Math.max(0, Math.floor((fim - ms(sessao.inicio) - pausado) / 1000));
+  return Math.max(0, Math.floor((fim - inicio - pausado) / 1000));
+}
+
+/** Meia-noite local do dia de `agora`. */
+export function inicioDoDia(agora: number): number {
+  const d = new Date(agora);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
 }
 
 export function estaPausada(sessao: SessaoFoco): boolean {

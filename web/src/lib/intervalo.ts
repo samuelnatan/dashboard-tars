@@ -8,9 +8,12 @@ import { PAUSA_CURTA_S } from './tempo';
 export interface IntervaloCurto {
   fim: number;
   tarefaId: string;
+  /** Sessão que originou a pausa: a mesma sessão nunca abre duas pausas. */
+  sessaoId?: string;
 }
 
 const CHAVE = 'tars.intervalo';
+const CHAVE_ULTIMA = 'tars.intervalo.sessao';
 const ouvintes = new Set<() => void>();
 let cache: { bruto: string | null; valor: IntervaloCurto | null } = { bruto: null, valor: null };
 
@@ -57,11 +60,23 @@ function assinar(f: () => void) {
   };
 }
 
+/**
+ * Abre a pausa de 5 min de uma sessão concluída, contando a partir do fim
+ * confirmado pelo servidor. Idempotente pelo id da sessão.
+ */
+function iniciarIntervaloDaSessao(sessaoId: string, tarefaId: string, fimIso: string, segundos = PAUSA_CURTA_S) {
+  try {
+    if (localStorage.getItem(CHAVE_ULTIMA) === sessaoId) return;
+    localStorage.setItem(CHAVE_ULTIMA, sessaoId);
+  } catch {
+    if (ler()?.sessaoId === sessaoId) return;
+  }
+  gravar({ fim: new Date(fimIso).getTime() + segundos * 1000, tarefaId, sessaoId });
+}
+
+const encerrarIntervalo = () => gravar(null);
+
 export function useIntervalo() {
   const intervalo = useSyncExternalStore(assinar, ler, () => null);
-  return {
-    intervalo,
-    iniciarIntervalo: (tarefaId: string, segundos = PAUSA_CURTA_S) => gravar({ fim: Date.now() + segundos * 1000, tarefaId }),
-    encerrarIntervalo: () => gravar(null),
-  };
+  return { intervalo, iniciarIntervaloDaSessao, encerrarIntervalo };
 }

@@ -1,5 +1,5 @@
 import { Play } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Tarefa } from '../dados/contrato';
 import { usePainel } from '../dados/painel';
 import { useIntervalo } from '../lib/intervalo';
@@ -7,13 +7,18 @@ import { pedeMoverParaEmAndamento } from '../lib/agrupar';
 import { pedirPermissaoNotificacao } from '../lib/notificar';
 
 /**
- * Botão ▶ Focar. Se a issue está em Todo/Backlog, pergunta inline se deve
+ * Botão ▶ Focar. Se a issue está em Todo, pergunta inline se deve
  * movê-la para In Progress (PRD §8, v0.1.0).
  */
 export function BotaoFocar({ tarefa, rotulo = 'Focar', variante = 'secundario' }: { tarefa: Tarefa; rotulo?: string; variante?: 'primario' | 'secundario' }) {
   const { estado, iniciarFoco, ocupado } = usePainel();
   const { encerrarIntervalo } = useIntervalo();
   const [perguntando, setPerguntando] = useState(false);
+  const botao = useRef<HTMLButtonElement>(null);
+  const cancelar = () => {
+    setPerguntando(false);
+    requestAnimationFrame(() => botao.current?.focus());
+  };
   const focoAtivo = estado?.foco_ativo;
   const ocupadaPorOutro = Boolean(focoAtivo);
 
@@ -37,7 +42,7 @@ export function BotaoFocar({ tarefa, rotulo = 'Focar', variante = 'secundario' }
           <button type="button" className="botao botao-secundario botao-pequeno" disabled={ocupado} onClick={() => void iniciar(false)}>
             Só focar
           </button>
-          <button type="button" className="botao botao-fantasma botao-pequeno" onClick={() => setPerguntando(false)}>
+          <button type="button" className="botao botao-fantasma botao-pequeno" onClick={cancelar}>
             Cancelar
           </button>
         </div>
@@ -48,6 +53,7 @@ export function BotaoFocar({ tarefa, rotulo = 'Focar', variante = 'secundario' }
   return (
     <button
       type="button"
+      ref={botao}
       data-acao="focar"
       className={`botao botao-${variante} botao-pequeno`}
       disabled={ocupado || ocupadaPorOutro}

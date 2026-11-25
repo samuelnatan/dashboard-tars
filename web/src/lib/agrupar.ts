@@ -26,9 +26,9 @@ export function ordenarDecisoes(itens: ItemDecisao[]): ItemDecisao[] {
   return [...itens].sort((a, b) => a.criado_em.localeCompare(b.criado_em));
 }
 
-/** Estados do Linear que pedem "mover para In Progress" ao iniciar foco. */
+/** Só `Todo` pede "mover para In Progress" ao iniciar foco (aceite da v0.1.0; o servidor só move a partir de Todo). */
 export function pedeMoverParaEmAndamento(t: Tarefa): boolean {
-  return t.estado === 'Todo' || t.estado === 'Backlog';
+  return t.estado === 'Todo';
 }
 
 /** Dias parada, a partir da última atualização. */
