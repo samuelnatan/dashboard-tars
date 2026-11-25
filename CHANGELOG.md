@@ -8,7 +8,7 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ### Added
 
-- PRD v1 do painel em `docs/PRD.md` (OCE-21): telas, modelo de dados, integrações, arquitetura com SSE e roadmap até a v1.0.0.
+- PRD v1 do painel em `docs/PRD.md` (OCE-21): telas, modelo de dados, integrações, arquitetura com SSE e roadmap até a v1.0.0. Pedidos viram issue no Linear e vão ao TARS pelo Orca; tarefas pessoais no Linear; kanban do Hermes fora do escopo.
 
 ## [0.0.1] - 2026-11-25
 

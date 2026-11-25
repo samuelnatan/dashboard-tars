@@ -6,7 +6,7 @@
 | Issue | Linear OCE-21 · épico OCE-19 |
 | Autor | agente (Claude) a partir das palavras do Samuel, revisão do TARS |
 | Data | 2026-11-25 |
-| Estado | rascunho para aprovação do Samuel |
+| Estado | rascunho para aprovação do Samuel (rev. 2: P-01 e P-04 decididas; Hermes fora do painel) |
 | Base | MVP `T:\TARS-BRAIN\03-recursos\FERRAMENTAS\PAINEL` (2026-11-10) |
 
 > **Em uma frase:** a primeira tela do dia do Samuel. Mostra tudo o que ele e os agents estão fazendo, separado por área, e deixa claro o que fazer agora e o que espera decisão dele. O Linear guarda o registro, o Orca executa, o painel mostra e dispara.
@@ -34,15 +34,15 @@
 
 ### 1.1 Problema
 
-Hoje o estado da operação do Samuel está espalhado em cinco lugares, e nenhum deles responde "o que eu faço agora?":
+Hoje o estado da operação do Samuel está espalhado em vários lugares, e nenhum deles responde "o que eu faço agora?":
 
 - **Linear (time OCE):** task oficial e status técnico, com projetos `YT | Beth`, `YT | Max Runs Ads`, `LT | 04 — Remédios da Roça`, `LT | 06 — Canetas GLP-1`, `TARS | Engenharia e automações` e outros.
 - **Orca:** onde os agents rodam (bots TARS, HAL e STUDIO, workspaces por canal, workers). O que cada agent está fazendo só aparece abrindo o Orca.
-- **Kanban Hermes:** ledger de roteamento, auditoria e portões (`kanban.db`). Os cards bloqueados esperando o Samuel ficam lá.
+- **Kanban Hermes (abandonado):** era o ledger de roteamento e portões (`kanban.db`). Em 2026-11-25 o Samuel decidiu abandoná-lo (31 cards arquivados). O Hermes continua só como agent de contexto e canal do Telegram; **o painel não lê nem escreve no kanban**.
 - **TARS-BRAIN (share `T:`):** pastas de canais e ofertas, `_projeto.md` com o estado de cada projeto, renders, roteiros e filas de post.
 - **Fora de tudo:** números do YouTube, vendas do GGCheckout, seguidores do Instagram, tempo de foco do Samuel.
 
-O MVP `PAINEL` (2026-11-10) provou que juntar Canais, Studio, LowTicket e Hermes numa tela local funciona. Faltam a visão pessoal (tarefas, agenda, foco), o Linear como registro, o Orca como executor, métricas com histórico e atualização em tempo real.
+O MVP `PAINEL` (2026-11-10) provou que juntar Canais, Studio, LowTicket e o kanban numa tela local funciona. Faltam a visão pessoal (tarefas, agenda, foco), o Linear como registro, o Orca como executor, métricas com histórico e atualização em tempo real.
 
 ### 1.2 Objetivo
 
@@ -71,8 +71,8 @@ Construir um painel local que:
 | Foco registrado | ≥ 80% das horas de trabalho declaradas com sessão de foco ligada a uma tarefa | soma de `SessaoFoco` / horas declaradas pelo Samuel na revisão semanal |
 | Linear como registro | 100% das tarefas exibidas têm `linear_id`; 0 tarefas "só no painel" | checagem automática na sincronização |
 | Fila de decisão zerada | nenhum item "precisa de você" com mais de 48 h | idade dos itens da fila de decisão |
-| Latência de atualização | agents/Hermes ≤ 5 s; Linear ≤ 60 s; métricas externas ≤ 24 h | carimbo da fonte vs. carimbo do evento SSE |
-| Disparo de workflow | ≥ 90% dos pedidos do painel chegam ao TARS e viram issue Linear em ≤ 2 min | `pedido.criado` → `tarefa.criada` com o mesmo `pedido_id` |
+| Latência de atualização | agents Orca ≤ 5 s; Linear ≤ 60 s; métricas externas ≤ 24 h | carimbo da fonte vs. carimbo do evento SSE |
+| Disparo de workflow | 100% dos pedidos viram issue Linear no envio; ≥ 90% são assumidos pelo TARS (issue em `Todo`) em ≤ 15 min | `pedido.criado` → `pedido.roteado` com o mesmo `pedido_id` |
 
 ---
 
@@ -84,10 +84,10 @@ Toca vários negócios ao mesmo tempo (canais de YouTube, ofertas LowTicket, aut
 
 **Um dia típico com o painel:**
 
-1. **Manhã:** abre o painel (autostart no logon). Vê a agenda do dia, a fila "precisa de você" (cards bloqueados no Hermes, PRs para revisar, perguntas dos bots) e as três tarefas sugeridas para agora.
+1. **Manhã:** abre o painel (autostart no logon). Vê a agenda do dia, a fila "precisa de você" (issues do Linear esperando decisão dele, PRs para revisar, perguntas dos bots no Orca) e as três tarefas sugeridas para agora.
 2. **Decide e foca:** clica em "Focar" numa tarefa. Começa um pomodoro de 25 min ligado à issue do Linear; a issue passa para `In Progress` se estava em `Todo`.
 3. **Durante o dia:** vê na coluna "em andamento" o que os agents estão fazendo (STUDIO renderizando, HAL auditando). Quando um agent termina ou bloqueia, o card muda na hora.
-4. **Pede trabalho novo:** na tela de um canal, clica em "Produzir vídeo". Escreve o pedido em duas linhas. O pedido vai para o TARS, que acha a rota e abre a issue no Linear.
+4. **Pede trabalho novo:** na tela de um canal, clica em "Produzir vídeo". Escreve o pedido em duas linhas. O painel cria a issue no Linear e entrega o pedido ao TARS no Orca, que acha a rota.
 5. **Fim do dia:** vê quanto tempo focou em cada coisa, o que ficou para trás e o que foi feito.
 6. **Semanal:** abre Canais e LowTicket para ver evolução de views, inscritos e vendas.
 
@@ -95,11 +95,11 @@ Toca vários negócios ao mesmo tempo (canais de YouTube, ofertas LowTicket, aut
 
 | Agent | Onde roda | O que o painel lê dele | O que o painel pede a ele |
 | --- | --- | --- | --- |
-| **TARS** | bot Orca (hermes) + perfil Hermes `tars` | itens de trabalho (`bot item list`), workers que iniciou (`bot work list`) | todos os pedidos do painel entram por ele (handoff); ele acha a rota em `roteamento.md` |
-| **HAL** | bot Orca (codex) + perfil Hermes `hal` | auditorias em andamento, vereditos | nada direto; o TARS encaminha |
+| **TARS** | bot Orca (runtime hermes) | itens de trabalho e perguntas (`bot item list`), workers que iniciou (`bot work list`) | todos os pedidos do painel entram por ele (handoff com a issue Linear já criada); ele acha a rota em `roteamento.md` |
+| **HAL** | bot Orca (codex) | auditorias em andamento, vereditos | nada direto; o TARS encaminha |
 | **STUDIO** | bot Orca (claude) | produção audiovisual em andamento | nada direto; o TARS encaminha |
-| **NEXUS** | perfil Hermes `nexus` | cards de produção no Hermes | nada direto |
 | **Workers Orca** | worktrees/terminais | estado (`working`, `done`, `blocked`), issue Linear vinculada | nada |
+| **Hermes** | agent de contexto e Telegram | nada (o kanban foi abandonado) | nada |
 
 Os agents também podem **ler** o painel: a API local (`GET /api/estado`) devolve o mesmo resumo que a Home mostra, para o TARS usar no briefing diário.
 
@@ -134,14 +134,14 @@ Navegação por teclado: `g h` Home, `g c` Canais, `g l` LowTicket, `f` focar na
 │ Quarta, 25 nov · 3 decisões esperando · 2h10 de foco hoje    │ AGENTS AO VIVO        │
 │                                                              │ ● STUDIO  renderizando│
 │ ┌ PRECISA DE VOCÊ (3) ─────────────────────────────────────┐ │   Beth ep3 · 12 min   │
-│ │ ⛔ Hermes t_6ad15112  Beth: gate HAL + workspace   [abrir]│ │ ● HAL   auditando     │
+│ │ ⛔ OCE-11 gate-samuel Beth: gate HAL + workspace   [abrir]│ │ ● HAL   auditando     │
 │ │ ❓ TARS pergunta: "usar voz v2 no Max?"          [responder]│ │   BETH-AUDITORIA     │
 │ │ 🔀 PR #3 dashboard-tars: chore repo setup        [revisar]│ │ ○ TARS  ocioso        │
 │ └───────────────────────────────────────────────────────────┘ │ ● worker prd-v1       │
 │                                                              │   OCE-21 · claude     │
 │ ┌ AGENDA HOJE ───────────┐ ┌ FOCAR AGORA (sugestão) ───────┐ │                       │
-│ │ 10:00 Call fornecedor  │ │ 1 OCE-31 Roteiro Beth ep4 [▶] │ │ Hermes: 4 rodando     │
-│ │ 14:30 Gravação Max     │ │ 2 OCE-12 Gate Colmeia     [▶] │ │         2 bloqueados  │
+│ │ 10:00 Call fornecedor  │ │ 1 OCE-31 Roteiro Beth ep4 [▶] │ │ Orca: 4 rodando       │
+│ │ 14:30 Gravação Max     │ │ 2 OCE-12 Gate Colmeia     [▶] │ │      2 bloqueados     │
 │ │ livre 15:30–18:00      │ │ 3 OCE-21 Revisar PRD      [▶] │ │                       │
 │ └────────────────────────┘ └───────────────────────────────┘ │                       │
 │                                                              │                       │
@@ -166,12 +166,12 @@ Navegação por teclado: `g h` Home, `g c` Canais, `g l` LowTicket, `f` focar na
 | --- | --- | --- |
 | Barra de foco | tarefa em foco, cronômetro, pausar/concluir/descartar; some quando não há foco | `SessaoFoco` local |
 | Cabeçalho do dia | data, nº de decisões pendentes, foco acumulado hoje | derivado |
-| **Precisa de você** | (1) cards Hermes `blocked` com dono `samuel` ou portão humano; (2) perguntas de bots/workers Orca (`question`); (3) PRs abertos aguardando revisão do Samuel; (4) issues Linear com label `gate-samuel`. Ordenado por idade. Cada item tem uma ação primária. | Hermes, Orca, GitHub (`gh`), Linear |
+| **Precisa de você** | (1) issues Linear com label `gate-samuel` (portões: publicar, gastar, preço, conta, MATA/AVANÇA) ou atribuídas ao Samuel e bloqueadas por ele; (2) perguntas de bots/workers Orca (`question` em `bot item list`, workers em `blocked`); (3) PRs abertos aguardando revisão do Samuel. Ordenado por idade. Cada item tem uma ação primária (abrir no Linear, responder no Orca, revisar PR). | Linear, Orca, GitHub (`gh`) |
 | Agenda hoje | eventos de hoje e blocos livres | Google Calendar via `orca calendar list --json` ([P-03](#10-perguntas-abertas)) |
 | Focar agora | 3 sugestões: prioridade Linear + prazo + desbloqueadas + não feitas por agent. Botão ▶ inicia foco. | Linear + regra local |
-| Kanban pessoal | **A fazer** = Linear `Todo`/`Backlog` atribuídas ao Samuel com prioridade ≥ média; **Em andamento** = `In Progress` (do Samuel e de agents, com selo 🤖 e nome do agent); **Em espera** = bloqueadas, com relação `blocked by`, ou paradas há > 5 dias ("deixei de fazer"); **Feito** = `Done` nos últimos 7 dias. Cada cartão mostra área (cor), projeto e foco acumulado. | Linear + Orca (`worktree ps`: `linkedLinearIssue` + estado do agent) + Hermes |
+| Kanban pessoal | **A fazer** = Linear `Todo`/`Backlog` atribuídas ao Samuel com prioridade ≥ média; **Em andamento** = `In Progress` (do Samuel e de agents, com selo 🤖 e nome do agent); **Em espera** = bloqueadas, com relação `blocked by`, ou paradas há > 5 dias ("deixei de fazer"); **Feito** = `Done` nos últimos 7 dias. Cada cartão mostra área (cor), projeto e foco acumulado. | Linear + Orca (`worktree ps`: `linkedLinearIssue` + estado do agent) |
 | Áreas | um card por área com 3–4 KPIs e nº de decisões; clique abre a área | agregados (seção 4) |
-| Agents ao vivo (lateral) | bots e workers com estado (`working`, `blocked`, `done`, ocioso), tarefa, tempo no estado; contadores do Hermes | Orca `worktree ps --json`, `bot work list`; Hermes `kanban.db` |
+| Agents ao vivo (lateral) | bots e workers com estado (`working`, `blocked`, `done`, ocioso), tarefa, tempo no estado; contadores por estado | Orca `worktree ps --json`, `bot item list`, `bot work list` |
 
 ### 3.3 Canais (`/canais`)
 
@@ -248,7 +248,7 @@ Prioridade atual. Mostra todos os canais e o pipeline de cada um.
 | Vendas vinculadas | vendas dos produtos ligados ao canal, por dia; quebra por UTM quando houver | `Venda`, `VinculoCanalProduto` |
 | Vídeos | lista com etapa (roteiro → narração → montagem → auditoria → publicado), views, Δ7d, issue Linear, agent ativo | TARS-BRAIN (`ROTEIROS/`, `RENDERS/`, `FILA_POSTS.md`), YouTube, Linear, Orca |
 | Tarefas | issues do projeto Linear do canal por estado, com ▶ focar | Linear |
-| Atividade | últimos eventos do canal (agents, Hermes, Linear, métricas) | `Evento` |
+| Atividade | últimos eventos do canal (agents, Linear, métricas) | `Evento` |
 
 ### 3.5 LowTicket (`/lowticket`)
 
@@ -262,7 +262,7 @@ Prioridade atual. Mostra todos os canais e o pipeline de cada um.
 │ │ estado: piloto técnico · BLOQUEADO  │ │ estado: planejamento                      │ │
 │ │ etapa G3/G9 ▓▓▓░░░░░░               │ │ etapa G0/G9 ░░░░░░░░░                     │ │
 │ │ vendas 30d —  · views pág. —        │ │ Linear: LT | 06 (sem issues)              │ │
-│ │ Linear: OCE-12 · Hermes t_e8e19e3e  │ │ canais vinculados: —                      │ │
+│ │ Linear: OCE-12 · gate-samuel        │ │ canais vinculados: —                      │ │
 │ │ demanda: gate HAL + workspace       │ │ demanda: estruturar G0–G9                 │ │
 │ └─────────────────────────────────────┘ └───────────────────────────────────────────┘ │
 │ ┌ Vendas por oferta (30d) ───────────────────┐ ┌ Demandas abertas (Linear) ─────────┐ │
@@ -275,7 +275,7 @@ Prioridade atual. Mostra todos os canais e o pipeline de cada um.
 | Bloco | Conteúdo | Fonte |
 | --- | --- | --- |
 | Resumo | ofertas ativas, vendas 30d, ticket médio, aviso de ponto cego | `_projeto.md`, `Venda` |
-| Ofertas ativas | estado, etapa G0–G9 da Máquina LowTicket, vendas e visualizações de página 30d, issue/card, canais vinculados, próxima demanda | `LOWTICKET/_projeto.md`, `STATUS.md` da versão, Linear, Hermes, vendas |
+| Ofertas ativas | estado, etapa G0–G9 da Máquina LowTicket, vendas e visualizações de página 30d, issue, canais vinculados, próxima demanda | `LOWTICKET/_projeto.md`, `STATUS.md` da versão, Linear, vendas |
 | Vendas por oferta | barras por oferta no período | `Venda` |
 | Demandas | issues abertas dos projetos `LT \| *` com ▶ focar | Linear |
 | Histórico | ofertas 01–13 fora da direção atual (o MVP já lista) | pastas `LOWTICKET/NN-*` |
@@ -321,13 +321,13 @@ Tabela e gráfico: tempo focado por dia, por área, por projeto e por tarefa; se
 │ [ quero um vídeo de 60 s mostrando 3 hooks que ...         ]  │
 │ Contexto anexado: canal=01-max-runs-ads · estilo=apresentador │
 │ Rota provável: VIDEO (roteamento.md) · portões: publicar      │
-│ ⓘ Vai para o TARS, que abre a issue no Linear e os cards.     │
+│ ⓘ Vira issue no Linear e vai para o TARS no Orca.             │
 │   Nada é publicado, gasto ou precificado sem o seu OK.        │
 │                                  [Cancelar] [Enviar ao TARS]  │
 └───────────────────────────────────────────────────────────────┘
 ```
 
-O pedido ganha um `pedido_id`, é gravado em `dados/pedidos/` (como o MVP já faz) e aparece na Home como "aguardando rota" até a issue Linear surgir.
+O pedido ganha um `pedido_id`, é gravado em `dados/pedidos/` (como o MVP já faz) e cria na hora a issue no Linear (fluxo da seção 5.2) e aparece na Home como "aguardando rota" até o TARS movê-la para `Todo`.
 
 ---
 
@@ -341,7 +341,7 @@ O pedido ganha um `pedido_id`, é gravado em `dados/pedidos/` (como o MVP já fa
 
 ### 4.2 Entidades
 
-Legenda de fonte: **L** Linear · **O** Orca · **H** Hermes · **B** TARS-BRAIN (share) · **Y** YouTube · **V** vendas (GGCheckout) · **G** Google Calendar · **P** painel (dono) · **D** derivado.
+Legenda de fonte: **L** Linear · **O** Orca · **B** TARS-BRAIN (share) · **Y** YouTube · **V** vendas (GGCheckout) · **G** Google Calendar · **P** painel (dono) · **D** derivado.
 
 #### Área
 
@@ -360,7 +360,7 @@ Legenda de fonte: **L** Linear · **O** Orca · **H** Hermes · **B** TARS-BRAIN
 | id | uuid do projeto Linear | L |
 | nome | `YT \| Beth` | L |
 | area_id | por prefixo do nome | D |
-| estado, proximo_passo, card_hermes, rotas | do frontmatter `_projeto.md` | B |
+| estado, proximo_passo, rotas | do frontmatter `_projeto.md` (o campo `card_hermes` é ignorado) | B |
 | pasta | `02-projetos/CANAIS/02-beth` | B (`_projeto.md`, `ORCA-WORKSPACE-MAP.md`) |
 | orca_workspace | id/nome do workspace (`02 BETH`) | O + B (mapa) |
 | canal_id / produto_id | vínculo 1:1 quando aplicável | D |
@@ -375,7 +375,7 @@ Legenda de fonte: **L** Linear · **O** Orca · **H** Hermes · **B** TARS-BRAIN
 | youtube_channel_id | `UC…` | P (config; não está no BRAIN hoje) |
 | etapa | `pesquisa`, `criacao`, `producao`, `publicado`, `pausado`, `encerrado` | D: regra abaixo, sobrescrevível em `_projeto.md` |
 | projeto_linear_id | uuid | B (`_projeto.md`) |
-| bloqueio | texto | B (`_projeto.md` `estado`) + H (card `blocked`) |
+| bloqueio | texto | B (`_projeto.md` `estado`) + L (issue bloqueada ou `gate-samuel`) |
 | inscritos, views (atuais) | número | Y (último snapshot) |
 
 Regra de `etapa`: tem vídeo publicado com URL → `publicado`; tem `ROTEIROS/` ou `RENDERS/` com arquivo → `producao`; tem `IDENTIDADE.md`/`marca/` → `criacao`; só pesquisa → `pesquisa`. Um campo `etapa:` no `_projeto.md` sobrescreve.
@@ -420,7 +420,6 @@ Regra de `etapa`: tem vídeo publicado com URL → `publicado`; tem `ROTEIROS/` 
 | projeto_id, prioridade, prazo, labels, responsavel, relacoes (`blocked by`) | | L |
 | coluna_painel | `a_fazer`, `em_andamento`, `em_espera`, `feito` | D (regra da seção 3.2) |
 | agent_ativo | bot/worker trabalhando nela agora | O (`worktree ps` → `linkedLinearIssue`, `agents[].state`) |
-| card_hermes | id `t_…` | H (corpo/título do card cita a issue) + B |
 | foco_total_s | soma das sessões | D (`SessaoFoco`) |
 
 #### SessaoFoco (dono: painel)
@@ -428,7 +427,7 @@ Regra de `etapa`: tem vídeo publicado com URL → `publicado`; tem `ROTEIROS/` 
 | Campo | Tipo | Fonte |
 | --- | --- | --- |
 | id | uuid | P |
-| tarefa_id | issue Linear (obrigatório; tarefa avulsa vira issue antes, [P-04](#10-perguntas-abertas)) | P |
+| tarefa_id | issue Linear (obrigatório; tarefa pessoal avulsa vira issue com label `pessoal` antes, decisão P-04) | P |
 | tipo | `pomodoro`, `livre` | P |
 | duracao_planejada_s | padrão 1500 (25 min) | P |
 | inicio, fim | timestamp | P |
@@ -461,9 +460,9 @@ Ao fechar uma sessão concluída, o painel pode comentar na issue Linear "Foco: 
 | Campo | Tipo | Fonte |
 | --- | --- | --- |
 | id, tipo (`VIDEO`, `CANAL-NOVO`, …), titulo, texto, contexto, criado_em | | P |
-| destino | `bot:TARS` (Orca) ou card Hermes (`t_…`) | P |
-| estado | `enviado`, `roteado` (issue criada), `falhou` | D |
-| issue_linear | `OCE-NN` | L (quando o TARS cria) |
+| destino | `bot:TARS` (Orca) | P |
+| estado | `pendente` (na fila de saída), `issue_criada`, `enviado` (handoff ao TARS), `roteado` (TARS assumiu), `falhou` | D |
+| issue_linear | `OCE-NN` | L (criada pelo painel no envio) |
 
 #### Evento (dono: painel)
 
@@ -473,8 +472,8 @@ Log append-only que alimenta o realtime e a "Atividade".
 | --- | --- | --- |
 | id | sequencial (usado como `Last-Event-ID` no SSE) | P |
 | em | timestamp | P |
-| fonte | `linear`, `orca`, `hermes`, `brain`, `youtube`, `vendas`, `painel` | P |
-| tipo | `tarefa.mudou`, `agent.estado`, `hermes.card`, `foco.iniciado`, `metrica.snapshot`, `pedido.criado`, … | P |
+| fonte | `linear`, `orca`, `brain`, `youtube`, `vendas`, `painel` | P |
+| tipo | `tarefa.mudou`, `agent.estado`, `agent.pergunta`, `foco.iniciado`, `metrica.snapshot`, `pedido.criado`, … | P |
 | entidade, entidade_id | | P |
 | dados | JSON com o diff | P |
 
@@ -488,7 +487,7 @@ Resumo do que é automático e do que é ponto cego:
 | --- | --- | --- | --- | --- |
 | Linear | ✅ via `orca linear` | ✅ via `orca linear` | não (webhook exige URL pública) | automático, polling |
 | Orca (agents, bots, workers) | ✅ CLI `--json` | ✅ `orchestration send` | não encontrado no CLI | automático, polling |
-| Hermes kanban | ✅ SQLite read-only | ✅ CLI `hermes kanban` | não; arquivo local pode ser vigiado | automático, watcher |
+| Hermes kanban | ❌ | ❌ | — | **fora do escopo** (abandonado em 2026-11-25) |
 | TARS-BRAIN | ✅ arquivos | ❌ (só `dados/` do painel) | não confiável em SMB | automático, polling por `mtime` |
 | Google Calendar | ✅ `orca calendar list --json` | ❌ | não | a confirmar ([P-03](#10-perguntas-abertas)) |
 | GitHub (PRs) | ✅ `gh pr list --json` | ❌ | não | automático, polling |
@@ -506,7 +505,7 @@ Resumo do que é automático e do que é ponto cego:
 - **Escrita (só estas ações):**
   - mudar estado: `orca linear status set` (ex.: iniciar foco numa issue `Todo` move para `In Progress`, com confirmação na primeira vez);
   - comentar: `orca linear comment add` (resumo de foco, resposta a pergunta);
-  - criar issue avulsa: `orca linear create` (tarefa pessoal rápida), seguindo o contrato de `WORKFLOW-TASK.md` quando for task de agent;
+  - criar issue: `orca linear create` para tarefa pessoal rápida (label `pessoal`, decisão P-04) e para cada pedido de workflow (contrato de `WORKFLOW-TASK.md`, seção 5.2);
   - prioridade e prazo: `orca linear priority set` / `due-date set`.
 - **Não faz:** apagar, arquivar, mover entre projetos, editar descrição.
 - **Rate limit:** a API do Linear permite milhares de requisições por hora com chave pessoal; o polling incremental fica bem abaixo disso. Medir o custo por chamada do CLI (cada chamada é um processo) na v0.1.
@@ -526,14 +525,15 @@ O que dá para ler hoje (testado em 2026-11-25):
 
 **Stream de eventos:** não encontrei comando de stream/subscribe no schema do CLI (`orca agent-context --json`, 419 comandos, schema v1). Os únicos "wait" são `terminal wait`, `orchestration check --wait` (caixa de um agent específico) e `wait` (navegador). Conclusão: **polling do `worktree ps --json` a cada 3–5 s** com diff no servidor. Se o Orca expuser eventos no futuro (ex.: plugin com hook de ciclo de vida do agent, `orca agent hooks`), troca-se o adaptador sem mexer no resto ([P-09](#10-perguntas-abertas)).
 
-**Disparo de workflows:** os botões viram um pedido para o **TARS**, que acha a rota em `04-memoria/processos/roteamento.md` e abre a issue Linear + cards (fluxo de `WORKFLOW-TASK.md`). Duas opções:
+**Disparo de workflows (decisão P-01, 2026-11-25):** os botões mandam o pedido ao **bot TARS no Orca** e criam a **issue no Linear**. O Hermes não participa. Fluxo:
 
-| Opção | Como | Prós | Contras |
-| --- | --- | --- | --- |
-| A. Handoff Orca | `orca orchestration send --to bot:TARS --type handoff --subject "[VIDEO] …" --body "<pedido + contexto>"` | entra no Orca, onde os bots vivem; resposta aparece no chat do TARS | é preciso confirmar o contrato do handoff e como ligar a resposta ao `pedido_id` |
-| B. Card Hermes (MVP) | `hermes kanban create "[TIPO] …" --assignee tars --created-by painel …` | já funciona no MVP; ledger obrigatório | não passa pelo Orca; duplica o caminho |
+1. O painel grava o `Pedido` localmente (`pendente`).
+2. Cria a issue no Linear com `orca linear create` no projeto da área (ex.: `YT | Max Runs Ads`), estado `Backlog`, título `[TIPO] título` e descrição no contrato de `WORKFLOW-TASK.md` (pedido original entre aspas, contexto do painel, portões). O `Pedido` passa a `issue_criada` com o `OCE-NN`.
+3. Faz o handoff ao TARS: `orca orchestration send --to bot:TARS --type handoff --subject "[TIPO] título (OCE-NN)" --body "<pedido + contexto + link da issue>"`. O `Pedido` passa a `enviado`.
+4. O TARS acha a rota em `04-memoria/processos/roteamento.md`, completa a issue (owner, rota, critério de pronto) e a move para `Todo`; o painel vê isso pelo adaptador Linear e marca `roteado`.
+5. Se o Orca não estiver rodando, o pedido fica na fila de saída e é reenviado quando o Orca voltar (o painel mostra "pendente"). Não há fallback por outro canal.
 
-**Escolha proposta:** A como padrão, B como fallback automático se o Orca não estiver rodando ([P-01](#10-perguntas-abertas)). Workflows mapeados aos botões:
+Como a issue nasce no painel, o vínculo pedido → issue é direto, sem adivinhar pela resposta do TARS. Workflows mapeados aos botões:
 
 | Botão | Tipo | Rota provável (`roteamento.md`) | Portão |
 | --- | --- | --- | --- |
@@ -546,12 +546,11 @@ O que dá para ler hoje (testado em 2026-11-25):
 | Criativo novo | `CRIATIVO` | `CRIATIVO` | gasto |
 | Pedido livre | `LIVRE` | TARS decide | — |
 
-### 5.3 Hermes
+### 5.3 Hermes (fora do escopo)
 
-- **Leitura:** direto no SQLite `%LOCALAPPDATA%\hermes\kanban.db`, somente leitura (o MVP já faz: tabelas `tasks`, `task_runs`, `task_links`, `task_comments`). O CLI leva ~20 s por chamada; o SQLite é instantâneo.
-- **Realtime:** `fs.watch` no `kanban.db` e no `kanban.db-wal` (disco local, funciona) com debounce de 500 ms → reconsulta `tasks` por `updated_at`/`status` → eventos.
-- **Escrita:** pelo CLI, como no MVP: `kanban comment`, `kanban unblock`, `kanban create` (fallback B).
-- **Herdar do MVP:** a função `conserta()` que corrige texto UTF-8 lido como Latin-1.
+- O kanban do Hermes foi abandonado em 2026-11-25 (31 cards arquivados). O painel **não lê** o `kanban.db` e **não chama** o CLI `hermes kanban`.
+- O Hermes continua como agent de contexto e canal do Telegram, fora do painel. O bot TARS do Orca roda no runtime hermes, mas isso é transparente: o painel fala com ele pelo Orca.
+- Divergência a corrigir fora deste repo: `roteamento.md`, `WORKFLOW-TASK.md` e os `_projeto.md` ainda descrevem o kanban como ledger obrigatório e têm campos `card_hermes`. O painel ignora esses campos.
 
 ### 5.4 TARS-BRAIN
 
@@ -607,7 +606,6 @@ O que dá para ler hoje (testado em 2026-11-25):
 │                          │    ▲  adaptadores (um por fonte, com diff)         │
 │                          │    ├─ linear   ── orca linear … --json   (30–60 s) │
 │                          │    ├─ orca     ── orca worktree ps / bot … (3–5 s) │
-│                          │    ├─ hermes   ── fs.watch kanban.db + SQLite ro   │
 │                          │    ├─ brain    ── polling mtime no share (30 s)    │
 │                          │    ├─ calendar ── orca calendar list (5 min)       │
 │                          │    ├─ github   ── gh pr list (2 min)               │
@@ -617,7 +615,7 @@ O que dá para ler hoje (testado em 2026-11-25):
 │                          └─ SQLite local  dados/painel.db                     │
 │                               (foco, snapshots, eventos, cache, pedidos)      │
 │                                                                              │
-│  Orca app/runtime · Hermes · gh  (já instalados)                              │
+│  Orca app/runtime · gh  (já instalados)                                        
 └──────────────────────────────┬───────────────────────────────────────────────┘
                                │ SMB via Tailscale
                      \\100.121.140.3\t\TARS-BRAIN  (share)
@@ -629,7 +627,7 @@ O que dá para ler hoje (testado em 2026-11-25):
 
 | Alternativa | Por que não |
 | --- | --- |
-| Rodar no servidor do share (100.121.140.3) | o Orca, o Hermes e o `gh` rodam no SAMNOTE; o painel precisa chamar os CLIs locais |
+| Rodar no servidor do share (100.121.140.3) | o Orca e o `gh` rodam no SAMNOTE; o painel precisa chamar os CLIs locais |
 | Hospedar na nuvem | expõe dados privados, exige autenticação, e as fontes são locais |
 | Plugin dentro do Orca | prende a UI ao Orca e ao tamanho de um painel; pode virar um atalho no futuro ([P-09](#10-perguntas-abertas)) |
 
@@ -673,12 +671,12 @@ Como funciona:
 | Leitura de canais (`lerCanais`: README, `estilo.json`, `RENDERS/`, `ROTEIROS/`, `FILA_POSTS.md`) | **reaproveitar** a lógica no adaptador `brain`, com testes para os parsers de markdown |
 | Leitura de estilos do Studio (`lerEstilos`, `acharImagem`) | reaproveitar (Studio vira aba do Canal detalhe/“estilos” na v0.2) |
 | Leitura de ofertas (`lerOfertas`, `_projeto.md` em tabela) | **reescrever**: o `_projeto.md` agora tem frontmatter YAML (2026-11-16); ler o YAML |
-| Hermes por SQLite read-only + `conserta()` | **reaproveitar** quase igual |
-| `criarPedido` (grava `.md` + `hermes kanban create`) | reaproveitar como fallback B; padrão passa a ser handoff Orca |
+| Hermes por SQLite read-only + `conserta()` | **descartar** (kanban abandonado); `conserta()` só se aparecer texto com encoding quebrado em outra fonte |
+| `criarPedido` (grava `.md` + `hermes kanban create`) | reaproveitar só a montagem do corpo do pedido; o envio passa a ser issue Linear + handoff Orca |
 | Segurança: `127.0.0.1`, `X-Painel: 1`, `/arquivo` restrito à raiz, range de vídeo | **reaproveitar** |
 | `seguidores.json` (entrada manual) | migrar para `MetricaCanal` com `origem=manual`; importar o histórico |
 | `pedidos.log` e `dados/pedidos/` | importar como `Pedido` |
-| Polling do navegador a cada 10 s | **substituir** por SSE |
+| Lateral "Hermes ao vivo" e polling do navegador a cada 10 s | **descartar** a lateral (vira "Agents ao vivo" do Orca); polling **substituído** por SSE |
 | `public/` (HTML/CSS/JS sem build) | **substituir** pelo front novo; manter tokens de cor que o Samuel aprovar |
 
 O MVP continua funcionando até a v1.0.0; os dois não rodam ao mesmo tempo na porta 4410 (o novo usa 4411 até substituir, [P-11](#10-perguntas-abertas)).
@@ -701,7 +699,7 @@ O MVP continua funcionando até a v1.0.0; os dois não rodam ao mesmo tempo na p
 ### 7.2 Desempenho
 
 - Home pronta (primeira pintura com dados do cache) em **≤ 1,5 s** com o servidor já rodando.
-- Evento de mudança no navegador em **≤ 5 s** para Orca/Hermes, **≤ 60 s** para Linear.
+- Evento de mudança no navegador em **≤ 5 s** para Orca, **≤ 60 s** para Linear.
 - Servidor em repouso: **≤ 150 MB** de RAM e **< 2%** de CPU média (medir o custo de chamar `orca` a cada 3–5 s; se for caro, subir o intervalo e registrar).
 - Chamadas de CLI com timeout (padrão 30 s) e no máximo uma chamada em voo por adaptador.
 - O front carrega só a tela aberta (code splitting por rota).
@@ -710,7 +708,7 @@ O MVP continua funcionando até a v1.0.0; os dois não rodam ao mesmo tempo na p
 
 - O share `T:` depende da rede Tailscale. **Se o share cair, o painel continua** com o último estado do cache (SQLite) e mostra "TARS-BRAIN offline desde HH:MM" no bloco afetado. Nada trava esperando SMB: leituras no share têm timeout de 5 s e rodam fora do caminho da requisição.
 - Linear, YouTube, GGCheckout e Calendar sem internet: idem, cache + aviso por fonte.
-- Orca fechado: Agents ao vivo mostra "Orca não está rodando" com botão que roda `orca open`; pedidos caem no fallback Hermes.
+- Orca fechado: Agents ao vivo mostra "Orca não está rodando" com botão que roda `orca open`; pedidos ficam na fila de saída até o Orca voltar.
 - Foco funciona 100% offline (dono: painel).
 - Ações de escrita que falharem por rede ficam numa **fila de saída** e são reenviadas; o usuário vê "pendente".
 
@@ -729,7 +727,7 @@ SemVer: `0.x` enquanto o MVP antigo ainda existir; `1.0.0` quando o novo substit
 
 ### v0.1.0: Home / Foco (MVP do painel novo)
 
-Escopo: servidor + SSE + adaptadores Linear, Orca, Hermes; Home com kanban pessoal, Precisa de você (Hermes + perguntas de bots), Agents ao vivo e Foco.
+Escopo: servidor + SSE + adaptadores Linear e Orca; Home com kanban pessoal (inclui tarefas pessoais com label `pessoal`), Precisa de você (Linear + itens e perguntas dos bots Orca), Agents ao vivo e Foco. Sem Hermes.
 
 Critérios de aceite:
 
@@ -737,7 +735,9 @@ Critérios de aceite:
 - [ ] Home lista as issues do time OCE nas 4 colunas pela regra da seção 3.2; toda tarefa exibida tem `OCE-NN` e link para o Linear.
 - [ ] Mudar o estado de uma issue no Linear aparece no painel em ≤ 60 s sem recarregar.
 - [ ] Agents ao vivo mostra os workspaces/bots do `orca worktree ps --json` e muda de estado em ≤ 5 s.
-- [ ] Card Hermes que vira `blocked` aparece em "Precisa de você" em ≤ 5 s; comentar e desbloquear funcionam (paridade com o MVP).
+- [ ] Issue com label `gate-samuel` aparece em "Precisa de você" em ≤ 60 s; pergunta de bot Orca (`bot item list` com `question`) ou worker `blocked` aparece em ≤ 5 s, com link para responder no Orca.
+- [ ] Tarefa pessoal criada no painel vira issue no Linear com label `pessoal` e aparece em "A fazer".
+- [ ] Nenhuma leitura ou escrita no Hermes (teste garante que o código não referencia `kanban.db` nem `hermes kanban`).
 - [ ] Iniciar, pausar, retomar, concluir e descartar uma sessão de foco; a sessão sobrevive a recarregar a página e a reiniciar o servidor.
 - [ ] Iniciar foco numa issue `Todo` oferece movê-la para `In Progress`.
 - [ ] Foco acumulado por tarefa aparece no cartão e no cabeçalho do dia.
@@ -748,7 +748,7 @@ Critérios de aceite:
 
 - [ ] Tela Canais com pipeline Pesquisa → Criação → Produção → Publicado, a partir do BRAIN + Linear.
 - [ ] Canal detalhe com vídeos (etapa, render, issue, agent), tarefas e atividade.
-- [ ] Botões Pesquisar canais, Criar canal, Produzir vídeo, Conferir números, Publicar… disparam pedido ao TARS (handoff Orca; fallback Hermes) e o pedido aparece como "aguardando rota" até a issue Linear surgir.
+- [ ] Botões Pesquisar canais, Criar canal, Produzir vídeo, Conferir números, Publicar… criam a issue no Linear e fazem handoff ao bot TARS no Orca; o pedido aparece como "aguardando rota" até o TARS mover a issue para `Todo`. Com o Orca fechado, o pedido fica "pendente" e é reenviado.
 - [ ] Pedido nunca publica, gasta ou precifica: teste automatizado garante que nenhuma rota chama comandos de publicação.
 
 ### v0.3.0: Métricas do YouTube
@@ -775,7 +775,7 @@ Critérios de aceite:
 
 ### v1.0.0: Substitui o MVP
 
-- [ ] Paridade com tudo o que o MVP faz (Canais, Studio, LowTicket, Hermes ao vivo, pedidos, seguidores manuais).
+- [ ] Paridade com o que o MVP faz, exceto "Hermes ao vivo" (abandonado): Canais, Studio, LowTicket, pedidos e seguidores manuais.
 - [ ] Porta 4410, autostart no logon, MVP marcado como aposentado no README dele.
 - [ ] Backup diário do banco e teste de restauração.
 - [ ] Métricas de sucesso (seção 1.4) medidas por 2 semanas.
@@ -794,13 +794,13 @@ Não criadas; só listadas. Projeto sugerido: `TARS | Engenharia e automações`
 | 2 | Barramento de eventos + SSE com replay | tabela `evento`, `/api/eventos` com `Last-Event-ID`, heartbeat, reset, polling adaptativo | v0.1.0 |
 | 3 | Adaptador Linear (leitura incremental) | `orca linear list-issues --updated-at`, projetos, cache SQLite, eventos `tarefa.*` | v0.1.0 |
 | 4 | Adaptador Orca (agents e bots) | `worktree ps --json`, `bot item list`, `bot work list`; diff de estados; medir custo da chamada | v0.1.0 |
-| 5 | Adaptador Hermes (SQLite + watcher) | portar leitura do MVP, `fs.watch` no `kanban.db`, comentar/desbloquear | v0.1.0 |
-| 6 | Home: kanban pessoal e Precisa de você | 4 colunas pela regra do PRD, selo de agent, fila de decisão | v0.1.0 |
+| 5 | Fila de decisão: Linear + perguntas do Orca | issues `gate-samuel`, `bot item list` com `question`, workers `blocked`; ação de abrir/responder | v0.1.0 |
+| 6 | Home: kanban pessoal | 4 colunas pela regra do PRD, selo de agent, criar tarefa pessoal (label `pessoal`) | v0.1.0 |
 | 7 | Foco: sessões pomodoro ligadas a issues | cronômetro persistente, pausas, `SessaoFoco`, mover issue para In Progress | v0.1.0 |
 | 8 | CI: lint, testes e checagem de segredos | GitHub Actions com typecheck, testes, gitleaks | v0.1.0 |
 | 9 | Adaptador TARS-BRAIN (canais, ofertas, estilos) | portar parsers do MVP, ler frontmatter YAML do `_projeto.md`, polling de mtime, testes com fixtures | v0.2.0 |
 | 10 | Telas Canais e Canal detalhe | pipeline, cards, vídeos, tarefas, atividade | v0.2.0 |
-| 11 | Pedidos ao TARS (handoff Orca + fallback Hermes) | modal de pedido, `Pedido`, ligação pedido → issue Linear | v0.2.0 |
+| 11 | Pedidos ao TARS (issue Linear + handoff Orca) | modal de pedido, `Pedido`, criação da issue, handoff, fila de saída | v0.2.0 |
 | 12 | Cadastro de IDs do YouTube por canal | config de `youtube_channel_id`; registrar no `_projeto.md` ou config do painel | v0.3.0 |
 | 13 | Coletor YouTube Data API v3 | snapshot diário de canais e vídeos, importação dos CSV/`seguidores.json` | v0.3.0 |
 | 14 | Gráficos de evolução por canal | views/inscritos com marcadores, multi-canal, período | v0.3.0 |
@@ -818,10 +818,10 @@ Não criadas; só listadas. Projeto sugerido: `TARS | Engenharia e automações`
 
 | # | Pergunta | Por que importa | Proposta padrão |
 | --- | --- | --- | --- |
-| P-01 | Os botões devem mandar o pedido para o **bot TARS no Orca** (handoff) ou continuar criando **card no Hermes** como o MVP? | define o caminho de todos os workflows | Orca handoff, Hermes como fallback |
-| P-02 | O task diz "STUDIO produz", o `roteamento.md` diz "NEXUS produz" (perfil Hermes). Quem é o produtor oficial hoje? | rótulos e filtros de "quem está fazendo" | mostrar os dois; STUDIO para audiovisual no Orca, NEXUS para cards Hermes |
+| P-01 | ~~Botões: bot TARS no Orca ou card no Hermes?~~ | **Decidida (2026-11-25):** pedido ao TARS no Orca + issue no Linear, sem Hermes (seção 5.2) | — |
+| P-02 | O task diz "STUDIO produz", o `roteamento.md` diz "NEXUS produz" (perfil Hermes). Quem é o produtor oficial hoje? | rótulos e filtros de "quem está fazendo" | STUDIO (bot Orca) para audiovisual; NEXUS só aparece se virar bot ou worker do Orca |
 | P-03 | A agenda vem do **Google Calendar** (via conexão Google do Orca)? Qual conta/calendário? | bloco Agenda | Google Calendar principal, só leitura |
-| P-04 | Suas tarefas pessoais (não de agent) ficam no **Linear** ou no **ClickUp**? O `roteamento.md` diz que o ClickUp é a visão humana das tarefas pessoais. | "tudo no Linear" vs. ClickUp; a Home precisa de uma fonte | tudo no Linear (time OCE, label `pessoal`); ClickUp fica fora do painel |
+| P-04 | ~~Tarefas pessoais no Linear ou no ClickUp?~~ | **Decidida (2026-11-25):** no Linear (time OCE, label `pessoal`); ClickUp fica fora do painel | — |
 | P-05 | Ao fechar uma sessão de foco, comentar o tempo na issue do Linear? | ruído vs. registro | não comentar por sessão; resumo diário opcional |
 | P-06 | Os canais são só YouTube ou também Instagram/TikTok? O MVP marca `plataforma: Instagram`. | métricas e pontos cegos | YouTube primeiro; Instagram manual |
 | P-07 | Para vendas: a chave do GGCheckout pode ser lida do `LOWTICKET/.env` pelo painel, ou você prefere copiá-la para o `.env` do painel? E existe UTM no checkout hoje? | segurança e atribuição canal → venda | você copia para o `.env` local do painel; UTM depende da issue `001-utm-ggcheckout` |
@@ -852,11 +852,11 @@ Princípios provisórios até lá: denso mas calmo; uma cor por área; vermelho 
 
 Levantamento de 2026-11-25, só leitura.
 
-**MVP `PAINEL`** (`T:\TARS-BRAIN\03-recursos\FERRAMENTAS\PAINEL`, 2026-11-10): Node puro sem dependências (`server.js`, ~400 linhas), `public/` com HTML/CSS/JS, porta 4410 em `127.0.0.1`, abas Canais/Studio/LowTicket e lateral "Hermes ao vivo" com polling de 10 s. Lê o `kanban.db` por `node:sqlite` read-only; escreve no Hermes pelo CLI; grava pedidos em `dados/pedidos/`. Pontos cegos declarados: seguidores do Instagram (manual) e vendas GGCheckout (endpoint não confirmado).
+**MVP `PAINEL`** (`T:\TARS-BRAIN\03-recursos\FERRAMENTAS\PAINEL`, 2026-11-10): Node puro sem dependências (`server.js`, ~400 linhas), `public/` com HTML/CSS/JS, porta 4410 em `127.0.0.1`, abas Canais/Studio/LowTicket e lateral "Hermes ao vivo" com polling de 10 s. Lê o `kanban.db` por `node:sqlite` read-only; escreve no Hermes pelo CLI (caminho abandonado em 2026-11-25); grava pedidos em `dados/pedidos/`. Pontos cegos declarados: seguidores do Instagram (manual) e vendas GGCheckout (endpoint não confirmado).
 
 **TARS-BRAIN:**
 
-- `02-projetos/CANAIS/`: canais `01-max-runs-ads`, `02-beth`, `03-prevenidos-peru`, `04-jardim-vertical-em-casa`, `05-gta-6`; `_projeto.md` com frontmatter YAML (estado, próximo passo, projeto Linear, card Hermes, rotas); `ORCA-WORKSPACE-MAP.md` (workspaces Orca `YT | …` ↔ pastas ↔ Linear); `WORKFLOW.md`; vários estudos de pesquisa e métricas (CSV/JSON de 2026-11-10 a 13, coletados sem API paga).
+- `02-projetos/CANAIS/`: canais `01-max-runs-ads`, `02-beth`, `03-prevenidos-peru`, `04-jardim-vertical-em-casa`, `05-gta-6`; `_projeto.md` com frontmatter YAML (estado, próximo passo, projeto Linear, card Hermes (legado), rotas); `ORCA-WORKSPACE-MAP.md` (workspaces Orca `YT | …` ↔ pastas ↔ Linear); `WORKFLOW.md`; vários estudos de pesquisa e métricas (CSV/JSON de 2026-11-10 a 13, coletados sem API paga).
 - `02-projetos/LOWTICKET/`: ofertas `01`–`13`; `_projeto.md` com frontmatter (ativas: 04 Remédios da Colmeia v3, 06 Canetas GLP-1 v1); `PAINEL-OPERACIONAL.md`; `issues/001-utm-ggcheckout.md`, `002-recuperacao-pix.md`; `.env` existe (não lido).
 - `04-memoria/processos/`: `roteamento.md` (agentes TARS/HAL/NEXUS/Arquivista, fluxo produção → auditoria → portão, níveis de modelo N0–N3), `WORKFLOW-TASK.md` (contrato da issue Linear e estados), `registro-de-rotas.md` (custo por card).
 - `03-recursos/FERRAMENTAS/STUDIO/`: estilos reutilizáveis (`estilos/ESTILOS.md`), núcleo de scripts, playbooks.
@@ -865,4 +865,4 @@ Levantamento de 2026-11-25, só leitura.
 
 **Linear:** time `OCE` (Oceandigi), estados Backlog/Todo/In Progress/Done/Canceled/Duplicate; 6 projetos (`YT | Max Runs Ads`, `YT | Beth`, `LT | 04 — Remédios da Roça`, `LT | 06 — Canetas GLP-1`, `TARS | Engenharia e automações`, `TARS — Sandbox Linear + Orca`).
 
-**Hermes:** `%LOCALAPPDATA%\hermes\kanban.db` presente (≈2,8 MB).
+**Hermes:** `%LOCALAPPDATA%\hermes\kanban.db` presente (≈2,8 MB), mas o kanban foi abandonado em 2026-11-25 (31 cards arquivados) e fica fora do painel.
