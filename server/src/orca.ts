@@ -34,15 +34,9 @@ export function agentesWorkspace(worktrees: Linha[]): Agent[] {
   })));
 }
 
-function botUrl(bot: Linha, item?: Linha): string | null {
+function botUrl(bot: Linha): string | null {
   if (typeof bot.id !== 'string' || !/^[\w-]+$/.test(bot.id)) return null;
-  const url = new URL('orca://bot/' + bot.id);
-  if (item?.chat?.id && item.uid) {
-    url.searchParams.set('conversation', 'app:' + item.chat.id);
-    url.searchParams.set('session', item.chat.id);
-    url.searchParams.set('item', item.uid);
-  }
-  return url.toString();
+  return new URL('orca://bot/' + bot.id).toString();
 }
 
 export function mapearBot(bot: Linha, work: Linha[], items: Linha[]): EstadoOrca {
@@ -55,12 +49,12 @@ export function mapearBot(bot: Linha, work: Linha[], items: Linha[]): EstadoOrca
     url,
   }));
   const perguntas = items.flatMap(item => {
-    if (item.status === 'done' || item.closedAt || !item.question) return [];
+    if (item.status !== 'needs_you' || item.closedAt || !item.question) return [];
     const pergunta = typeof item.question === 'string' ? item.question : item.question.text ?? item.question.prompt;
     return [{
       id: String(item.uid), titulo: pergunta || item.title,
-      criado_em: data(item.question.createdAt ?? item.createdAt) ?? new Date(0).toISOString(),
-      url: botUrl(bot, item), tarefa_id: null,
+      criado_em: data(item.question.createdAt ?? item.updatedAt ?? item.createdAt) ?? new Date(0).toISOString(),
+      url, tarefa_id: null,
     }];
   });
   const ativo = agents.find(agent => agent.estado === 'working');
