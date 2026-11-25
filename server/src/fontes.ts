@@ -24,6 +24,22 @@ export function lista(valor: unknown): Linha[] {
   return valor;
 }
 
+export function agendar(ms: number, ler: () => Promise<void>, falhou: () => void) {
+  let intervalo = ms;
+  const poll = async () => {
+    const inicio = Date.now();
+    try {
+      await ler();
+      intervalo = ms;
+    } catch {
+      falhou();
+      intervalo = Math.min(intervalo * 2, ms * 2);
+    }
+    setTimeout(poll, Math.max(500, intervalo - (Date.now() - inicio))).unref();
+  };
+  void poll();
+}
+
 type Fonte = 'linear' | 'orca' | 'brain';
 export class Cache<T> {
   valor: T;
@@ -58,18 +74,9 @@ export class Cache<T> {
   }
 
   monitorar(ms: number, ler: () => Promise<void | string>, aviso: string) {
-    let intervalo = ms;
-    const poll = async () => {
-      try {
-        const avisoLeitura = await ler();
-        this.sinalizar(avisoLeitura ? { estado: 'atrasado', aviso: avisoLeitura } : { estado: 'ok', aviso: null });
-        intervalo = ms;
-      } catch {
-        this.sinalizar({ estado: 'erro', aviso });
-        intervalo = Math.min(intervalo * 2, ms * 2);
-      }
-      setTimeout(poll, intervalo).unref();
-    };
-    void poll();
+    agendar(ms, async () => {
+      const avisoLeitura = await ler();
+      this.sinalizar(avisoLeitura ? { estado: 'atrasado', aviso: avisoLeitura } : { estado: 'ok', aviso: null });
+    }, () => this.sinalizar({ estado: 'erro', aviso }));
   }
 }

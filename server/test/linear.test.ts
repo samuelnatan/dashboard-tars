@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { avisoLabels, coluna, mapearIssue } from '../src/linear.js';
+import { avisoLabels, bloqueadores, coluna, criarTarefa, mapearIssue } from '../src/linear.js';
+import { readFile } from 'node:fs/promises';
 
 const base = {
   id: 'uuid', identifier: 'OCE-1', title: 'Exemplo', url: 'https://linear.app/test/issue/OCE-1',
@@ -19,6 +20,23 @@ test('classifica tarefa pessoal, bloqueio e conclusão recente no formato da CLI
 });
 
 test('sinaliza labels ausentes no time', () => {
-  assert.match(avisoLabels(['Feature']) ?? '', /pessoal, gate-samuel/);
-  assert.equal(avisoLabels(['pessoal', 'gate-samuel']), undefined);
+  assert.match(avisoLabels(['Feature']) ?? '', /pessoal, blocked/);
+  assert.equal(avisoLabels(['pessoal', 'blocked']), undefined);
+});
+
+test('mapeia relações inbound e exclui relações que não bloqueiam', () => {
+  assert.deepEqual(bloqueadores([
+    { type: 'blocks', relationship: 'blockedBy', direction: 'inbound', relatedIssue: { identifier: 'OCE-2' } },
+    { type: 'blocks', relationship: 'blocks', direction: 'outbound', relatedIssue: { identifier: 'OCE-3' } },
+  ]), ['OCE-2']);
+});
+
+test('cria tarefa pessoal no Linear com argumentos e arquivo de descrição', async () => {
+  const tarefa = await criarTarefa('Revisar manhã', 'Texto de teste', async (...args) => {
+    assert.deepEqual(args.slice(0, 5), ['linear', 'save-issue', '--team', 'OCE', '--title=Revisar manhã']);
+    assert.equal(await readFile(args[6]!, 'utf8'), 'Texto de teste');
+    assert.deepEqual(args.slice(7), ['--state', 'Todo', '--label=pessoal', '--assignee', 'me']);
+    return { issue: base };
+  });
+  assert.equal(coluna(tarefa), 'a_fazer');
 });

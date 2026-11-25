@@ -6,7 +6,7 @@ import { mapearIssue } from '../src/linear.js';
 test('ordena a fila combinada e exclui portões concluídos', () => {
   const issue = mapearIssue({
     id: '1', identifier: 'OCE-1', title: 'Portão', url: 'https://linear.app/test/issue/OCE-1',
-    createdAt: '2026-11-25T12:00:00Z', state: { name: 'Todo' }, labels: [{ name: 'gate-samuel' }],
+    createdAt: '2026-11-25T12:00:00Z', state: { name: 'Todo' }, labels: [{ name: 'blocked' }],
   });
   const fila = filaDecisao([issue, { ...issue, id: '2', estado: 'Done' }], {
     agents: [],

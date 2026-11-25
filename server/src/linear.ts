@@ -12,7 +12,7 @@ export const areas: Area[] = [
 ];
 const dia = 86400_000;
 export const labelPessoal = () => process.env.PAINEL_LABEL_PESSOAL || 'pessoal';
-export const labelGate = () => process.env.PAINEL_LABEL_GATE || 'gate-samuel';
+export const labelGate = () => process.env.PAINEL_LABEL_GATE || 'blocked';
 export function avisoLabels(labels: string[]): string | undefined {
   const ausentes = [labelPessoal(), labelGate()].filter(label => !labels.includes(label));
   return ausentes.length ? 'Configure as labels no Linear (OCE): ' + ausentes.join(', ') + '.' : undefined;
@@ -63,11 +63,20 @@ export function coluna(issue: Issue, agora = Date.now()): Tarefa['coluna_painel'
   return null;
 }
 
+export function bloqueadores(relacoes: Linha[]): string[] {
+  return relacoes
+    .filter(relacao => relacao.relationship === 'blockedBy' || relacao.type === 'blocks' && relacao.direction === 'inbound')
+    .filter(relacao => !['completed', 'canceled'].includes(relacao.relatedIssue?.state?.type))
+    .map(relacao => relacao.relatedIssue?.identifier)
+    .filter((id): id is string => typeof id === 'string').sort();
+}
+
 export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca, sincronizar = async () => {}) {
   let ultimaCarga = 0;
   let ultimaLeitura = 0;
+  let ultimaListaLabels = 0;
+  const proximasRelacoes = new Map<string, number>();
   cache.monitorar(30000, async () => {
-    await sincronizar();
     const agora = Date.now();
     const completa = agora - ultimaCarga >= 600000;
     const resposta = await cli('linear', 'list-issues', '--team', 'OCE', '--order-by', 'updatedAt',
@@ -77,35 +86,46 @@ export function monitorarLinear(cache: Cache<EstadoLinear>, cli: Cli = orca, sin
     const issues = completa ? new Map<string, Issue>() : new Map(anteriores);
     for (const item of lista(resposta.issues)) {
       const anterior = anteriores.get(item.id);
-      if (anterior && anterior.atualizada_em === item.updatedAt && !completa) {
-        issues.set(anterior.id, anterior);
-        continue;
-      }
-      let bloqueadores: string[] = [];
-      if (!['Done', 'Canceled', 'Duplicate'].includes(item.state?.name)) {
-        const detalhe = await cli('linear', 'issue', item.identifier, '--relations');
-        if (detalhe.meta?.partial || detalhe.meta?.sections?.relations?.hasMore) throw new Error('Relações indisponíveis.');
-        bloqueadores = lista(detalhe.relations ?? [])
-          .filter(relation => relation.type === 'blocks' && relation.direction === 'incoming')
-          .map(relation => relation.issue?.identifier ?? relation.relatedIssue?.identifier)
-          .filter((id): id is string => typeof id === 'string').sort();
-      }
-      issues.set(item.id, mapearIssue(item, bloqueadores));
+      if (anterior?.atualizada_em !== item.updatedAt) proximasRelacoes.delete(item.id);
+      issues.set(item.id, mapearIssue(item, anterior?.relacoes.bloqueada_por));
     }
-    let projetos = cache.valor.projetos;
-    const labels = lista((await cli('linear', 'team', 'labels', '--team', 'OCE')).labels).map(label => String(label.name)).sort();
+    cache.atualizar({ ...cache.valor, issues: [...issues.values()].sort((a, b) => a.id.localeCompare(b.id)) }, 'tarefa.mudou');
+    ultimaLeitura = agora;
+    let { projetos, labels } = cache.valor;
+    if (!labels || agora - ultimaListaLabels >= 60000) {
+      labels = lista((await cli('linear', 'team', 'labels', '--team', 'OCE')).labels).map(label => String(label.name)).sort();
+      ultimaListaLabels = agora;
+    }
     if (completa) {
       const resposta = await cli('linear', 'project', 'list');
       if (resposta.truncated || resposta.meta?.partial) throw new Error('Projetos incompletos.');
       projetos = lista(resposta.projects).map(item => ({ id: item.id, nome: item.name, area_id: area(item.name) }))
         .sort((a, b) => a.id.localeCompare(b.id));
+      ultimaCarga = agora;
+      for (const id of proximasRelacoes.keys()) if (!issues.has(id)) proximasRelacoes.delete(id);
     }
-    for (const issue of cache.valor.issues) {
-      if (!anteriores.has(issue.id) && !issues.has(issue.id)) issues.set(issue.id, issue);
+    cache.atualizar({ ...cache.valor, projetos, labels }, 'tarefa.mudou');
+    let falhaEscrita = false;
+    try {
+      await sincronizar();
+    } catch {
+      falhaEscrita = true;
     }
-    cache.atualizar({ issues: [...issues.values()].sort((a, b) => a.id.localeCompare(b.id)), projetos, labels }, 'tarefa.mudou');
-    ultimaLeitura = agora;
-    if (completa) ultimaCarga = agora;
+    const candidatas = [...issues.values()].filter(issue => !issue.arquivada &&
+      !['Done', 'Canceled', 'Duplicate'].includes(issue.estado) &&
+      (proximasRelacoes.get(issue.id) ?? 0) <= agora);
+    for (const issue of candidatas) {
+      if (Date.now() - agora > 16000) break;
+      const detalhe = await cli('linear', 'issue', issue.identificador, '--relations');
+      if (detalhe.meta?.partial || detalhe.meta?.sections?.relations?.hasMore) throw new Error('Relações indisponíveis.');
+      proximasRelacoes.set(issue.id, agora + 600000);
+      const bloqueada_por = bloqueadores(lista(detalhe.relations ?? []));
+      cache.atualizar({
+        ...cache.valor, issues: cache.valor.issues.map(atual =>
+          atual.id === issue.id ? { ...atual, relacoes: { bloqueada_por } } : atual),
+      }, 'tarefa.mudou');
+    }
+    if (falhaEscrita) return 'Alteração de estado pendente no Linear.';
     return avisoLabels(labels);
   }, 'Linear indisponível. Exibindo a última sincronização.');
 }

@@ -33,6 +33,7 @@ Linear, o servidor registra o pedido no SQLite e tenta aplicá-lo na
 sincronização seguinte, enquanto a tarefa estiver em `Todo`.
 
 O aceite com o Linear ao vivo depende das labels `pessoal` e
-`gate-samuel` no time OCE. Para usar nomes diferentes, configure
+`blocked` no time OCE. A label `blocked` indica que a tarefa está
+aguardando aprovação do Samuel. Para usar nomes diferentes, configure
 `PAINEL_LABEL_PESSOAL` e `PAINEL_LABEL_GATE` no arquivo `.env`.
 A saúde do Linear avisa quando faltam labels.
