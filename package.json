@@ -1,0 +1,23 @@
+{
+  "name": "dashboard-tars",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.13.0"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "start": "npm run build && node dist/server/src/main.js",
+    "build": "tsc -p server && npm run build --workspaces --if-present",
+    "dev": "tsc -p server && node scripts/dev.mjs",
+    "typecheck": "tsc -p server --noEmit && npm run typecheck --workspaces --if-present",
+    "test": "tsc -p server && node --test dist/server/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3"
+  }
+}

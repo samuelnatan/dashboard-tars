@@ -8,6 +8,24 @@ O formato segue [Keep a Changelog][keep-a-changelog] e as versões seguem [SemVe
 
 ### Added
 
+- Lockfile da raiz para reproduzir a instalação dos workspaces do servidor e da Home (OCE-22).
+
+- Atualizações do Linear e do Orca com polling independente e a label `blocked` para decisões (OCE-24, OCE-25, OCE-26).
+
+- CI com lint de Markdown, build, typecheck, testes Node 22 e Gitleaks (OCE-29).
+
+- API de foco offline com pausas, totais e sessões persistentes, e criação de tarefas pessoais (OCE-27, OCE-28).
+
+- Fila da Home com portões do Linear, perguntas de bots e workers bloqueados (OCE-26).
+
+- Agents e bots do Orca com estado em tempo real e vínculo a tarefas (OCE-25).
+
+- Sincronização incremental das issues e dos projetos do Linear com cache local (OCE-24).
+
+- Log SQLite e SSE com heartbeat, replay e reset de cursor (OCE-23).
+
+- Servidor local em 127.0.0.1:4411, scripts de início e contrato da Home (OCE-22).
+
 - PRD v1 do painel em `docs/PRD.md` (OCE-21): telas, modelo de dados, integrações, arquitetura com SSE e roadmap até a v1.0.0. Pedidos viram issue no Linear e vão ao TARS pelo Orca; tarefas pessoais no Linear; kanban do Hermes fora do escopo.
 
 ## [0.0.1] - 2026-11-25

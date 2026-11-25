@@ -134,7 +134,7 @@ Navegação por teclado: `g h` Home, `g c` Canais, `g l` LowTicket, `f` focar na
 │ Quarta, 25 nov · 3 decisões esperando · 2h10 de foco hoje    │ AGENTS AO VIVO        │
 │                                                              │ ● STUDIO  renderizando│
 │ ┌ PRECISA DE VOCÊ (3) ─────────────────────────────────────┐ │   Beth ep3 · 12 min   │
-│ │ ⛔ OCE-11 gate-samuel Beth: gate HAL + workspace   [abrir]│ │ ● HAL   auditando     │
+│ │ ⛔ OCE-11 blocked Beth: gate HAL + workspace   [abrir]│ │ ● HAL   auditando     │
 │ │ ❓ TARS pergunta: "usar voz v2 no Max?"          [responder]│ │   BETH-AUDITORIA     │
 │ │ 🔀 PR #3 dashboard-tars: chore repo setup        [revisar]│ │ ○ TARS  ocioso        │
 │ └───────────────────────────────────────────────────────────┘ │ ● worker prd-v1       │
@@ -166,7 +166,7 @@ Navegação por teclado: `g h` Home, `g c` Canais, `g l` LowTicket, `f` focar na
 | --- | --- | --- |
 | Barra de foco | tarefa em foco, cronômetro, pausar/concluir/descartar; some quando não há foco | `SessaoFoco` local |
 | Cabeçalho do dia | data, nº de decisões pendentes, foco acumulado hoje | derivado |
-| **Precisa de você** | (1) issues Linear com label `gate-samuel` (portões: publicar, gastar, preço, conta, MATA/AVANÇA) ou atribuídas ao Samuel e bloqueadas por ele; (2) perguntas de bots/workers Orca (`question` em `bot item list`, workers em `blocked`); (3) PRs abertos aguardando revisão do Samuel. Ordenado por idade. Cada item tem uma ação primária (abrir no Linear, responder no Orca, revisar PR). | Linear, Orca, GitHub (`gh`) |
+| **Precisa de você** | (1) issues Linear com label `blocked` (portões: publicar, gastar, preço, conta, MATA/AVANÇA) ou atribuídas ao Samuel e bloqueadas por ele; (2) perguntas de bots/workers Orca (`question` em `bot item list`, workers em `blocked`); (3) PRs abertos aguardando revisão do Samuel. Ordenado por idade. Cada item tem uma ação primária (abrir no Linear, responder no Orca, revisar PR). | Linear, Orca, GitHub (`gh`) |
 | Agenda hoje | eventos de hoje e blocos livres | Google Calendar via `orca calendar list --json` ([P-03](#10-perguntas-abertas)) |
 | Focar agora | 3 sugestões: prioridade Linear + prazo + desbloqueadas + não feitas por agent. Botão ▶ inicia foco. | Linear + regra local |
 | Kanban pessoal | **A fazer** = Linear `Todo`/`Backlog` atribuídas ao Samuel com prioridade ≥ média; **Em andamento** = `In Progress` (do Samuel e de agents, com selo 🤖 e nome do agent); **Em espera** = bloqueadas, com relação `blocked by`, ou paradas há > 5 dias ("deixei de fazer"); **Feito** = `Done` nos últimos 7 dias. Cada cartão mostra área (cor), projeto e foco acumulado. | Linear + Orca (`worktree ps`: `linkedLinearIssue` + estado do agent) |
@@ -262,7 +262,7 @@ Prioridade atual. Mostra todos os canais e o pipeline de cada um.
 │ │ estado: piloto técnico · BLOQUEADO  │ │ estado: planejamento                      │ │
 │ │ etapa G3/G9 ▓▓▓░░░░░░               │ │ etapa G0/G9 ░░░░░░░░░                     │ │
 │ │ vendas 30d —  · views pág. —        │ │ Linear: LT | 06 (sem issues)              │ │
-│ │ Linear: OCE-12 · gate-samuel        │ │ canais vinculados: —                      │ │
+│ │ Linear: OCE-12 · blocked        │ │ canais vinculados: —                      │ │
 │ │ demanda: gate HAL + workspace       │ │ demanda: estruturar G0–G9                 │ │
 │ └─────────────────────────────────────┘ └───────────────────────────────────────────┘ │
 │ ┌ Vendas por oferta (30d) ───────────────────┐ ┌ Demandas abertas (Linear) ─────────┐ │
@@ -375,7 +375,7 @@ Legenda de fonte: **L** Linear · **O** Orca · **B** TARS-BRAIN (share) · **Y*
 | youtube_channel_id | `UC…` | P (config; não está no BRAIN hoje) |
 | etapa | `pesquisa`, `criacao`, `producao`, `publicado`, `pausado`, `encerrado` | D: regra abaixo, sobrescrevível em `_projeto.md` |
 | projeto_linear_id | uuid | B (`_projeto.md`) |
-| bloqueio | texto | B (`_projeto.md` `estado`) + L (issue bloqueada ou `gate-samuel`) |
+| bloqueio | texto | B (`_projeto.md` `estado`) + L (issue bloqueada ou `blocked`) |
 | inscritos, views (atuais) | número | Y (último snapshot) |
 
 Regra de `etapa`: tem vídeo publicado com URL → `publicado`; tem `ROTEIROS/` ou `RENDERS/` com arquivo → `producao`; tem `IDENTIDADE.md`/`marca/` → `criacao`; só pesquisa → `pesquisa`. Um campo `etapa:` no `_projeto.md` sobrescreve.
@@ -735,7 +735,7 @@ Critérios de aceite:
 - [ ] Home lista as issues do time OCE nas 4 colunas pela regra da seção 3.2; toda tarefa exibida tem `OCE-NN` e link para o Linear.
 - [ ] Mudar o estado de uma issue no Linear aparece no painel em ≤ 60 s sem recarregar.
 - [ ] Agents ao vivo mostra os workspaces/bots do `orca worktree ps --json` e muda de estado em ≤ 5 s.
-- [ ] Issue com label `gate-samuel` aparece em "Precisa de você" em ≤ 60 s; pergunta de bot Orca (`bot item list` com `question`) ou worker `blocked` aparece em ≤ 5 s, com link para responder no Orca.
+- [ ] Issue com label `blocked` aparece em "Precisa de você" em ≤ 60 s; pergunta de bot Orca (`bot item list` com `question`) ou worker `blocked` aparece em ≤ 5 s, com link para responder no Orca.
 - [ ] Tarefa pessoal criada no painel vira issue no Linear com label `pessoal` e aparece em "A fazer".
 - [ ] Nenhuma leitura ou escrita no Hermes (teste garante que o código não referencia `kanban.db` nem `hermes kanban`).
 - [ ] Iniciar, pausar, retomar, concluir e descartar uma sessão de foco; a sessão sobrevive a recarregar a página e a reiniciar o servidor.
@@ -794,7 +794,7 @@ Não criadas; só listadas. Projeto sugerido: `TARS | Engenharia e automações`
 | 2 | Barramento de eventos + SSE com replay | tabela `evento`, `/api/eventos` com `Last-Event-ID`, heartbeat, reset, polling adaptativo | v0.1.0 |
 | 3 | Adaptador Linear (leitura incremental) | `orca linear list-issues --updated-at`, projetos, cache SQLite, eventos `tarefa.*` | v0.1.0 |
 | 4 | Adaptador Orca (agents e bots) | `worktree ps --json`, `bot item list`, `bot work list`; diff de estados; medir custo da chamada | v0.1.0 |
-| 5 | Fila de decisão: Linear + perguntas do Orca | issues `gate-samuel`, `bot item list` com `question`, workers `blocked`; ação de abrir/responder | v0.1.0 |
+| 5 | Fila de decisão: Linear + perguntas do Orca | issues `blocked`, `bot item list` com `question`, workers `blocked`; ação de abrir/responder | v0.1.0 |
 | 6 | Home: kanban pessoal | 4 colunas pela regra do PRD, selo de agent, criar tarefa pessoal (label `pessoal`) | v0.1.0 |
 | 7 | Foco: sessões pomodoro ligadas a issues | cronômetro persistente, pausas, `SessaoFoco`, mover issue para In Progress | v0.1.0 |
 | 8 | CI: lint, testes e checagem de segredos | GitHub Actions com typecheck, testes, gitleaks | v0.1.0 |

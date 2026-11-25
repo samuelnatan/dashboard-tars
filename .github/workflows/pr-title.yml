@@ -2,7 +2,6 @@ name: Título do PR
 
 on:
   pull_request:
-    branches: [main]
     types: [opened, edited, synchronize, reopened]
 
 permissions: {}
