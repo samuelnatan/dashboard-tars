@@ -1,4 +1,4 @@
-import type { EstadoPainel, Evento, IniciarFoco, SessaoFoco, Tarefa } from '../dados/contrato';
+import { tarefaPessoal, type EstadoPainel, type Evento, type IniciarFoco, type SessaoFoco, type Tarefa } from '../dados/contrato';
 import { ErroApi, type AcaoFoco, type Conexao, type FonteDados, type NovaTarefaPessoal } from '../dados/fonte';
 import { POMODORO_S, estaPausada, focoLiquidoS } from '../lib/tempo';
 import { criarEstadoMock } from './dados';
@@ -99,9 +99,12 @@ export function criarFonteMock(opcoes: OpcoesMock = {}): FonteDados {
     },
 
     iniciarFoco(pedido: IniciarFoco) {
-      if (estado.foco_ativo) return Promise.reject(new ErroApi(409, 'Já existe uma sessão de foco ativa.'));
-      const tarefa = estado.tarefas.find((t) => t.id === pedido.tarefa_id);
+      const tarefa = estado.tarefas.find((t) => t.id === pedido.tarefa_id || t.identificador === pedido.tarefa_id);
       if (!tarefa) return Promise.reject(new ErroApi(404, 'Tarefa não encontrada.'));
+      if (!tarefaPessoal(tarefa, estado.label_pessoal)) {
+        return Promise.reject(new ErroApi(403, 'O foco está disponível apenas para tarefas com a label pessoal do Linear.'));
+      }
+      if (estado.foco_ativo) return Promise.reject(new ErroApi(409, 'Já existe uma sessão de foco ativa.'));
       const sessao: SessaoFoco = {
         id: `foco-${agora()}`,
         tarefa_id: tarefa.id,
@@ -167,7 +170,7 @@ export function criarFonteMock(opcoes: OpcoesMock = {}): FonteDados {
     criarTarefaPessoal(nova: NovaTarefaPessoal) {
       const titulo = nova.titulo.trim();
       if (!titulo) return Promise.reject(new ErroApi(400, 'Dê um título para a tarefa.'));
-      const n = 41 + estado.tarefas.filter((t) => t.labels.includes('pessoal')).length;
+      const n = 41 + estado.tarefas.filter((t) => tarefaPessoal(t, estado.label_pessoal)).length;
       const tarefa: Tarefa = {
         id: `t-${n}-${agora()}`,
         identificador: `OCE-${n}`,
@@ -179,7 +182,7 @@ export function criarFonteMock(opcoes: OpcoesMock = {}): FonteDados {
         area_id: 'pessoal',
         prioridade: 3,
         prazo: null,
-        labels: ['pessoal'],
+        labels: [estado.label_pessoal ?? 'pessoal'],
         responsavel: 'Samuel',
         relacoes: { bloqueada_por: [] },
         coluna_painel: 'a_fazer',

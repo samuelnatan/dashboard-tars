@@ -53,7 +53,7 @@ export function criarEstadoMock(agora = Date.now()): EstadoPainel {
   });
 
   const tarefas: Tarefa[] = [
-    t('t-31', 31, 'Roteiro Beth ep. 4', { area_id: 'canais', projeto_id: 'p-beth', estado: 'Todo', coluna_painel: 'a_fazer', prioridade: 1, foco_total_s: 3900, atualizada_em: antes(90) }),
+    t('t-31', 31, 'Roteiro Beth ep. 4', { area_id: 'canais', projeto_id: 'p-beth', estado: 'Todo', coluna_painel: 'a_fazer', prioridade: 1, labels: ['pessoal'], foco_total_s: 3900, atualizada_em: antes(90) }),
     t('t-14', 14, 'Max: lista de hooks para os próximos 3 vídeos', { area_id: 'canais', projeto_id: 'p-max', estado: 'Todo', coluna_painel: 'a_fazer', prioridade: 2, atualizada_em: dias(1) }),
     t('t-17', 17, 'Página de obrigado da Colmeia com upsell', { area_id: 'lowticket', projeto_id: 'p-colmeia', estado: 'Backlog', coluna_painel: 'a_fazer', prioridade: 3, foco_total_s: 1500, atualizada_em: dias(2) }),
     t('t-40', 40, 'Renovar certificado do domínio', { area_id: 'pessoal', estado: 'Todo', coluna_painel: 'a_fazer', prioridade: 3, labels: ['pessoal'], atualizada_em: antes(300) }),

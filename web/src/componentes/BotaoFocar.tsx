@@ -1,6 +1,6 @@
 import { Play } from 'lucide-react';
 import { useRef, useState } from 'react';
-import type { Tarefa } from '../dados/contrato';
+import { tarefaPessoal, type Tarefa } from '../dados/contrato';
 import { usePainel } from '../dados/painel';
 import { useIntervalo } from '../lib/intervalo';
 import { pedeMoverParaEmAndamento } from '../lib/agrupar';
@@ -15,6 +15,7 @@ export function BotaoFocar({ tarefa, rotulo = 'Focar', variante = 'secundario' }
   const { encerrarIntervalo } = useIntervalo();
   const [perguntando, setPerguntando] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
+  if (!tarefaPessoal(tarefa, estado?.label_pessoal)) return null;
   const cancelar = () => {
     setPerguntando(false);
     requestAnimationFrame(() => botao.current?.focus());

@@ -17,10 +17,9 @@ describe('agruparPorColuna', () => {
     expect(Object.values(g).flat()).toHaveLength(0);
   });
 
-  it('sugere para foco só o que não está com agent', () => {
+  it('sugere tarefas com a label pessoal, inclusive de Canais', () => {
     const ids = tarefasFocaveis(criarEstadoMock().tarefas).map((t) => t.identificador);
-    expect(ids).toContain('OCE-22');
-    expect(ids).not.toContain('OCE-13');
+    expect(ids).toEqual(['OCE-31', 'OCE-40']);
   });
 });
 

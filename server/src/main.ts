@@ -19,7 +19,7 @@ try {
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 }
-import { rotas, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
+import { rotas, tarefaPessoal, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
 const estado: EstadoPainel = {
@@ -49,7 +49,7 @@ db.exec('CREATE TABLE IF NOT EXISTS tarefa_pendente (chave TEXT PRIMARY KEY, id 
 function snapshot(): EstadoPainel {
   const totais = foco.totais();
   return {
-    ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor,
+    ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
     foco_ativo: foco.ativa(), foco_hoje_s: totais.hoje_s,
     agents: orca.valor.agents,
     decisoes: filaDecisao(linear.valor.issues, orca.valor),
@@ -91,6 +91,9 @@ export const server = createServer(async (req, res) => {
         const { tarefa_id, tipo, duracao_planejada_s, mover_para_em_andamento } = await lerCorpo(req);
         const issue = linear.valor.issues.find(item => item.id === tarefa_id || item.identificador === tarefa_id);
         if (!issue || issue.arquivada) return json(404, { erro: 'Tarefa Linear indisponível.' });
+        if (!tarefaPessoal(issue, labelPessoal())) {
+          return json(403, { erro: 'O foco está disponível apenas para tarefas com a label pessoal do Linear.' });
+        }
         if (tipo !== undefined && tipo !== 'pomodoro' && tipo !== 'livre' ||
             duracao_planejada_s !== undefined && (typeof duracao_planejada_s !== 'number' ||
               !Number.isInteger(duracao_planejada_s) || duracao_planejada_s <= 0 || duracao_planejada_s > 86400) ||

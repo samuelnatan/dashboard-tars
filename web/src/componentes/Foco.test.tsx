@@ -20,6 +20,37 @@ describe('Foco (OCE-28)', () => {
     await user.click(within(cartao).getByRole('button', { name: 'Focar e mover' }));
   };
 
+  it('exibe Focar para trabalho pessoal e exceção de canal, e recusa início direto sem label', async () => {
+    const { estado, fonte } = renderizarApp();
+    for (const id of ['OCE-40', 'OCE-31']) {
+      const cartao = await screen.findByRole('article', { name: new RegExp(id) });
+      expect(within(cartao).getByRole('button', { name: `Focar em ${id}` })).toBeInTheDocument();
+    }
+    for (const id of ['OCE-14', 'OCE-17']) {
+      const cartao = screen.getByRole('article', { name: new RegExp(id) });
+      expect(within(cartao).queryByRole('button', { name: /Focar/ })).toBeNull();
+      await expect(fonte.iniciarFoco({ tarefa_id: id, tipo: 'livre', mover_para_em_andamento: true }))
+        .rejects.toMatchObject({ status: 403 });
+    }
+    expect(estado.foco_ativo).toBeNull();
+    expect(estado.tarefas.find((t) => t.id === 't-14')?.estado).toBe('Todo');
+  });
+
+  it('distingue projetos pessoais no resumo e mantém tempo legado de outras tarefas', async () => {
+    renderizarApp((estado) => {
+      estado.projetos.push(
+        { id: 'nlc', nome: 'NLC', area_id: 'pessoal' },
+        { id: 'freelas', nome: 'Freelas', area_id: 'pessoal' },
+      );
+      Object.assign(estado.tarefas.find((t) => t.id === 't-40')!, { projeto_id: 'nlc', foco_total_s: 1800 });
+      Object.assign(estado.tarefas.find((t) => t.id === 't-22')!, { projeto_id: 'freelas', area_id: 'pessoal', labels: ['pessoal'] });
+    }, '#/foco');
+    const resumo = await screen.findByRole('region', { name: 'Foco por área e projeto' });
+    expect(within(resumo).getByText('Pessoal · NLC').closest('li')).toHaveTextContent('30 min');
+    expect(within(resumo).getByText('Pessoal · Freelas').closest('li')).toHaveTextContent('10 min');
+    expect(within(resumo).getByText(/LowTicket · LT/)).toBeInTheDocument();
+  });
+
   it('inicia, pausa, retoma e conclui um pomodoro', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { estado } = renderizarApp();
@@ -42,6 +73,7 @@ describe('Foco (OCE-28)', () => {
     await user.click(within(foco).getByRole('button', { name: /Retomar/ }));
     await user.click(await within(foco).findByRole('button', { name: /Concluir/ }));
     expect(await within(foco).findByText('Nenhum foco agora')).toBeInTheDocument();
+    expect(estado.tarefas.find((t) => t.id === 't-31')?.foco_total_s).toBe(3960);
   });
 
   it('abre a pausa quando a conclusão chega pelo stream', async () => {
@@ -102,8 +134,12 @@ describe('Foco (OCE-28)', () => {
 
     renderizarApp((e) => {
       e.foco_ativo = sessao;
+      e.tarefas.find((t) => t.id === 't-31')!.labels = [];
     }, '#/foco');
     expect(await screen.findByText('Focando em')).toBeInTheDocument();
     expect(screen.getAllByRole('timer')[0]).toHaveTextContent(/2[45]:\d\d/);
+    const foco = screen.getByRole('region', { name: 'Sessão de foco' });
+    await user.click(within(foco).getByRole('button', { name: /Concluir/ }));
+    expect(await within(foco).findByText('Nenhum foco agora')).toBeInTheDocument();
   });
 });

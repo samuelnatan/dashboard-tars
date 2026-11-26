@@ -66,7 +66,7 @@ function Intervalo() {
           {acabou ? 'Bora para o próximo?' : formatarCronometro(intervaloRestanteS)}
         </p>
         <div className="botoes-foco">
-          {intervaloTarefa && intervaloTarefa.coluna_painel !== 'feito' && <BotaoFocar tarefa={intervaloTarefa} rotulo="Próximo pomodoro" variante="primario" />}
+          {intervaloTarefa && <BotaoFocar tarefa={intervaloTarefa} rotulo="Próximo pomodoro" variante="primario" />}
           <button type="button" className="botao botao-fantasma botao-pequeno" onClick={encerrarIntervalo}>
             {acabou ? 'Fechar' : 'Pular pausa'}
           </button>
@@ -78,7 +78,7 @@ function Intervalo() {
 
 function SemFoco({ limite }: { limite: number }) {
   const { estado } = usePainel();
-  const lista = estado ? tarefasFocaveis(estado.tarefas).slice(0, limite) : [];
+  const lista = estado ? tarefasFocaveis(estado.tarefas, estado.label_pessoal).slice(0, limite) : [];
   return (
     <div className="sem-foco">
       <p className="sem-foco-titulo">Nenhum foco agora</p>
