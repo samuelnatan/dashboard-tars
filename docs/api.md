@@ -28,7 +28,11 @@ Erros JSON contêm `erro`. Uma transição de foco incompatível com a
 sessão atual retorna 409. Ao iniciar foco,
 `mover_para_em_andamento: true` pede a mudança de estado no Linear.
 
-O início de foco retorna 201. Se o usuário solicitar a mudança no
+O início de foco retorna 201 para tarefas com a label de
+`EstadoPainel.label_pessoal`, inclusive em Canais e LowTicket.
+Uma tarefa sem a label recebe 403 ao tentar iniciar. Sessões
+já abertas podem ser concluídas mesmo se a label mudar.
+Se o usuário solicitar a mudança no
 Linear, o servidor registra o pedido no SQLite e tenta aplicá-lo na
 sincronização seguinte, enquanto a tarefa estiver em `Todo`.
 

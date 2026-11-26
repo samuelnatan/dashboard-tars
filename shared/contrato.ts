@@ -73,6 +73,7 @@ export interface SaudeFonte {
 export type Saude = Record<Exclude<Fonte, 'painel'>, SaudeFonte>;
 export interface EstadoPainel {
   evento_id: number;
+  label_pessoal?: string;
   tarefas: Tarefa[];
   areas: Area[];
   projetos: Projeto[];
@@ -81,6 +82,10 @@ export interface EstadoPainel {
   foco_ativo: SessaoFoco | null;
   foco_hoje_s: number;
   saude: Saude;
+}
+
+export function tarefaPessoal(tarefa: Pick<Tarefa, 'labels'>, label = 'pessoal'): boolean {
+  return tarefa.labels.includes(label);
 }
 export const tiposEvento = [
   'tarefa.mudou', 'agent.estado', 'agent.pergunta', 'decisao.mudou',

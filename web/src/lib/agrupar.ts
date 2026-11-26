@@ -1,4 +1,4 @@
-import type { Coluna, ItemDecisao, Tarefa } from '../dados/contrato';
+import { tarefaPessoal, type Coluna, type ItemDecisao, type Tarefa } from '../dados/contrato';
 
 export const COLUNAS: { id: Coluna; titulo: string; vazio: string }[] = [
   { id: 'a_fazer', titulo: 'A fazer', vazio: 'Nada na fila. Crie uma tarefa pessoal ou puxe algo do Linear.' },
@@ -37,7 +37,7 @@ export function diasParada(t: Tarefa, agora: number): number {
 }
 
 /** Tarefas que dá para focar agora: em andamento sem agent, depois a fazer. */
-export function tarefasFocaveis(tarefas: Tarefa[]): Tarefa[] {
-  const g = agruparPorColuna(tarefas);
+export function tarefasFocaveis(tarefas: Tarefa[], labelPessoal?: string): Tarefa[] {
+  const g = agruparPorColuna(tarefas.filter((tarefa) => tarefaPessoal(tarefa, labelPessoal)));
   return [...g.em_andamento.filter((t) => !t.agent_ativo), ...g.a_fazer];
 }

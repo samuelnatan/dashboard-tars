@@ -1,5 +1,6 @@
 import { Bot, ExternalLink, Hourglass, Link2, Timer } from 'lucide-react';
-import type { Projeto, Tarefa } from '../dados/contrato';
+import { tarefaPessoal, type Projeto, type Tarefa } from '../dados/contrato';
+import { usePainel } from '../dados/painel';
 import { diasParada } from '../lib/agrupar';
 import { formatarDuracao } from '../lib/tempo';
 import { BotaoFocar } from './BotaoFocar';
@@ -16,10 +17,11 @@ interface Props {
 }
 
 export function CartaoTarefa({ tarefa, projeto, focoS, emFoco, agora }: Props) {
+  const { estado } = usePainel();
   const agent = tarefa.agent_ativo;
   const bloqueios = tarefa.relacoes.bloqueada_por;
   const parada = tarefa.coluna_painel === 'em_espera' && bloqueios.length === 0 ? diasParada(tarefa, agora) : 0;
-  const podeFocar = tarefa.coluna_painel !== 'feito';
+  const podeFocar = tarefaPessoal(tarefa, estado?.label_pessoal);
   const esperaVoce = tarefa.labels.includes('blocked'); // label do Linear para "espera aprovação do Samuel"
 
   return (
