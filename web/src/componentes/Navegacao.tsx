@@ -8,7 +8,6 @@ interface Item {
   rota: Rota;
   rotulo: string;
   icone: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
-  emBreve?: string;
 }
 
 const PAINEL: Item[] = [
@@ -16,8 +15,8 @@ const PAINEL: Item[] = [
   { rota: 'foco', rotulo: 'Foco', icone: Timer },
 ];
 const AREAS: Item[] = [
-  { rota: 'canais', rotulo: 'Canais', icone: Clapperboard, emBreve: 'v0.2' },
-  { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag, emBreve: 'v0.4' },
+  { rota: 'canais', rotulo: 'Canais', icone: Clapperboard },
+  { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag },
 ];
 
 const nomeFonte: Record<Exclude<Fonte, 'painel'>, string> = { linear: 'Linear', orca: 'Orca', brain: 'TARS-BRAIN' };
@@ -28,18 +27,16 @@ function Grupo({ titulo, itens, atual }: { titulo: string; itens: Item[]; atual:
     <div className="nav-grupo">
       <p className="nav-grupo-titulo">{titulo}</p>
       <ul>
-        {itens.map(({ rota, rotulo, icone: Icone, emBreve }) => (
+        {itens.map(({ rota, rotulo, icone: Icone }) => (
           <li key={rota}>
             <a
               href={caminhos[rota]}
               className="nav-item"
               aria-current={atual === rota ? 'page' : undefined}
-              data-em-breve={emBreve ? '' : undefined}
               title={rotulo}
             >
               <Icone size={18} aria-hidden />
               <span className="nav-rotulo">{rotulo}</span>
-              {emBreve && <span className="nav-selo">em breve</span>}
             </a>
           </li>
         ))}

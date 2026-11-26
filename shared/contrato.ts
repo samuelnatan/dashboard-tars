@@ -71,8 +71,58 @@ export interface SaudeFonte {
   aviso: string | null;
 }
 export type Saude = Record<Exclude<Fonte, 'painel'>, SaudeFonte>;
+export interface EtapaPiloto {
+  nome: string;
+  skill: string;
+  disponivel: boolean;
+  evidencia: string;
+}
+export interface Canal {
+  id: string;
+  nome: string;
+  workspace: string;
+  episodio: {
+    titulo: string;
+    producao: string;
+    publicado: boolean;
+    data: string | null;
+    url: string | null;
+    versao: string | null;
+    revisao: string | null;
+  };
+  fluxo: EtapaPiloto[];
+  proximoEpisodio: { titulo: string; decisao: string } | null;
+  ofertaCta: string | null;
+}
+export interface CanaisBrain {
+  piloto: Canal;
+  catalogo: { id: string; nome: string; estado: string | null; projetoId: string | null }[];
+}
+export interface Oferta {
+  id: string;
+  nome: string;
+  estado: string | null;
+  proximoPasso: string | null;
+  versaoCadastro: string | null;
+  projetoId: string | null;
+  versaoDocumentada: string | null;
+  gates: { rotulo: string; estado: string }[];
+}
+export interface LowTicket {
+  ofertas: Oferta[];
+  historico: string[];
+}
+export interface LeituraBrain<T> {
+  dados: T | null;
+  erro: boolean;
+}
+export interface Brain {
+  canais: LeituraBrain<CanaisBrain>;
+  lowticket: LeituraBrain<LowTicket>;
+}
 export interface EstadoPainel {
   evento_id: number;
+  brain?: Brain | null;
   label_pessoal?: string;
   tarefas: Tarefa[];
   areas: Area[];
@@ -90,7 +140,7 @@ export function tarefaPessoal(tarefa: Pick<Tarefa, 'labels'>, label = 'pessoal')
 export const tiposEvento = [
   'tarefa.mudou', 'agent.estado', 'agent.pergunta', 'decisao.mudou',
   'foco.iniciado', 'foco.pausado', 'foco.retomado', 'foco.concluido',
-  'foco.descartado', 'fonte.saude', 'reset',
+  'foco.descartado', 'brain.mudou', 'fonte.saude', 'reset',
 ] as const;
 export interface Evento {
   id: number;

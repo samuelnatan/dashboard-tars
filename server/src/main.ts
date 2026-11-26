@@ -19,7 +19,7 @@ try {
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 }
-import { rotas, tarefaPessoal, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
+import { rotas, tarefaPessoal, type Brain, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
 const estado: EstadoPainel = {
@@ -33,12 +33,14 @@ const mime: Record<string, string> = {
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
 };
-const origin = 'http://127.0.0.1:4411';
+const porta = Number(process.env.PAINEL_PORTA || 4411);
+if (!Number.isInteger(porta) || porta < 1 || porta > 65535) throw new Error('PAINEL_PORTA inválida.');
+const origin = 'http://127.0.0.1:' + porta;
 const db = abrirBanco();
 const eventos = new Barramento(db);
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
-const brain = new Cache(db, eventos, 'brain', null);
+const brain = new Cache<Brain | null>(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
@@ -49,7 +51,7 @@ db.exec('CREATE TABLE IF NOT EXISTS tarefa_pendente (chave TEXT PRIMARY KEY, id 
 function snapshot(): EstadoPainel {
   const totais = foco.totais();
   return {
-    ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
+    ...estado, areas, brain: brain.valor, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
     foco_ativo: foco.ativa(), foco_hoje_s: totais.hoje_s,
     agents: orca.valor.agents,
     decisoes: filaDecisao(linear.valor.issues, orca.valor),
@@ -68,7 +70,7 @@ export const server = createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   };
   const host = req.headers.host?.toLowerCase();
-  if (host !== '127.0.0.1:4411' && host !== 'localhost:4411') {
+  if (host !== '127.0.0.1:' + porta && host !== 'localhost:' + porta) {
     return json(403, { erro: 'Host inv?lido.' });
   }
   try {
@@ -155,7 +157,7 @@ export const server = createServer(async (req, res) => {
     json(500, { erro: 'Falha interna do painel.' });
   }
 });
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(4411, '127.0.0.1', () => {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(porta, '127.0.0.1', () => {
   foco.verificar(true);
   setInterval(() => {
     try { foco.verificar(); } catch { /* O proximo ciclo tenta novamente. */ }

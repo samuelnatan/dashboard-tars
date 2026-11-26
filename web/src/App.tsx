@@ -8,15 +8,16 @@ import { PrecisaDeVoce } from './componentes/PrecisaDeVoce';
 import { Topo } from './componentes/Topo';
 import type { FonteDados } from './dados/fonte';
 import { ProvedorPainel, usePainel } from './dados/painel';
-import { useRota } from './lib/rota';
+import { useDetalhe, useRota } from './lib/rota';
 import { useAtalhos } from './lib/useAtalhos';
 import { ProvedorFoco, useFoco } from './lib/useFoco';
-import { EmBreve } from './telas/EmBreve';
+import { Canais, LowTicket } from './telas/Areas';
 import { Foco } from './telas/Foco';
 import { Home } from './telas/Home';
 
 function Conteudo() {
   const rota = useRota();
+  const detalhe = useDetalhe();
   const { status, acaoFoco, ocupado } = usePainel();
   const { sessao, pausada } = useFoco();
 
@@ -29,10 +30,10 @@ function Conteudo() {
   useAtalhos(alternarPausa);
 
   let tela;
-  if (rota === 'canais') tela = <EmBreve area="Canais" versao="v0.2.0" oQue="Pipeline dos canais (Pesquisa → Criação → Produção → Publicado) e pedidos ao TARS." />;
-  else if (rota === 'lowticket') tela = <EmBreve area="LowTicket" versao="v0.4.0" oQue="Ofertas, etapas G0–G9 e vendas cruzadas com os canais." />;
-  else if (status === 'carregando') tela = <EsqueletoHome />;
+  if (status === 'carregando') tela = <EsqueletoHome />;
   else if (status === 'erro') tela = <ErroCarga />;
+  else if (rota === 'canais') tela = <Canais id={detalhe} />;
+  else if (rota === 'lowticket') tela = <LowTicket id={detalhe} />;
   else tela = rota === 'foco' ? <Foco /> : <Home />;
 
   return (

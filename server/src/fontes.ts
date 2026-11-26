@@ -51,7 +51,7 @@ export class Cache<T> {
     this.valor = row ? JSON.parse(String(row.payload)) : inicial;
   }
 
-  atualizar(valor: T, tipo: 'tarefa.mudou' | 'agent.estado', extras: Parameters<Barramento['registrar']>[0][] = []) {
+  atualizar(valor: T, tipo: 'tarefa.mudou' | 'agent.estado' | 'brain.mudou', extras: Parameters<Barramento['registrar']>[0][] = []) {
     const payload = JSON.stringify(valor);
     if (payload === JSON.stringify(this.valor)) return;
     const publicados = transacao(this.db, () => {

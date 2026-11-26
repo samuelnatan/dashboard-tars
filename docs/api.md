@@ -1,6 +1,6 @@
-# API da Home (v0.1.0)
+# API do Dashboard TARS
 
-A API usa JSON e escuta em `http://127.0.0.1:4411`. O módulo
+A API usa JSON e escuta em `http://127.0.0.1:4411` por padrão. O módulo
 `shared/contrato.ts` define os tipos e caminhos. Datas usam ISO 8601 e
 durações usam segundos. Cada escrita usa `POST`, `X-Painel: 1`,
 `Content-Type: application/json` e a origem do painel.
@@ -21,7 +21,7 @@ o nome em `event:` e um `Evento` em `data:`. Ao receber um evento,
 a Home pode buscar um snapshot atualizado. `reset` solicita uma nova
 leitura do snapshot. Heartbeats SSE são comentários. Os tipos são
 `tarefa.mudou`, `agent.estado`, `agent.pergunta`, `decisao.mudou`,
-`fonte.saude`, `foco.iniciado`, `foco.pausado`, `foco.retomado`,
+`brain.mudou`, `fonte.saude`, `foco.iniciado`, `foco.pausado`, `foco.retomado`,
 `foco.concluido`, `foco.descartado` e `reset`.
 
 Erros JSON contêm `erro`. Uma transição de foco incompatível com a
@@ -50,3 +50,22 @@ Os totais `foco_hoje_s` e `Tarefa.foco_total_s` somam apenas
 sessões encerradas e contabilizáveis. A interface soma o tempo
 da sessão aberta para exibir o total em tempo real. Eventos da
 atividade incluem os campos `dados.nome` e `dados.resumo`.
+
+## Canais e LowTicket
+
+`EstadoPainel.brain` carrega resumos de Canais e LowTicket após a primeira
+tentativa de leitura. Cada área informa `dados` e `erro`. Uma falha preserva
+a última leitura daquela área e a interface a marca como desatualizada.
+`brain.mudou` dispara a atualização do snapshot pelo fluxo SSE existente.
+
+Em Canais, o resumo do Jardim usa o manifesto do EP01, a esteira do EP02 e
+a presença das sete skills do canal. A publicação exige status, URL pública
+do YouTube e data no manifesto. O catálogo usa as pastas numeradas e o
+cadastro de Canais. Em LowTicket, a lista vem do cadastro e os estados dos
+gates vêm dos `STATUS.md` das versões documentadas. As tarefas usam os
+projetos já sincronizados pelo painel.
+
+O fluxo é de consulta. Para um smoke isolado, configure `PAINEL_PORTA` e
+`PAINEL_DADOS` distintos da instância em uso, execute o build e sirva
+`node dist/server/src/main.js`. Abra `/#/canais` e `/#/lowticket` no
+navegador Orca, entre e volte dos detalhes e confira Home e Foco.
