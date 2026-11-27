@@ -13,6 +13,7 @@ import { filaDecisao } from './decisoes.js';
 import { ConflitoFoco, Foco } from './foco.js';
 import { lerCorpo, RequisicaoInvalida } from './http.js';
 import { monitorarBrain } from './brain.js';
+import { YouTube } from './youtube.js';
 
 try {
   loadEnvFile();
@@ -40,6 +41,7 @@ const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], proj
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
+const youtube = new YouTube(db);
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
   [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
@@ -75,11 +77,35 @@ export const server = createServer(async (req, res) => {
     if (req.url?.startsWith('/api/')) foco.verificar();
     const { pathname: path, searchParams } = new URL(req.url ?? '/', origin);
     if (path.startsWith('/api/')) {
+      const uploadRoute = path === '/api/youtube/upload';
       if (req.method === 'POST' && (
         req.headers['x-painel'] !== '1' ||
         req.headers.origin !== 'http://' + host && !(process.argv.includes('--dev') && req.headers.origin === 'http://127.0.0.1:5173') ||
-        req.headers['content-type']?.split(';')[0] !== 'application/json'
+        (uploadRoute ? !req.headers['content-type']?.startsWith('video/') : req.headers['content-type']?.split(';')[0] !== 'application/json')
       )) return json(403, { erro: 'RequisiÃ§Ã£o de escrita recusada.' });
+      if (req.method === 'GET' && path === '/api/youtube/callback') {
+        try { await youtube.callback(searchParams.get('code') ?? '', searchParams.get('state') ?? ''); res.writeHead(302, { Location: '/canais?youtube=conectado' }); }
+        catch { res.writeHead(302, { Location: '/canais?youtube=erro' }); }
+        res.end(); return;
+      }
+      if (req.method === 'GET' && path === '/api/youtube/channels') return json(200, { configured: youtube.configured, channels: youtube.list() });
+      if (req.method === 'GET' && path.startsWith('/api/youtube/uploads/')) {
+        const value = youtube.status(path.slice('/api/youtube/uploads/'.length));
+        return value ? json(200, value) : json(404, { erro: 'Upload indisponível.' });
+      }
+      if (req.method === 'POST' && path === '/api/youtube/connect') {
+        try { return json(200, { url: youtube.start() }); }
+        catch (e) { return json(503, { erro: e instanceof Error ? e.message : 'OAuth indisponível.' }); }
+      }
+      if (req.method === 'POST' && uploadRoute) {
+        if (searchParams.get('confirmed') !== 'true') return json(400, { erro: 'Confirme a revisão do vídeo antes de enviar.' });
+        const chunks: Buffer[] = []; let size = 0;
+        for await (const chunk of req) { size += chunk.length; if (size > 256 * 1024 * 1024) return json(413, { erro: 'O vídeo deve ter até 256 MB.' }); chunks.push(Buffer.from(chunk)); }
+        try {
+          const result = await youtube.upload(searchParams.get('channel') ?? '', searchParams.get('title') ?? '', searchParams.get('description') ?? '', searchParams.get('privacy') === 'unlisted' ? 'unlisted' : 'private', Buffer.concat(chunks), req.headers['content-type'] ?? '');
+          return json(201, result);
+        } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Upload falhou.' }); }
+      }
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === rotas.atividade) return json(200, eventos.recentes());

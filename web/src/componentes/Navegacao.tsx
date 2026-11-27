@@ -16,7 +16,7 @@ const PAINEL: Item[] = [
   { rota: 'foco', rotulo: 'Foco', icone: Timer },
 ];
 const AREAS: Item[] = [
-  { rota: 'canais', rotulo: 'Canais', icone: Clapperboard, emBreve: 'v0.2' },
+  { rota: 'canais', rotulo: 'Canais', icone: Clapperboard },
   { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag, emBreve: 'v0.4' },
 ];
 
