@@ -13,7 +13,11 @@ async function json<T>(url: string, options?: RequestInit): Promise<T> {
 export function Canais() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [configured, setConfigured] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(() => {
+    const result = new URLSearchParams(location.search).get('youtube');
+    if (!result) return '';
+    return result === 'conectado' ? 'Canal conectado.' : 'Não foi possível conectar. Confira o consentimento Google e tente novamente.';
+  });
   const [channel, setChannel] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -28,8 +32,7 @@ export function Canais() {
     .catch(error => setMessage(error.message));
   useEffect(() => {
     void refresh();
-    const result = new URLSearchParams(location.search).get('youtube');
-    if (result) { setMessage(result === 'conectado' ? 'Canal conectado.' : 'Não foi possível conectar. Confira o consentimento Google e tente novamente.'); history.replaceState({}, '', location.pathname); }
+    if (new URLSearchParams(location.search).has('youtube')) history.replaceState({}, '', location.pathname);
   }, []);
 
   async function connect() {
