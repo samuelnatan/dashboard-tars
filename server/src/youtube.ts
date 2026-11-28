@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth';
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const apiUrl = 'https://www.googleapis.com/youtube/v3';
-const scopes = ['https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/youtube.upload'];
+const scopes = ['https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'];
 type Token = { access_token: string; refresh_token?: string; expires_in?: number };
 type ChannelRow = { id: string; title: string; thumbnail: string | null; refresh: string; expiry: number };
 
@@ -240,4 +240,29 @@ export class YouTube {
     return { id, ...this.uploads.get(id) };
   }
   status(id: string) { return this.uploads.get(id) ?? null; }
+  async publish(channelId: string, videoId: string) {
+    if (!channelId || !/^[\w-]{8,24}$/.test(videoId)) throw new Error('Confira o canal e o identificador do vídeo.');
+    const access = (await this.accessToken(channelId)).access_token;
+    let lookup: any;
+    try {
+      lookup = await this.youtubeGet(`videos?part=snippet,status&id=${encodeURIComponent(videoId)}`, access);
+    } catch {
+      throw new Error('Não foi possível consultar o vídeo no YouTube.');
+    }
+    const item = lookup.items?.[0];
+    if (!item) throw new Error('Vídeo não encontrado ou sem permissão de acesso.');
+    if (item.snippet?.channelId !== channelId) throw new Error('O vídeo não pertence ao canal selecionado.');
+    if (item.status?.privacyStatus === 'public') return { videoId, privacyStatus: 'public' as const };
+    const status = { ...item.status, privacyStatus: 'public' };
+    delete status.publishAt;
+    const response = await fetch(`${apiUrl}/videos?part=status`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ id: videoId, status }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new Error('O YouTube recusou a alteração de visibilidade do vídeo.');
+    const updated = await response.json() as { id: string; status?: { privacyStatus?: string } };
+    return { videoId: updated.id, privacyStatus: updated.status?.privacyStatus ?? 'public' };
+  }
 }

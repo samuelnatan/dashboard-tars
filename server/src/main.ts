@@ -101,6 +101,16 @@ export const server = createServer(async (req, res) => {
         try { return json(200, { url: youtube.start() }); }
         catch (e) { return json(503, { erro: e instanceof Error ? e.message : 'OAuth indispon�vel.' }); }
       }
+      if (req.method === 'POST' && path === '/api/youtube/publish') {
+        const { channel, videoId, confirmed } = await lerCorpo(req);
+        if (typeof channel !== 'string' || !channel || typeof videoId !== 'string' || !videoId || confirmed !== true) {
+          return json(400, { erro: 'Confirme o canal, o vídeo e a revisão antes de tornar o vídeo público.' });
+        }
+        try {
+          const result = await youtube.publish(channel, videoId);
+          return json(200, result);
+        } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Falha ao tornar o vídeo público.' }); }
+      }
       if (req.method === 'POST' && uploadRoute) {
         if (searchParams.get('confirmed') !== 'true') return json(400, { erro: 'Confirme a revis�o do v�deo antes de enviar.' });
         const size = Number(req.headers['content-length']);

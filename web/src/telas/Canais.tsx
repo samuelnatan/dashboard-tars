@@ -80,6 +80,10 @@ export function Canais() {
   const [review, setReview] = useState(false);
   const [upload, setUpload] = useState<UploadStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [publishVideoId, setPublishVideoId] = useState('');
+  const [publishReview, setPublishReview] = useState(false);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishResult, setPublishResult] = useState('');
 
   const refresh = () => json<{ configured: boolean; channels: Channel[] }>('/api/youtube/channels')
     .then(data => { setConfigured(data.configured); setChannels(data.channels); setChannel(current => current || data.channels[0]?.id || ''); })
@@ -104,6 +108,19 @@ export function Canais() {
       setUpload(result); setReview(false);
     } catch (error) { setUpload({ status: 'Falhou', error: (error as Error).message }); }
     finally { setBusy(false); }
+  }
+  async function publishVideo() {
+    if (!channel || !publishVideoId.trim()) return;
+    setPublishBusy(true); setPublishResult('');
+    try {
+      const result = await json<{ videoId: string; privacyStatus: string }>('/api/youtube/publish', {
+        method: 'POST', headers: { 'X-Painel': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel, videoId: publishVideoId.trim(), confirmed: true }),
+      });
+      setPublishResult(`Vídeo ${result.videoId} agora está ${result.privacyStatus === 'public' ? 'público' : result.privacyStatus}.`);
+      setPublishReview(false);
+    } catch (error) { setPublishResult((error as Error).message); }
+    finally { setPublishBusy(false); }
   }
   const tags = tagsText.split(',').map(tag => tag.trim()).filter(Boolean);
   const tooLarge = Boolean(file && file.size > maxUploadBytes);
@@ -130,6 +147,18 @@ export function Canais() {
       <button className="botao botao-secundario" disabled={!file || !channel || !title.trim() || tooLarge || busy} onClick={() => setReview(true)}>Revisar antes de enviar</button>
       {review && <div className="canais-revisao" role="alert"><h3>Confirme os metadados e o envio</h3><p><strong>{title}</strong> · {file?.name} · {file ? (file.size / 1024 / 1024).toFixed(2) : '0'} MiB · {privacy === 'private' ? 'Privado' : 'Não listado'} · {channels.find(c => c.id === channel)?.title}</p><p>Categoria: Howto & Style (26) · Idioma do título/descrição: pt-BR · Idioma do áudio: pt-BR · Crianças: não · Conteúdo sintético: sim</p><p>Tags: {tags.join(', ')}</p><details open><summary>Descrição completa</summary><pre>{description}</pre></details><p>O envio só começa depois desta confirmação. O vídeo será enviado por blocos resumíveis e não será agendado nem publicado como público.</p><button className="botao botao-primario" disabled={busy || tooLarge} onClick={() => void send()}>{busy ? 'Enviando…' : 'Confirmar e enviar vídeo'}</button> <button className="botao botao-fantasma" disabled={busy} onClick={() => setReview(false)}>Voltar à edição</button></div>}
       {upload && <p role="status" className="canais-mensagem">Status: {upload.status} {upload.videoId && `· ID do vídeo: ${upload.videoId}`} {upload.error && `· ${upload.error}`}</p>}
+    </section>
+    <section className="canais-bloco"><h2>Publicar vídeo existente</h2>
+      <p>Use apenas para tornar público, imediatamente e sem agendamento, um vídeo específico já enviado como não listado. Nenhum outro campo (título, descrição, tags, categoria, idioma ou arquivo) é alterado.</p>
+      <label>Canal<select value={channel} onChange={e => setChannel(e.target.value)} disabled={!channels.length}><option value="">Selecione um canal</option>{channels.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
+      <label>ID do vídeo no YouTube<input value={publishVideoId} onChange={e => setPublishVideoId(e.target.value)} placeholder="ex.: I-nb3Dqsr14" /></label>
+      <button className="botao botao-secundario" disabled={!channel || !publishVideoId.trim() || publishBusy} onClick={() => setPublishReview(true)}>Revisar antes de tornar público</button>
+      {publishReview && <div className="canais-revisao" role="alert"><h3>Confirme a mudança de visibilidade</h3>
+        <p>O vídeo <strong>{publishVideoId.trim()}</strong> do canal <strong>{channels.find(c => c.id === channel)?.title}</strong> passará de não listado para <strong>Público</strong> imediatamente, sem data agendada.</p>
+        <p>O servidor verifica que o vídeo pertence ao canal selecionado antes de alterar a visibilidade; nenhum outro metadado é tocado.</p>
+        <button className="botao botao-primario" disabled={publishBusy} onClick={() => void publishVideo()}>{publishBusy ? 'Publicando…' : 'Confirmar: tornar público agora'}</button> <button className="botao botao-fantasma" disabled={publishBusy} onClick={() => setPublishReview(false)}>Cancelar</button>
+      </div>}
+      {publishResult && <p role="status" className="canais-mensagem">{publishResult}</p>}
     </section>
     <p className="canais-nota">Este fluxo começa como não listado. Confira o vídeo no YouTube Studio; não há agendamento nem publicação automática.</p>
   </section>;
