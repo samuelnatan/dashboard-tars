@@ -8,6 +8,10 @@ const scopes = ['https://www.googleapis.com/auth/youtube.readonly', 'https://www
 type Token = { access_token: string; refresh_token?: string; expires_in?: number };
 type ChannelRow = { id: string; title: string; thumbnail: string | null; refresh: string; expiry: number };
 
+function normalizeMime(raw: string) {
+  return raw.split(';')[0]?.trim().toLowerCase() ?? '';
+}
+
 export type YouTubeCallbackFailure = 'estado' | 'cancelado' | 'configuracao' | 'permissao' | 'canal' | 'temporario';
 
 export class YouTubeCallbackError extends Error {
@@ -99,24 +103,35 @@ export class YouTube {
   private async accessToken(channelId: string) {
     const row = this.db.prepare('SELECT * FROM youtube_channels WHERE id=?').get(channelId) as ChannelRow | undefined;
     if (!row) throw new Error('Canal conectado não encontrado.');
-    const token = await this.exchange(new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, refresh_token: this.decrypt(row.refresh), grant_type: 'refresh_token' }));
-    return (token as Token).access_token;
+    return await this.exchange(new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, refresh_token: this.decrypt(row.refresh), grant_type: 'refresh_token' })) as Token;
   }
   private async youtubeGet(path: string, accessToken: string) {
     const response = await fetch(`${apiUrl}/${path}`, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (!response.ok) throw new Error('Não foi possível ler a identidade do canal no YouTube.');
     return response.json() as Promise<any>;
   }
-  async upload(channelId: string, title: string, description: string, privacy: 'private' | 'unlisted', bytes: AsyncIterable<Uint8Array>, size: number, mime: string, tags: string[]) {
+  async upload(channelId: string, title: string, description: string, privacy: 'private' | 'unlisted', bytes: AsyncIterable<Uint8Array>, size: number, rawMime: string, tags: string[]) {
     const maxUploadBytes = 256_000_000_000;
     const uploadChunkBytes = 8 * 1024 * 1024;
+    const fetchTimeoutMs = 120_000;
+    const maxAttemptsWithoutProgress = 4;
+    const mime = normalizeMime(rawMime);
     if (!channelId || !title.trim() || title.length > 100 || description.length > 5000 || tags.length > 500 || tags.some(tag => !tag.trim() || tag.length > 100) || tags.join('').length > 500 || !['video/mp4', 'video/quicktime', 'video/webm', 'video/mpeg'].includes(mime)) throw new Error('Confira canal, título, descrição, tags e formato do vídeo.');
     if (!Number.isSafeInteger(size) || size < 1 || size > maxUploadBytes) throw new Error('O vídeo deve ter até 256 GB, limite máximo da API do YouTube.');
     const id = randomBytes(12).toString('hex');
     this.uploads.set(id, { status: 'Enviando', channel: channelId, title });
     try {
-      const access = await this.accessToken(channelId);
-      const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method: 'POST', headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Length': String(size), 'X-Upload-Content-Type': mime }, body: JSON.stringify({ snippet: { title, description, tags, categoryId: '26', defaultLanguage: 'pt-BR' }, status: { privacyStatus: privacy, selfDeclaredMadeForKids: false, containsSyntheticMedia: true } }) });
+      let access = '';
+      let accessExpiresAt = 0;
+      const refreshAccess = async () => {
+        const token = await this.accessToken(channelId);
+        access = token.access_token;
+        accessExpiresAt = Date.now() + Math.max((token.expires_in ?? 3600) - 60, 30) * 1000;
+        return access;
+      };
+      const ensureAccess = async () => (Date.now() >= accessExpiresAt ? refreshAccess() : access);
+      await refreshAccess();
+      const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method: 'POST', headers: { Authorization: `Bearer ${await ensureAccess()}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Length': String(size), 'X-Upload-Content-Type': mime }, body: JSON.stringify({ snippet: { title, description, tags, categoryId: '26', defaultLanguage: 'pt-BR', defaultAudioLanguage: 'pt-BR' }, status: { privacyStatus: privacy, selfDeclaredMadeForKids: false, containsSyntheticMedia: true } }), signal: AbortSignal.timeout(fetchTimeoutMs) });
       if (!init.ok) throw new Error('O YouTube recusou a preparação do upload. Confira as permissões do projeto Google.');
       const location = init.headers.get('location');
       if (!location) throw new Error('URL de upload do YouTube inválida.');
@@ -126,48 +141,73 @@ export class YouTube {
       let parts: Buffer[] = [];
       let pendingBytes = 0;
       let video: { id: string } | null = null;
-      const acceptedOffset = (range: string | null) => {
-        if (!range) return 0;
+      const backoff = (n: number) => new Promise(resolve => setTimeout(resolve, 500 * 2 ** n));
+      // Ausência do cabeçalho Range não significa offset 0: o YouTube só o omite quando nenhum byte foi
+      // confirmado; tratar isso como "desconhecido" evita reenviar como se o progresso real fosse zero.
+      const acceptedOffset = (range: string | null): number | null => {
+        if (!range) return null;
         const match = range.match(/bytes=0-(\d+)/);
-        return match ? Number(match[1]) + 1 : Number.NaN;
+        return match ? Number(match[1]) + 1 : null;
+      };
+      const queryStatus = async (): Promise<{ done: true; video: { id: string } } | { done: false; accepted: number | null }> => {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const response = await fetch(sessionUrl, { method: 'PUT', headers: { Authorization: `Bearer ${await ensureAccess()}`, 'Content-Length': '0', 'Content-Range': `bytes */${size}` }, redirect: 'manual', signal: AbortSignal.timeout(fetchTimeoutMs) });
+          if (response.status === 200 || response.status === 201) return { done: true, video: await response.json() as { id: string } };
+          if (response.status === 401) { await refreshAccess(); continue; }
+          if (response.status !== 308) throw new Error('Não foi possível retomar o upload resumível.');
+          return { done: false, accepted: acceptedOffset(response.headers.get('range')) };
+        }
+        throw new Error('Não foi possível retomar o upload resumível.');
       };
       const completedUpload = async () => {
-        for (let attempt = 0; attempt < 4; attempt++) {
-          const response = await fetch(sessionUrl, { method: 'PUT', headers: { Authorization: `Bearer ${access}`, 'Content-Length': '0', 'Content-Range': `bytes */${size}` }, redirect: 'manual' });
-          if (response.status === 200 || response.status === 201) return await response.json() as { id: string };
-          if (response.status !== 308) break;
-          await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
+        for (let attempt = 0; attempt < maxAttemptsWithoutProgress; attempt++) {
+          try {
+            const response = await fetch(sessionUrl, { method: 'PUT', headers: { Authorization: `Bearer ${await ensureAccess()}`, 'Content-Length': '0', 'Content-Range': `bytes */${size}` }, redirect: 'manual', signal: AbortSignal.timeout(fetchTimeoutMs) });
+            if (response.status === 200 || response.status === 201) return await response.json() as { id: string };
+            if (response.status === 401) { await refreshAccess(); continue; }
+            if (response.status !== 308) break;
+          } catch {
+            if (attempt === maxAttemptsWithoutProgress - 1) break;
+          }
+          await backoff(attempt + 1);
         }
         throw new Error('O YouTube não confirmou a conclusão do upload.');
       };
       const sendChunk = async (chunkInput: Buffer, startInput: number, end: number) => {
         let chunk = chunkInput;
         let start = startInput;
-        for (let attempt = 0; attempt < 4; attempt++) {
+        let failures = 0;
+        while (true) {
+          if (failures >= maxAttemptsWithoutProgress) throw new Error('O YouTube não confirmou o bloco enviado.');
+          let accepted: number | null | 'done' = null;
+          let doneVideo: { id: string } | null = null;
           try {
-            const response = await fetch(sessionUrl, { method: 'PUT', headers: { Authorization: `Bearer ${access}`, 'Content-Type': mime, 'Content-Length': String(chunk.length), 'Content-Range': `bytes ${start}-${end}/${size}` }, body: new Uint8Array(chunk), redirect: 'manual' });
-            if (response.status === 308) {
-              const accepted = acceptedOffset(response.headers.get('range'));
-              if (!Number.isSafeInteger(accepted) || accepted < start || accepted > end + 1) throw new Error('O YouTube informou uma posição de retomada inválida.');
-              if (accepted === end + 1) return end === size - 1 ? await completedUpload() : null;
-              if (accepted > start) { chunk = chunk.subarray(accepted - start); start = accepted; }
-              continue;
-            }
-            if ((response.status === 200 || response.status === 201) && end === size - 1) return await response.json() as { id: string };
-            throw new Error('O YouTube recusou um bloco do upload. Confira a conexão e tente novamente.');
-          } catch (error) {
-            if (attempt === 3) throw error;
-            await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
-            const status = await fetch(sessionUrl, { method: 'PUT', headers: { Authorization: `Bearer ${access}`, 'Content-Length': '0', 'Content-Range': `bytes */${size}` }, redirect: 'manual' });
-            if (status.status === 200 || status.status === 201) return await status.json() as { id: string };
-            if (status.status !== 308) throw new Error('Não foi possível retomar o upload resumível.');
-            const accepted = acceptedOffset(status.headers.get('range'));
-            if (!Number.isSafeInteger(accepted) || accepted < start || accepted > end + 1) throw new Error('O YouTube informou uma posição de retomada inválida.');
-            if (accepted === end + 1) return end === size - 1 ? await completedUpload() : null;
-            if (accepted > start) { chunk = chunk.subarray(accepted - start); start = accepted; }
+            const response = await fetch(sessionUrl, { method: 'PUT', headers: { Authorization: `Bearer ${await ensureAccess()}`, 'Content-Type': mime, 'Content-Length': String(chunk.length), 'Content-Range': `bytes ${start}-${end}/${size}` }, body: new Uint8Array(chunk), redirect: 'manual', signal: AbortSignal.timeout(fetchTimeoutMs) });
+            if (response.status === 401) { await refreshAccess(); failures++; await backoff(failures); continue; }
+            if (response.status === 308) accepted = acceptedOffset(response.headers.get('range'));
+            else if ((response.status === 200 || response.status === 201) && end === size - 1) { doneVideo = await response.json() as { id: string }; accepted = 'done'; }
+            else { failures++; await backoff(failures); continue; }
+          } catch {
+            failures++;
+            if (failures >= maxAttemptsWithoutProgress) throw new Error('O YouTube não confirmou o bloco enviado.');
+            await backoff(failures);
+            const status = await queryStatus().catch(() => null);
+            if (!status) continue;
+            if (status.done) { accepted = 'done'; doneVideo = status.video; }
+            else accepted = status.accepted;
           }
+          if (accepted === 'done') return doneVideo as { id: string };
+          if (accepted === null) {
+            // Nenhum avanço real dentro deste bloco ainda: trata como "zero confirmado" e tenta de novo.
+            if (start === startInput) { failures++; await backoff(failures); continue; }
+            // Já havia progresso registrado mid-bloco; um Range ausente agora é inconsistente, não zero.
+            throw new Error('O YouTube informou uma posição de retomada inválida.');
+          }
+          if (!Number.isSafeInteger(accepted) || accepted < start || accepted > end + 1) throw new Error('O YouTube informou uma posição de retomada inválida.');
+          if (accepted === end + 1) return end === size - 1 ? await completedUpload() : null;
+          if (accepted > start) { chunk = chunk.subarray(accepted - start); start = accepted; continue; }
+          failures++; await backoff(failures);
         }
-        throw new Error('O YouTube não confirmou o bloco enviado.');
       };
       for await (const incoming of bytes) {
         const part = Buffer.from(incoming);
