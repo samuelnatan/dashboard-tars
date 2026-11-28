@@ -44,12 +44,12 @@ const initialTags = [
 ];
 
 const mensagensOAuth: Record<string, string> = {
-  estado: 'A tentativa de conexão expirou ou já foi usada. Inicie uma nova conexão.',
-  cancelado: 'A autorização foi cancelada. Você pode tentar conectar novamente.',
-  configuracao: 'A configuração OAuth mudou. Reinicie o painel e tente novamente.',
-  permissao: 'O Google não concluiu a autorização. Confira as credenciais e permissões OAuth.',
-  canal: 'Não foi possível ler o canal autorizado. Confira o acesso à conta Google e tente novamente.',
-  temporario: 'O painel não conseguiu concluir a conexão. Confira a configuração e tente novamente.',
+  estado: 'A tentativa de conexao expirou ou ja foi usada. Inicie uma nova conexao.',
+  cancelado: 'A autorizacao foi cancelada. Voce pode tentar conectar novamente.',
+  configuracao: 'A configuracao OAuth mudou. Reinicie o painel e tente novamente.',
+  permissao: 'O Google nao concluiu a autorizacao. Confira as credenciais e permissoes OAuth.',
+  canal: 'Nao foi possivel ler o canal autorizado. Confira o acesso a conta Google e tente novamente.',
+  temporario: 'O painel nao conseguiu concluir a conexao. Confira a configuracao e tente novamente.',
 };
 
 function resultadoOAuth() {
