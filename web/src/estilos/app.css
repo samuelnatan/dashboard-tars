@@ -1443,3 +1443,17 @@ a.id-tarefa:hover {
     transform: scale(0.8);
   }
 }
+.tela-canais { max-width: 860px; }
+.canais-bloco { display: grid; gap: 14px; margin: 20px 0; padding: 20px; border: 1px solid var(--borda); border-radius: 14px; background: var(--superficie-2); }
+.canais-bloco h2, .canais-revisao h3 { margin: 0; }
+.canais-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.canais-bloco label { display: grid; gap: 6px; font-size: 13px; }
+.canais-bloco input, .canais-bloco select, .canais-bloco textarea { width: 100%; padding: 10px; border: 1px solid var(--borda); border-radius: 8px; color: var(--tinta); background: var(--fundo); font: inherit; }
+.canais-bloco small, .canais-lista small { color: var(--tinta-3); }
+.canais-aviso, .canais-revisao { padding: 14px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie-2); }
+.canais-revisao { display: grid; gap: 10px; border-color: var(--area-canais); }
+.canais-lista { display: grid; gap: 12px; padding: 0; list-style: none; }
+.canais-lista li { display: flex; align-items: center; gap: 12px; }
+.canais-lista img { width: 42px; height: 42px; border-radius: 50%; }
+.canais-lista span { display: grid; gap: 3px; }
+.canais-mensagem, .canais-nota { color: var(--tinta-3); }

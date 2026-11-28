@@ -13,6 +13,7 @@ import { filaDecisao } from './decisoes.js';
 import { ConflitoFoco, Foco } from './foco.js';
 import { lerCorpo, RequisicaoInvalida } from './http.js';
 import { monitorarBrain } from './brain.js';
+import { YouTube, youtubeCallbackRedirect } from './youtube.js';
 
 try {
   loadEnvFile();
@@ -40,6 +41,7 @@ const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], proj
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
+const youtube = new YouTube(db);
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
   [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
@@ -75,11 +77,56 @@ export const server = createServer(async (req, res) => {
     if (req.url?.startsWith('/api/')) foco.verificar();
     const { pathname: path, searchParams } = new URL(req.url ?? '/', origin);
     if (path.startsWith('/api/')) {
+      const uploadRoute = path === '/api/youtube/upload';
       if (req.method === 'POST' && (
         req.headers['x-painel'] !== '1' ||
         req.headers.origin !== 'http://' + host && !(process.argv.includes('--dev') && req.headers.origin === 'http://127.0.0.1:5173') ||
-        req.headers['content-type']?.split(';')[0] !== 'application/json'
+        (uploadRoute ? !req.headers['content-type']?.startsWith('video/') : req.headers['content-type']?.split(';')[0] !== 'application/json')
       )) return json(403, { erro: 'Requisição de escrita recusada.' });
+      if (req.method === 'GET' && path === '/api/youtube/callback') {
+        try {
+          await youtube.callback(searchParams.get('code') ?? '', searchParams.get('state') ?? '', searchParams.get('error') ?? '');
+          res.writeHead(302, { Location: youtubeCallbackRedirect() });
+        } catch (error) {
+          res.writeHead(302, { Location: youtubeCallbackRedirect(error) });
+        }
+        res.end(); return;
+      }
+      if (req.method === 'GET' && path === '/api/youtube/channels') return json(200, { configured: youtube.configured, channels: youtube.list() });
+      if (req.method === 'GET' && path.startsWith('/api/youtube/uploads/')) {
+        const value = youtube.status(path.slice('/api/youtube/uploads/'.length));
+        return value ? json(200, value) : json(404, { erro: 'Upload indispon�vel.' });
+      }
+      if (req.method === 'POST' && path === '/api/youtube/connect') {
+        try { return json(200, { url: youtube.start() }); }
+        catch (e) { return json(503, { erro: e instanceof Error ? e.message : 'OAuth indispon�vel.' }); }
+      }
+      if (req.method === 'POST' && path === '/api/youtube/publish') {
+        const { channel, videoId, confirmed } = await lerCorpo(req);
+        if (typeof channel !== 'string' || !channel || typeof videoId !== 'string' || !videoId || confirmed !== true) {
+          return json(400, { erro: 'Confirme o canal, o vídeo e a revisão antes de tornar o vídeo público.' });
+        }
+        try {
+          const result = await youtube.publish(channel, videoId);
+          return json(200, result);
+        } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Falha ao tornar o vídeo público.' }); }
+      }
+      if (req.method === 'POST' && uploadRoute) {
+        if (searchParams.get('confirmed') !== 'true') return json(400, { erro: 'Confirme a revis�o do v�deo antes de enviar.' });
+        const size = Number(req.headers['content-length']);
+        const maxUploadBytes = 256_000_000_000;
+        if (!Number.isSafeInteger(size) || size < 1) return json(411, { erro: 'Não foi possível determinar o tamanho do vídeo.' });
+        if (size > maxUploadBytes) return json(413, { erro: 'O vídeo excede o limite de 256 GB da API do YouTube.' });
+        let tags: string[];
+        try { tags = JSON.parse(searchParams.get('tags') ?? '[]'); }
+        catch { return json(400, { erro: 'A lista de tags é inválida.' }); }
+        if (!Array.isArray(tags) || tags.some(tag => typeof tag !== 'string')) return json(400, { erro: 'A lista de tags é inválida.' });
+        try {
+          const privacy = searchParams.get('privacy') === 'private' ? 'private' : 'unlisted';
+          const result = await youtube.upload(searchParams.get('channel') ?? '', searchParams.get('title') ?? '', searchParams.get('description') ?? '', privacy, req, size, req.headers['content-type'] ?? '', tags);
+          return json(201, result);
+        } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Falha no upload.' }); }
+      }
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === rotas.atividade) return json(200, eventos.recentes());

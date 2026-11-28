@@ -14,6 +14,7 @@ import { ProvedorFoco, useFoco } from './lib/useFoco';
 import { EmBreve } from './telas/EmBreve';
 import { Foco } from './telas/Foco';
 import { Home } from './telas/Home';
+import { Canais } from './telas/Canais';
 
 function Conteudo() {
   const rota = useRota();
@@ -29,7 +30,7 @@ function Conteudo() {
   useAtalhos(alternarPausa);
 
   let tela;
-  if (rota === 'canais') tela = <EmBreve area="Canais" versao="v0.2.0" oQue="Pipeline dos canais (Pesquisa → Criação → Produção → Publicado) e pedidos ao TARS." />;
+  if (rota === 'canais') tela = <Canais />;
   else if (rota === 'lowticket') tela = <EmBreve area="LowTicket" versao="v0.4.0" oQue="Ofertas, etapas G0–G9 e vendas cruzadas com os canais." />;
   else if (status === 'carregando') tela = <EsqueletoHome />;
   else if (status === 'erro') tela = <ErroCarga />;
