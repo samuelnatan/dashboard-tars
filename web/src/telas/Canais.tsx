@@ -3,6 +3,23 @@ import { useEffect, useState } from 'react';
 type Channel = { id: string; title: string; thumbnail: string | null };
 type UploadStatus = { status: string; videoId?: string; error?: string };
 
+const mensagensOAuth: Record<string, string> = {
+  estado: 'A tentativa de conexao expirou ou ja foi usada. Inicie uma nova conexao.',
+  cancelado: 'A autorizacao foi cancelada. Voce pode tentar conectar novamente.',
+  configuracao: 'A configuracao OAuth mudou. Reinicie o painel e tente novamente.',
+  permissao: 'O Google nao concluiu a autorizacao. Confira as credenciais e permissoes OAuth.',
+  canal: 'Nao foi possivel ler o canal autorizado. Confira o acesso a conta Google e tente novamente.',
+  temporario: 'O painel nao conseguiu concluir a conexao. Confira a configuracao e tente novamente.',
+};
+
+function resultadoOAuth() {
+  const parametros = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  const resultado = parametros.get('youtube');
+  if (!resultado) return '';
+  if (resultado === 'conectado') return 'Canal conectado.';
+  return mensagensOAuth[parametros.get('motivo') ?? ''] ?? mensagensOAuth.temporario!;
+}
+
 async function json<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, options);
   const data = await response.json();
@@ -13,11 +30,7 @@ async function json<T>(url: string, options?: RequestInit): Promise<T> {
 export function Canais() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [configured, setConfigured] = useState(false);
-  const [message, setMessage] = useState(() => {
-    const result = new URLSearchParams(location.search).get('youtube');
-    if (!result) return '';
-    return result === 'conectado' ? 'Canal conectado.' : 'Não foi possível conectar. Confira o consentimento Google e tente novamente.';
-  });
+  const [message, setMessage] = useState(resultadoOAuth);
   const [channel, setChannel] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -32,7 +45,9 @@ export function Canais() {
     .catch(error => setMessage(error.message));
   useEffect(() => {
     void refresh();
-    if (new URLSearchParams(location.search).has('youtube')) history.replaceState({}, '', location.pathname);
+    if (new URLSearchParams(location.hash.split('?')[1] ?? '').has('youtube')) {
+      history.replaceState({}, '', `${location.pathname}${location.search}#/canais`);
+    }
   }, []);
 
   async function connect() {

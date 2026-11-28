@@ -51,6 +51,18 @@ test('protege snapshot, SSE e escritas com Host e CSRF e exige a label pessoal a
       assert.equal((await enviar(path, { host: 'example.test:4411' })).status, 403);
       assert.equal((await enviar(path, { host: 'localhost:4411' })).status, 200);
     }
+    const callback = await new Promise<{ status: number; location: string | undefined }>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: endereco.port, path: '/api/youtube/callback?code=private-code&state=private-state', headers: { host: '127.0.0.1:4411' } }, res => {
+        resolve({ status: res.statusCode ?? 0, location: res.headers.location });
+        res.resume();
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(callback.status, 302);
+    assert.equal(callback.location, '/#/canais?youtube=erro&motivo=estado');
+    assert.ok(!callback.location?.includes('private-code'));
+
     const path = '/api/foco/iniciar';
     const headers = { host: '127.0.0.1:4411', 'content-type': 'application/json' };
     assert.equal((await enviar(path, { ...headers, origin: 'http://127.0.0.1:4411' }, 'POST')).status, 403);

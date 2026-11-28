@@ -8,12 +8,31 @@ const scopes = ['https://www.googleapis.com/auth/youtube.readonly', 'https://www
 type Token = { access_token: string; refresh_token?: string; expires_in?: number };
 type ChannelRow = { id: string; title: string; thumbnail: string | null; refresh: string; expiry: number };
 
+export type YouTubeCallbackFailure = 'estado' | 'cancelado' | 'configuracao' | 'permissao' | 'canal' | 'temporario';
+
+export class YouTubeCallbackError extends Error {
+  constructor(readonly category: YouTubeCallbackFailure) {
+    super('Não foi possível concluir a conexão do YouTube.');
+  }
+}
+
+export function youtubeCallbackRedirect(error?: unknown) {
+  const target = new URL('http://127.0.0.1:4411/');
+  if (error === undefined) {
+    target.hash = '/canais?youtube=conectado';
+  } else {
+    const category = error instanceof YouTubeCallbackError ? error.category : 'temporario';
+    target.hash = `/canais?youtube=erro&motivo=${category}`;
+  }
+  return target.pathname + target.hash;
+}
+
 export class YouTube {
-  private readonly states = new Map<string, number>();
   private readonly uploads = new Map<string, { status: string; channel: string; title: string; videoId?: string; error?: string }>();
   private readonly key: Buffer | null;
   constructor(private readonly db: DatabaseSync) {
     db.exec(`CREATE TABLE IF NOT EXISTS youtube_channels (id TEXT PRIMARY KEY, title TEXT NOT NULL, thumbnail TEXT, refresh TEXT NOT NULL, expiry INTEGER NOT NULL)`);
+    db.exec('CREATE TABLE IF NOT EXISTS youtube_oauth_states (state TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
     const raw = process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY;
     this.key = raw ? Buffer.from(raw, 'base64') : null;
   }
@@ -36,22 +55,40 @@ export class YouTube {
   }
   start() {
     if (!this.configured) throw new Error('YouTube OAuth ainda não está configurado. Siga docs/youtube-oauth.md.');
-    const state = randomBytes(32).toString('hex'); this.states.set(state, Date.now() + 10 * 60_000);
+    const state = randomBytes(32).toString('hex');
+    this.db.prepare('DELETE FROM youtube_oauth_states WHERE expires < ?').run(Date.now());
+    this.db.prepare('INSERT INTO youtube_oauth_states(state, expires) VALUES (?, ?)').run(state, Date.now() + 10 * 60_000);
     const url = new URL(authUrl);
     url.search = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, redirect_uri: this.redirectUri(), response_type: 'code', scope: scopes.join(' '), access_type: 'offline', prompt: 'consent', state }).toString();
     return url.toString();
   }
   private redirectUri() { return process.env.GOOGLE_REDIRECT_URI || 'http://127.0.0.1:4411/api/youtube/callback'; }
-  async callback(code: string, state: string) {
-    const expires = this.states.get(state); this.states.delete(state);
-    if (!expires || expires < Date.now()) throw new Error('Estado OAuth inválido ou expirado. Tente conectar novamente.');
-    const token = await this.exchange(new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, redirect_uri: this.redirectUri(), grant_type: 'authorization_code' })) as Token;
-    if (!token.refresh_token) throw new Error('Google não retornou refresh token. Remova o acesso do app na conta Google e conecte novamente.');
-    const profile = await this.youtubeGet('channels?part=snippet&mine=true', token.access_token);
-    for (const item of profile.items ?? []) {
-      const s = item.snippet;
-      this.db.prepare('INSERT INTO youtube_channels(id,title,thumbnail,refresh,expiry) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,thumbnail=excluded.thumbnail,refresh=excluded.refresh,expiry=excluded.expiry')
-        .run(item.id, s.title, s.thumbnails?.default?.url ?? null, this.encrypt(token.refresh_token), Date.now() + (token.expires_in ?? 3600) * 1000);
+  async callback(code: string, state: string, providerError = '') {
+    const consumed = this.db.prepare('DELETE FROM youtube_oauth_states WHERE state = ? RETURNING expires').get(state) as { expires: number } | undefined;
+    if (!consumed || consumed.expires < Date.now()) throw new YouTubeCallbackError('estado');
+    if (providerError || !code) throw new YouTubeCallbackError('cancelado');
+    if (!this.configured) throw new YouTubeCallbackError('configuracao');
+    let token: Token;
+    try {
+      token = await this.exchange(new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, redirect_uri: this.redirectUri(), grant_type: 'authorization_code' })) as Token;
+    } catch {
+      throw new YouTubeCallbackError('permissao');
+    }
+    if (!token.refresh_token) throw new YouTubeCallbackError('permissao');
+    let profile: any;
+    try {
+      profile = await this.youtubeGet('channels?part=snippet&mine=true', token.access_token);
+    } catch {
+      throw new YouTubeCallbackError('canal');
+    }
+    try {
+      for (const item of profile.items ?? []) {
+        const s = item.snippet;
+        this.db.prepare('INSERT INTO youtube_channels(id,title,thumbnail,refresh,expiry) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,thumbnail=excluded.thumbnail,refresh=excluded.refresh,expiry=excluded.expiry')
+          .run(item.id, s.title, s.thumbnails?.default?.url ?? null, this.encrypt(token.refresh_token), Date.now() + (token.expires_in ?? 3600) * 1000);
+      }
+    } catch {
+      throw new YouTubeCallbackError('temporario');
     }
   }
   private async exchange(body: URLSearchParams) {

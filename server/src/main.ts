@@ -13,7 +13,7 @@ import { filaDecisao } from './decisoes.js';
 import { ConflitoFoco, Foco } from './foco.js';
 import { lerCorpo, RequisicaoInvalida } from './http.js';
 import { monitorarBrain } from './brain.js';
-import { YouTube } from './youtube.js';
+import { YouTube, youtubeCallbackRedirect } from './youtube.js';
 
 try {
   loadEnvFile();
@@ -84,8 +84,12 @@ export const server = createServer(async (req, res) => {
         (uploadRoute ? !req.headers['content-type']?.startsWith('video/') : req.headers['content-type']?.split(';')[0] !== 'application/json')
       )) return json(403, { erro: 'Requisição de escrita recusada.' });
       if (req.method === 'GET' && path === '/api/youtube/callback') {
-        try { await youtube.callback(searchParams.get('code') ?? '', searchParams.get('state') ?? ''); res.writeHead(302, { Location: '/canais?youtube=conectado' }); }
-        catch { res.writeHead(302, { Location: '/canais?youtube=erro' }); }
+        try {
+          await youtube.callback(searchParams.get('code') ?? '', searchParams.get('state') ?? '', searchParams.get('error') ?? '');
+          res.writeHead(302, { Location: youtubeCallbackRedirect() });
+        } catch (error) {
+          res.writeHead(302, { Location: youtubeCallbackRedirect(error) });
+        }
         res.end(); return;
       }
       if (req.method === 'GET' && path === '/api/youtube/channels') return json(200, { configured: youtube.configured, channels: youtube.list() });
