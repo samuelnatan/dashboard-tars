@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ArtefatoRevisao, ComentarioRevisao, EntregaDecisao, EscolhaRevisao, RevisaoVideo } from '../dados/contrato';
+import type { AncoraComentario, ArtefatoRevisao, ComentarioRevisao, EntregaDecisao, EscolhaRevisao, RevisaoVideo } from '../dados/contrato';
 
 type Feedback = {
   comentarios: ComentarioRevisao[];
@@ -13,6 +13,18 @@ const escolhas: Record<EscolhaRevisao, string> = {
 };
 const estados = { recebido: 'Ack recebido', processado: 'Processada', rejeitado: 'Rejeitada', falhou: 'Falhou no TARS' };
 const horario = (at: string) => new Date(at).toLocaleString('pt-BR');
+const tipoAncora: Record<AncoraComentario['kind'], string> = {
+  geral: 'Comentário geral', secao: 'Seção', trecho: 'Trecho', timestamp: 'Tempo', cena: 'Cena',
+};
+function tituloAncora(comentario: ComentarioRevisao) {
+  switch (comentario.kind) {
+    case 'secao': return comentario.anchor.heading;
+    case 'trecho': return comentario.anchor.quote;
+    case 'timestamp': return comentario.anchor.start;
+    case 'cena': return comentario.anchor.scene_id;
+    default: return tipoAncora.geral;
+  }
+}
 
 export function FeedbackRevisao({ revisao, artefato, ancora }: {
   revisao: RevisaoVideo; artefato: ArtefatoRevisao; ancora: string | null;
@@ -20,7 +32,8 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
   const endpoint = `/api/revisoes/${encodeURIComponent(revisao.id)}/artefatos/${encodeURIComponent(artefato.id)}/feedback`;
   const [dados, setDados] = useState<Feedback | null>(null);
   const [texto, setTexto] = useState('');
-  const [geral, setGeral] = useState(false);
+  const [tipo, setTipo] = useState<{ secao: string | null; kind: AncoraComentario['kind'] } | null>(null);
+  const [valorAncora, setValorAncora] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [escolha, setEscolha] = useState<EscolhaRevisao | null>(null);
@@ -55,7 +68,8 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
     } finally { setOcupado(false); }
   }
 
-  const heading = geral ? null : ancora;
+  const kind = tipo?.secao === ancora ? tipo.kind : ancora ? 'secao' : 'geral';
+  const valor = kind === 'secao' && ancora ? ancora : valorAncora;
   const comentarios = dados?.comentarios ?? [];
   const decisoes = dados?.decisoes ?? [];
   return <div className="review-feedback">
@@ -64,16 +78,27 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
     {dados?.test && <p className="review-notice">Modo de teste · ações operacionais simuladas</p>}
     {erro && <p className="review-notice" role="alert">{erro}</p>}
     {comentarios.length > 0 && <ul className="review-comments">{comentarios.map(comentario => <li key={comentario.id}>
-      <strong>{comentario.anchor && 'heading' in comentario.anchor ? comentario.anchor.heading : 'Comentário geral'}</strong>
+      <strong>{tituloAncora(comentario)}</strong>
       <p>{comentario.text}</p>
     </li>)}</ul>}
     {dados && !comentarios.length && <p>Sem comentários registrados.</p>}
     {dados?.pode_comentar && <form onSubmit={event => {
       event.preventDefault();
-      if (texto.trim()) void enviar({ acao: 'comentar', texto, heading }).then(ok => { if (ok) setTexto(''); });
+      if (texto.trim()) void enviar({ acao: 'comentar', texto, kind, ancora: valor }).then(ok => { if (ok) setTexto(''); });
     }}>
-      {ancora && <label><input type="checkbox" checked={geral} onChange={event => setGeral(event.target.checked)} /> Comentário geral</label>}
-      <label htmlFor="comentario-revisao">{heading ? `Comentar seção · ${heading}` : 'Comentário geral'}</label>
+      <label>Vincular comentário <select value={kind} onChange={event => {
+        setTipo({ secao: ancora, kind: event.target.value as AncoraComentario['kind'] });
+        setValorAncora('');
+      }}>
+        {Object.entries(tipoAncora).map(([id, rotulo]) => <option key={id} value={id}>{rotulo}</option>)}
+      </select></label>
+      {kind !== 'geral' && (kind === 'secao' && ancora ? <p>{ancora}</p> : <label>{tipoAncora[kind]}
+        <input value={valorAncora} onChange={event => setValorAncora(event.target.value)}
+          required maxLength={kind === 'trecho' ? 4000 : 512}
+          placeholder={kind === 'timestamp' ? '00:00:00.000' : undefined}
+          pattern={kind === 'timestamp' ? '[0-9]{2}:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}' : undefined} />
+      </label>)}
+      <label htmlFor="comentario-revisao">Comentário</label>
       <textarea id="comentario-revisao" value={texto} onChange={event => setTexto(event.target.value)} maxLength={4000} rows={3} required />
       <button type="submit" className="review-secondary" disabled={ocupado || !texto.trim()}>Registrar comentário</button>
     </form>}
@@ -95,15 +120,16 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
       <p>{escolhas[decisao.decision]} · <code>{decisao.id}</code></p>
       <ol>
         {decisao.registrada_em ? <li>Registrada · {horario(decisao.registrada_em)}</li> : <li>Gravação do arquivo pendente</li>}
-        {decisao.falha_em && <li>Falha de envio · {horario(decisao.falha_em)}</li>}
+        {decisao.falha_em && <li>Falha de envio · {horario(decisao.falha_em)}{decisao.proxima_tentativa_em && ` · próxima tentativa ${horario(decisao.proxima_tentativa_em)}`}</li>}
         {decisao.enviada_em && <li>Enviada · {horario(decisao.enviada_em)}</li>}
         {decisao.ack?.history.map((item, indice) => <li key={indice}>{estados[item.status]} · {horario(item.at)}</li>)}
       </ol>
-      {decisao.ack?.reason && <p>{decisao.ack.reason}</p>}
+      {decisao.sem_confirmacao && <p>Enviada, sem confirmação do TARS.</p>}
+      {decisao.ack?.reason && <p>{decisao.ack.failed_step && `${decisao.ack.failed_step.replaceAll('_', ' ')} · `}{decisao.ack.reason}</p>}
       {!!decisao.ack?.actions.length && <ul>{decisao.ack.actions.map((acao, indice) => <li key={indice}>
         {acao.kind.replaceAll('_', ' ')} · {acao.status}{acao.target ? ` · ${acao.target}` : ''}
       </li>)}</ul>}
-      {decisao.estado === 'falha_envio' && !decisao.ack && dados?.pode_comentar && <button type="button" disabled={ocupado}
+      {(decisao.estado === 'falha_envio' || decisao.sem_confirmacao) && !decisao.ack && dados?.pode_comentar && <button type="button" disabled={ocupado}
         className="review-secondary" onClick={() => void enviar({ acao: 'reenviar', id: decisao.id })}>Reenviar decisão</button>}
     </section>)}
   </div>;

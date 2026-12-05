@@ -1,16 +1,24 @@
 # Revisão audiovisual por versão
 
-Esta primeira fatia indexa entregas do Jardim Vertical sem mudar `episodio.json`, publicar vídeos ou registrar decisões humanas. O arquivo `episodio.json` continua sendo a fonte de verdade do episódio; cada revisão é um manifesto aditivo e imutável que aponta para uma versão e para artefatos já validados.
+O `episodio.json` é a fonte de verdade do episódio. Cada revisão é um
+manifesto imutável que aponta para uma versão e seus artefatos. Na página do
+episódio, a revisão mais recente de cada linha abre expandida. Documentos
+Markdown abrem no leitor com Preview, RAW, índice e comentários por versão.
 
 ## Contrato para MORPH e workers
 
 Grave um manifesto por revisão em:
 
 ```text
-TARS-BRAIN/02-projetos/CANAIS/<canal>/episodios/<episodio>/revisoes/rev-<review_id>.json
+TARS-BRAIN/02-projetos/CANAIS/<canal>/episodios/<episodio>/DOCS/revisoes/<review_id>/rev-<review_id>.json
 ```
 
 O índice detecta `rev-*.json` automaticamente a cada cinco segundos. Use um `review_id` novo para cada entrega. Não altere um manifesto que já foi indexado, não sobrescreva o artefato de uma versão anterior e não derive aprovação de um worker concluído. Grave primeiro os artefatos permanentes, valide-os, calcule SHA-256 e só então publique o JSON por renomeação atômica de um `.tmp` para `.json`.
+
+O layout legado `<episodio>/revisoes/rev-<review_id>.json` continua disponível.
+Trabalhos fora de canal usam
+`02-projetos/<projeto>/<trabalho>/DOCS/revisoes/<review_id>/rev-<review_id>.json`
+e caminhos relativos à pasta do projeto.
 
 Contrato mínimo (todos os caminhos são relativos à pasta do canal; caminhos absolutos, `..`, MIME incompatível ou arquivo fora da raiz são recusados):
 
@@ -70,7 +78,33 @@ Em seguida, o worker envia `$review.url` diretamente pelo mecanismo Orca para Sa
 orca orchestration send --to orca_session_id:<sessão Orca do Samuel> --subject "Revisão EP04 · previa-v001" --body "<URL retornada pela API>"
 ```
 
-O retorno de feedback continua no Orca. O dashboard não envia notificações e não grava comentários, pins, timecodes nem decisões. Pins/timecodes por versão ficam no backlog.
+## Registro e entrega de decisões
+
+O Dashboard grava nova decisão em
+`<trabalho>/DOCS/revisoes/decisoes/<decision_id>.json` antes de enviar a
+notificação. A decisão contém os hashes do manifesto e do artefato e incorpora
+os comentários da versão. Revisão substituída ou artefato alterado retorna 409.
+
+`ORCA_REVIEW_WEBHOOK_URL` é uma variável do backend. No Windows, a configuração
+local padrão fica em `%LOCALAPPDATA%/Dashboard-TARS/review.env`, fora do checkout.
+`PAINEL_REVIEW_ENV_FILE` pode apontar para outro arquivo absoluto. Reinicie o
+backend pelo comando habitual. `GET /api/saude/review-webhook` informa somente
+`{"configurado":true}` ou `{"configurado":false}`.
+
+Para escrita, configure `PAINEL_REVIEW_OWNER` com o login autorizado do
+Tailscale, use `PAINEL_PUBLIC_URL` com a origem privada e mantenha o Node
+vinculado ao loopback. A identidade de escrita vem do Tailscale Serve.
+
+O POST leva apenas `decision_id`, `decision_path` relativo ao BRAIN e
+`decision_sha256`. A outbox SQLite repete falhas com backoff e o mesmo ID.
+HTTP 2xx marca a decisão como enviada. O recebimento e o resultado vêm de
+`<decision_id>.ack.json`, escrito pelo TARS. Após cinco minutos sem ack, a
+interface oferece reenvio com o mesmo ID. Ajuste o prazo com
+`PAINEL_REVIEW_ACK_TIMEOUT_MS`.
+
+Valide integrações em banco separado com `PAINEL_REVIEW_TEST=1` e
+`PAINEL_REVIEW_TEST_PROJECT` apontando para o projeto da fixture. Decisões de
+teste são gravadas com `test:true`, prefixo `e2e-` e ações simuladas no TARS.
 
 ## Piloto e limites preservados
 

@@ -5,6 +5,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { transacao } from './banco.js';
 
 export type EstadoEnvio = 'gravando' | 'registrada' | 'enviada' | 'falha_envio';
+export type ResultadoEnvio = { result: '2xx' | 'http_erro' | 'rede' | 'timeout'; http_status?: number; error?: string };
+export type TentativaEnvio = ResultadoEnvio & { at: string };
 export type RegistroOutbox = {
   id: string;
   revisao: string;
@@ -16,6 +18,8 @@ export type RegistroOutbox = {
   tentativa: number;
   proxima: number;
   falha_em: string | null;
+  attempts: string;
+  ultimo_envio_em: string | null;
 };
 
 export const sha256 = (dados: string | Buffer) => createHash('sha256').update(dados).digest('hex');
@@ -43,12 +47,15 @@ async function publicarImutavel(caminho: string, conteudo: string) {
 export class ReviewOutbox {
   private executando?: Promise<void>;
 
-  constructor(private readonly db: DatabaseSync, private readonly enviar: (linha: RegistroOutbox) => Promise<boolean>) {
+  constructor(private readonly db: DatabaseSync, private readonly enviar: (linha: RegistroOutbox) => Promise<ResultadoEnvio>) {
     db.exec(`CREATE TABLE IF NOT EXISTS review_outbox (
       id TEXT PRIMARY KEY, revisao TEXT NOT NULL, requisicao TEXT NOT NULL UNIQUE, arquivo TEXT NOT NULL, conteudo TEXT NOT NULL,
       estado TEXT NOT NULL DEFAULT 'gravando', registrada_em TEXT, enviada_em TEXT, falha_em TEXT,
       tentativa INTEGER NOT NULL DEFAULT 0, proxima INTEGER NOT NULL DEFAULT 0
     )`);
+    const colunas = db.prepare('PRAGMA table_info(review_outbox)').all().map(coluna => coluna.name);
+    if (!colunas.includes('attempts')) db.exec("ALTER TABLE review_outbox ADD COLUMN attempts TEXT NOT NULL DEFAULT '[]'");
+    if (!colunas.includes('ultimo_envio_em')) db.exec('ALTER TABLE review_outbox ADD COLUMN ultimo_envio_em TEXT');
   }
 
   porRequisicao(chave: string) {
@@ -70,9 +77,10 @@ export class ReviewOutbox {
     });
   }
 
-  reenviar(revisao: string, id: string) {
-    return this.db.prepare("UPDATE review_outbox SET proxima = 0 WHERE id = ? AND revisao = ? AND estado = 'falha_envio'")
-      .run(id, revisao).changes > 0;
+  reenviar(revisao: string, id: string, semAck = false) {
+    return this.db.prepare(`UPDATE review_outbox SET proxima = 0, estado = 'registrada'
+      WHERE id = ? AND revisao = ? AND (estado = 'falha_envio' OR (estado = 'enviada' AND ? = 1))`)
+      .run(id, revisao, semAck ? 1 : 0).changes > 0;
   }
 
   executar(agora = Date.now()) {
@@ -99,15 +107,21 @@ export class ReviewOutbox {
           continue;
         }
       }
-      let enviada = false;
+      let resultado: ResultadoEnvio = { result: 'rede', error: 'Não foi possível reler a decisão registrada.' };
       try {
         if (await realpath(linha.arquivo) === linha.arquivo) {
           const bytes = await readFile(linha.arquivo);
-          enviada = bytes.equals(Buffer.from(linha.conteudo)) && await this.enviar(linha);
+          if (bytes.equals(Buffer.from(linha.conteudo))) resultado = await this.enviar(linha);
         }
       } catch { /* O endpoint e suas exceções podem conter credenciais. */ }
-      if (enviada) this.db.prepare("UPDATE review_outbox SET estado = 'enviada', enviada_em = ? WHERE id = ?").run(em, linha.id);
-      else this.db.prepare("UPDATE review_outbox SET estado = 'falha_envio', falha_em = ?, proxima = ? WHERE id = ?").run(em, proxima, linha.id);
+      const attempts = JSON.stringify([...(JSON.parse(linha.attempts) as TentativaEnvio[]), { ...resultado, at: em }]);
+      if (resultado.result === '2xx') {
+        this.db.prepare("UPDATE review_outbox SET estado = 'enviada', enviada_em = COALESCE(enviada_em, ?), ultimo_envio_em = ?, attempts = ? WHERE id = ?")
+          .run(em, em, attempts, linha.id);
+      } else {
+        this.db.prepare("UPDATE review_outbox SET estado = 'falha_envio', falha_em = ?, attempts = ?, proxima = ? WHERE id = ?")
+          .run(em, attempts, proxima, linha.id);
+      }
     }
   }
 }

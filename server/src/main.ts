@@ -17,6 +17,7 @@ import { YouTube, youtubeCallbackRedirect } from './youtube.js';
 import { enviarArtefato, Revisoes } from './revisoes.js';
 import { carregarWebhookReview } from './review-config.js';
 import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
+import { postarDecisao } from './review-webhook.js';
 
 try {
   loadEnvFile();
@@ -55,14 +56,16 @@ const revisoes = new Revisoes(db, eventos);
 const reviewWebhook = carregarWebhookReview();
 const reviewTest = process.env.PAINEL_REVIEW_TEST === '1';
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
-const feedbackReview = new FeedbackReview(db, revisoes, async () => false, texto => {
+const brainRoot = process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
+const ackDelay = Number(process.env.PAINEL_REVIEW_ACK_TIMEOUT_MS);
+const feedbackReview = new FeedbackReview(db, revisoes, linha => postarDecisao(reviewWebhook, brainRoot, linha), texto => {
   const semWebhook = reviewWebhook ? texto.replaceAll(reviewWebhook.href, '[configuração privada]') : texto;
   return semWebhook.replace(/https?:\/\/\S+|(?:[A-Za-z]:[\\/]|\\\\)\S+/g, '[referência privada]');
-}, reviewTest);
+}, reviewTest, brainRoot, Number.isSafeInteger(ackDelay) && ackDelay >= 1000 ? ackDelay : 300_000);
 
 function autorReview(req: import('node:http').IncomingMessage, host: string | undefined, id: string): AutorReview | null {
   if (reviewTest) {
-    return revisoes.fixture(id) && (host === `127.0.0.1:${porta}` || host === `localhost:${porta}`) ?
+    return revisoes.fixture(id, process.env.PAINEL_REVIEW_TEST_PROJECT) && (host === `127.0.0.1:${porta}` || host === `localhost:${porta}`) ?
       { kind: 'humana', id: 'revisor-fixture', name: 'Revisor de teste', role: 'revisor' } : null;
   }
   const login = req.headers['tailscale-user-login'];

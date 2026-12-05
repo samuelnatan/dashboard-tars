@@ -13,8 +13,23 @@ const nomes: Record<ArtefatoRevisao['papel'], string> = {
 const estados: Record<RevisaoVideo['estado'], string> = {
   aguardando_revisao: 'Aguardando revisão', substituida: 'Substituída', aprovada: 'Aprovada', reprovada: 'Reprovada',
 };
+const tiposStudio: Record<string, string> = {
+  roteiro: 'Roteiro', fontes: 'Fontes', analise: 'Análise', revisao_editorial: 'Revisão editorial', titulos: 'Títulos',
+};
 const nomeCanal = (id: string) => id === 'jardim-vertical-em-casa' ? 'Jardim Vertical em Casa' : id.replaceAll('-', ' ');
 const nomeLinha = (id?: string) => id === 'historica' ? 'Histórico · congelado' : id?.startsWith('reboot') ? id.toUpperCase() : 'Principal';
+const estadosEtapa: Record<string, string> = {
+  pendente: 'Pendente', aguardando_samuel: 'Aguardando você', aprovado: 'Aprovado', reprovado: 'Reprovado',
+  nao_iniciada: 'Não executada', em_producao: 'Em produção', aguardando_revisao: 'Aguardando revisão',
+  aprovada: 'Aprovada', reprovada: 'Reprovada', bloqueada: 'Bloqueada', arquivada: 'Arquivada',
+  nao_registrado: 'Sem registro',
+};
+const etapasProducao = [
+  ['Briefing e títulos', 'editorial', 'G01'], ['Roteiro', 'editorial', 'G02'], ['Locução', 'voz'],
+  ['Direção audiovisual', 'direcao_visual'], ['Assets', 'assets'], ['Montagem estática', 'estatico'],
+  ['Animações e templates', 'previa'], ['Prévia 480p', 'previa'], ['Sound design', 'sound_design'],
+  ['Master', 'master'], ['Auditoria HAL', 'qa'], ['Entrega e publicação', 'publicacao'],
+] as const;
 const endpoint = (url: string) => fetch(url).then(async response => {
   if (!response.ok) throw new Error(response.status === 404 ? 'Revisão indisponível.' : 'Não foi possível carregar as revisões.');
   return response.json();
@@ -37,7 +52,9 @@ function useDados<T>(url: string): { dados: T | null; erro: string | null } {
 }
 
 function EstadoChip({ revisao }: { revisao: RevisaoVideo }) {
-  return <span className="review-chip" data-state={revisao.estado}>{estados[revisao.estado]}</span>;
+  return <span className="review-chip" data-state={revisao.estado}>
+    {revisao.vigente && revisao.decisao_humana ? 'Aguardando você' : estados[revisao.estado]}
+  </span>;
 }
 
 function EstadosIndependentes({ revisao }: { revisao: RevisaoVideo }) {
@@ -107,9 +124,10 @@ function Artifact({ review, artifact, zoom, onZoom, abrir = false }: {
 }) {
   const src = `/api/revisoes/${encodeURIComponent(review.id)}/artefatos/${encodeURIComponent(artifact.id)}`;
   const [lendo, setLendo] = useState(abrir);
+  const nome = tiposStudio[artifact.tipo_studio ?? ''] ?? nomes[artifact.papel];
   if (artifact.estado === 'ausente') return <div className="review-artifact review-missing"><h3>{nomes[artifact.papel]}</h3><p>{artifact.diagnostico ?? 'Arquivo indisponível nesta versão.'}</p></div>;
   if (artifact.mime.startsWith('text/markdown')) return <>
-    <button type="button" className="review-file" onClick={() => setLendo(true)}>Abrir {nomes[artifact.papel].toLowerCase()} · {artifact.versao}</button>
+    <button type="button" className="review-file" onClick={() => setLendo(true)}>Abrir {nome.toLowerCase()} · {artifact.versao}</button>
     {lendo && <LeitorMarkdown revisao={review} artefato={artifact} fechar={() => setLendo(false)}
       feedback={ancora => <FeedbackRevisao revisao={review} artefato={artifact} ancora={ancora} />} />}
   </>;
@@ -145,6 +163,8 @@ function ConteudoRevisao({ revisao, abrir }: { revisao: RevisaoVideo; abrir?: st
   return <div className="review-revision-content">
     {revisao.diagnostico && <p className="review-notice" role="alert">As cópias do manifesto divergem. Decisão indisponível.</p>}
     {revisao.substitui && <p>Substitui <a href={rotaRevisao(revisao.substitui)}>{revisao.substitui}</a></p>}
+    {revisao.roteamento && <p>{revisao.gate ? `${revisao.gate} · ` : ''}{revisao.roteamento.responsible_bot} · {revisao.roteamento.linear_issue}
+      {' · Próxima etapa: '}{revisao.roteamento.next_stage === 'locucao' ? 'Locução' : revisao.roteamento.next_stage.replaceAll('_', ' ')}</p>}
     <div className="review-artifacts">{revisao.artefatos.map(artifact =>
       <Artifact key={artifact.id} review={revisao} artifact={artifact} zoom={zoom} onZoom={setZoom} abrir={artifact.id === abrir} />)}
     </div>
@@ -184,6 +204,15 @@ export function PaginaVideo({ canalId, videoId }: { canalId: string; videoId: st
     {[...linhas].filter(([linha]) => !filtro || filtro === linha).map(([linha, revisoes]) => <section className="review-section" key={linha}>
       <h2>{nomeLinha(linha)}</h2>
       {revisoes.map((revisao, index) => <RevisaoExpandivel key={`${revisao.id}:${index === 0}`} revisao={revisao} inicial={index === 0} />)}
+      {contexto?.linhas.filter(item => item.id === linha && item.status === 'ativa' && item.etapas?.length).map(item =>
+        <details className="review-revision" key={item.id}>
+          <summary>Etapas da produção</summary>
+          <ol className="review-revision-content">{etapasProducao.map(([nome, etapa, gate]) => {
+            const status = (gate && item.gates.find(item => item.id === gate)?.status) ||
+              item.etapas.find(item => item.id === etapa)?.status || 'nao_registrado';
+            return <li key={nome}>{nome} · {estadosEtapa[status] ?? status.replaceAll('_', ' ')}</li>;
+          })}</ol>
+        </details>)}
       {linha === 'historica' && !!contexto?.historico.length && <>
         <p>Aprovação não registrada</p>
         {contexto.historico.map(versao => <details className="review-revision" key={versao.versao}>

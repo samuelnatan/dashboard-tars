@@ -20,8 +20,8 @@ type Manifesto = {
   stage: string; version: string; status: EstadoRevisao; human_decision_required: boolean;
   created_at: string; source_manifest: string;
   project?: string; primary_artifact?: string;
-  routing?: { responsible_bot: string; linear_issue: string; next_stage: string };
-  studio?: { line?: string; stage_key?: string; gate?: string; supersedes?: string };
+  routing?: NonNullable<RevisaoVideo['roteamento']>;
+  studio?: { line?: string; stage_key?: string; gate?: string; supersedes?: string; artifact_kinds?: Record<string, string> };
   artifacts: { id: string; role: PapelArtefato; version: string; path?: string; url?: string;
     mime?: string; sha256?: string; status?: 'available' | 'missing'; created_at?: string }[];
 };
@@ -42,12 +42,14 @@ const etapasLegadas: Record<string, string> = {
 };
 type Origem = Record<string, unknown> & {
   current?: { review_id?: string; line?: string; stage?: string; version?: string };
-  lines?: Record<string, { status?: string; gates?: Record<string, { status?: string }> }>;
+  lines?: Record<string, { status?: string; gates?: Record<string, { status?: string }>;
+    stages?: Record<string, { status?: string }> }>;
 };
 type Registro = { digest: string; payload: string; caminho: string };
 function validarManifesto(value: unknown): Manifesto {
   if (!value || typeof value !== 'object') throw new Error('Manifesto de revisão inválido.');
   const m = value as Manifesto;
+  if (!m.channel_id && texto(m.project)) m.channel_id = m.project;
   if (m.schema_version !== 1 || !/^[a-z0-9][a-z0-9._-]{2,119}$/i.test(m.review_id) ||
       !texto(m.channel_id) || !texto(m.video_id) || !texto(m.title) || !texto(m.stage) || !texto(m.version) ||
       !estadoPermitido.has(m.status) || typeof m.human_decision_required !== 'boolean' ||
@@ -74,11 +76,12 @@ function validarManifesto(value: unknown): Manifesto {
   }
   return m;
 }
-function resumo(m: Manifesto, artifacts: ArtefatoRevisao[], source: Record<string, unknown>): RevisaoVideo {
+function resumo(m: Manifesto, artifacts: ArtefatoRevisao[], source: Record<string, unknown>, projeto: string): RevisaoVideo {
   const rights = source.rights && typeof source.rights === 'object' ? (source.rights as Record<string, unknown>).status : null;
   const qa = source.qa && typeof source.qa === 'object' ? (source.qa as Record<string, unknown>).status : null;
   const publication = source.publication && typeof source.publication === 'object' ? (source.publication as Record<string, unknown>).status : null;
   return { id: m.review_id, canal_id: m.channel_id, video_id: m.video_id, titulo: m.title,
+    projeto, sem_canal: projeto !== 'canais', roteamento: m.routing,
     etapa: m.stage, versao: m.version, estado: m.status, decisao_humana: m.human_decision_required,
     linha: m.studio?.line ?? 'principal', etapa_studio: m.studio?.stage_key ?? etapasLegadas[m.stage] ?? m.stage,
     gate: m.studio?.gate, substitui: m.studio?.supersedes,
@@ -86,7 +89,10 @@ function resumo(m: Manifesto, artifacts: ArtefatoRevisao[], source: Record<strin
     direitos_status: texto(source.rights_status) ? source.rights_status : texto(rights) ? rights : null,
     qa_status: texto(source.qa_status) ? source.qa_status : texto(qa) ? qa : null,
     publicacao_status: texto(source.publication_status) ? source.publication_status : texto(publication) ? publication : null,
-    criada_em: new Date(m.created_at).toISOString(), manifesto: m.source_manifest, artefatos: artifacts,
+    criada_em: new Date(m.created_at).toISOString(), manifesto: m.source_manifest,
+    artefatos: artifacts.map(artefato => ({
+      ...artefato, tipo_studio: typeof m.studio?.artifact_kinds?.[artefato.id] === 'string' ? m.studio.artifact_kinds[artefato.id] : undefined,
+    })),
     url: null };
 }
 
@@ -117,18 +123,27 @@ export class Revisoes {
       throw new Error('O diretório canônico não corresponde à revisão.');
     }
     const digestManifesto = createHash('sha256').update(bruto).digest('hex');
+    const raiz = await this.raiz();
+    const projeto = relative(raiz, canalRaiz).split(sep)[1]?.toLowerCase();
+    if (!projeto || m.project && m.project !== projeto) throw new Error('Projeto incompatível.');
     const origem = await realpath(join(canalRaiz, m.source_manifest));
-    if (origem !== join(episodioRaiz, 'episodio.json')) throw new Error('Manifesto de origem fora da pasta do episódio.');
+    if (dirname(origem) !== episodioRaiz || projeto === 'canais' && basename(origem) !== 'episodio.json') {
+      throw new Error('Manifesto de origem fora da pasta do trabalho.');
+    }
     const source = parseJson(await readFile(origem, 'utf8')) as Origem;
-    if (source.channel_id !== m.channel_id || source.episode_id !== m.video_id) throw new Error('O manifesto não corresponde ao vídeo de origem.');
+    if (projeto === 'canais' ? source.channel_id !== m.channel_id || source.episode_id !== m.video_id :
+      source.project !== projeto || m.channel_id !== projeto || source.work_id !== m.video_id) {
+      throw new Error('O manifesto não corresponde ao trabalho de origem.');
+    }
     this.fontes.set(`${m.channel_id}/${m.video_id}`, source);
     this.episodios.set(`${m.channel_id}/${m.video_id}`, episodioRaiz);
     const anterior = this.db.prepare('SELECT digest, caminho, payload FROM revisao_manifesto WHERE id = ?').get(m.review_id) as Registro | undefined;
     if (anterior) {
-      if (anterior.digest === digestManifesto && !(JSON.parse(anterior.payload) as RevisaoVideo).artefatos.some(a => a.diagnostico)) {
-        const anteriorPayload = JSON.parse(anterior.payload) as RevisaoVideo;
+      const anteriorPayload = JSON.parse(anterior.payload) as RevisaoVideo;
+      if (anterior.digest === digestManifesto &&
+          (!anteriorPayload.artefatos.some(a => a.diagnostico) || !preferido && anterior.caminho !== manifestoReal)) {
         if (preferido || anterior.caminho === manifestoReal) {
-          const dados = { ...resumo(m, anteriorPayload.artefatos, source), manifesto_sha256: digestManifesto,
+          const dados = { ...resumo(m, anteriorPayload.artefatos, source, projeto), manifesto_sha256: digestManifesto,
             decisao_disponivel: !!m.routing && preferido };
           const payload = JSON.stringify(dados);
           if (payload !== anterior.payload || manifestoReal !== anterior.caminho) {
@@ -181,7 +196,7 @@ export class Revisoes {
       artifacts.push({ id: a.id, papel: a.role, versao: a.version, caminho: a.path!, mime,
         sha256: digest, tamanho: info.size, modificado_ms: info.mtimeMs, url: null, estado: 'disponivel', criado_em: a.created_at ?? m.created_at });
     }
-    const payload = { ...resumo(m, artifacts, source), manifesto_sha256: digestManifesto, decisao_disponivel: !!m.routing && preferido };
+    const payload = { ...resumo(m, artifacts, source, projeto), manifesto_sha256: digestManifesto, decisao_disponivel: !!m.routing && preferido };
     if (anterior) {
       this.db.prepare('UPDATE revisao_manifesto SET digest = ?, payload = ?, caminho = ? WHERE id = ?')
         .run(digestManifesto, JSON.stringify(payload), manifestoReal, m.review_id);
@@ -204,30 +219,39 @@ export class Revisoes {
 
   private async varrer() {
     const raiz = await this.raiz();
-    const canais = await readdir(join(raiz, '02-projetos', 'CANAIS'), { withFileTypes: true });
+    const pastaProjetos = join(raiz, '02-projetos');
+    const canais = await readdir(join(pastaProjetos, 'CANAIS'), { withFileTypes: true }).catch(() => []);
     for (const canal of canais) {
       if (!canal.isDirectory()) continue;
-      const canalRaiz = join(raiz, '02-projetos', 'CANAIS', canal.name);
-      if (await realpath(canalRaiz).catch(() => null) !== canalRaiz) continue;
-      const episodios = join(canalRaiz, 'episodios');
-      const dirs = await readdir(episodios, { withFileTypes: true }).catch(() => []);
-      for (const episodio of dirs) {
-        if (!episodio.isDirectory()) continue;
-        const raizEp = join(episodios, episodio.name);
+      const base = join(pastaProjetos, 'CANAIS', canal.name);
+      await this.varrerTrabalhos(base, join(base, 'episodios'), true);
+    }
+    for (const projeto of await readdir(pastaProjetos, { withFileTypes: true })) {
+      if (!projeto.isDirectory() || projeto.name.toLowerCase() === 'canais') continue;
+      const base = join(pastaProjetos, projeto.name);
+      await this.varrerTrabalhos(base, base, false);
+    }
+  }
+
+  private async varrerTrabalhos(base: string, pasta: string, aceitarLegado: boolean) {
+    if (await realpath(base).catch(() => null) !== base) return;
+    const trabalhos = await readdir(pasta, { withFileTypes: true }).catch(() => []);
+    for (const trabalho of trabalhos) {
+        if (!trabalho.isDirectory()) continue;
+        const raizEp = join(pasta, trabalho.name);
         if (await realpath(raizEp).catch(() => null) !== raizEp) continue;
         const novo = join(raizEp, 'DOCS', 'revisoes');
         const dirs = await readdir(novo, { withFileTypes: true }).catch(() => []);
         const pastas = dirs.filter(dir => dir.isDirectory()).map(dir => join(novo, dir.name));
         const legado = join(raizEp, 'revisoes');
-        for (const pasta of [...pastas, legado]) {
+        for (const pasta of aceitarLegado ? [...pastas, legado] : pastas) {
           const manifests = await readdir(pasta, { withFileTypes: true }).catch(() => []);
           for (const file of manifests) {
             if (!file.isFile() || !/^rev-[a-z0-9._-]+\.json$/i.test(file.name)) continue;
-            try { await this.revisarArquivo(canalRaiz, raizEp, join(pasta, file.name), pasta !== legado); }
+            try { await this.revisarArquivo(base, raizEp, join(pasta, file.name), pasta !== legado); }
             catch { /* Arquivos parciais ou inválidos são reavaliados no próximo ciclo. */ }
           }
         }
-      }
     }
   }
 
@@ -241,8 +265,10 @@ export class Revisoes {
       const fonte = this.fontes.get(`${revisao.canal_id}/${revisao.video_id}`);
       const relacionadas = revisoes.filter(outra => outra.canal_id === revisao.canal_id && outra.video_id === revisao.video_id &&
         (outra.linha ?? 'principal') === (revisao.linha ?? 'principal'));
-      const vigente = fonte?.current ? fonte.current.review_id === revisao.id && fonte.current.line === revisao.linha :
-        relacionadas.find(outra => outra.etapa === revisao.etapa)?.id === revisao.id;
+      const vigente = revisao.estado === 'aguardando_revisao' && !relacionadas.some(outra => outra.substitui === revisao.id) &&
+        (fonte?.current?.review_id ? fonte.current.review_id === revisao.id && fonte.current.line === revisao.linha :
+          (!fonte?.current || fonte.current.line === revisao.linha && fonte.current.stage === revisao.etapa_studio) &&
+          relacionadas.find(outra => outra.etapa === revisao.etapa)?.id === revisao.id);
       const antiga = relacionadas.some(outra => outra.substitui === revisao.id) ||
         (!vigente && (!fonte?.current || fonte.current.line === revisao.linha));
       const principal = revisao.artefato_principal;
@@ -253,9 +279,10 @@ export class Revisoes {
   }
   obter(id: string) { return this.listar().find(r => r.id === id) ?? null; }
   porVideo(canal: string, video: string) { return this.listar().filter(r => r.canal_id === canal && r.video_id === video); }
-  fixture(id: string) {
+  fixture(id: string, projeto?: string) {
     const review = this.obter(id);
-    return !!review && this.fontes.get(`${review.canal_id}/${review.video_id}`)?.test === true;
+    return !!review && (this.fontes.get(`${review.canal_id}/${review.video_id}`)?.test === true ||
+      !!projeto && review.sem_canal && review.projeto === projeto);
   }
   async contexto(canal: string, video: string): Promise<ContextoEpisodioRevisao> {
     const chave = `${canal}/${video}`;
@@ -264,6 +291,7 @@ export class Revisoes {
     const linhas = Object.entries(origem?.lines ?? {}).map(([id, linha]) => ({
       id, status: linha.status ?? 'nao_registrado',
       gates: Object.entries(linha.gates ?? {}).map(([gate, dados]) => ({ id: gate, status: dados.status ?? 'nao_registrado' })),
+      etapas: Object.entries(linha.stages ?? {}).map(([etapa, dados]) => ({ id: etapa, status: dados.status ?? 'nao_registrado' })),
     }));
     const historico: ContextoEpisodioRevisao['historico'] = [];
     if (episodio && linhas.some(linha => linha.id === 'historica' && linha.status === 'congelada')) {
@@ -303,7 +331,7 @@ export class Revisoes {
     if (digest !== artefato.sha256.toLowerCase()) return null;
     const origem = join(arquivo.canalRoot, manifesto.source_manifest);
     const atual = parseJson(await readFile(origem, 'utf8')) as Origem;
-    if (atual.current && (atual.current.review_id !== id || atual.current.line !== review.linha ||
+    if (atual.current && ((atual.current.review_id && atual.current.review_id !== id) || atual.current.line !== review.linha ||
         atual.current.stage !== review.etapa_studio)) return null;
     const episodio = dirname(origem);
     const docs = await realpath(join(episodio, 'DOCS'));
@@ -312,7 +340,7 @@ export class Revisoes {
     const decisoes = join(pastaRevisoes, 'decisoes');
     await mkdir(decisoes).catch(error => { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; });
     if (await realpath(decisoes) !== decisoes) return null;
-    return { review, manifesto, artefato, decisoes };
+    return { review, manifesto, artefato, decisoes, raiz: await this.raiz() };
   }
   async arquivo(id: string, artifactId: string) {
     try {
@@ -325,12 +353,16 @@ export class Revisoes {
       const manifestoReal = await realpath(row.caminho);
       if (!conter(root, manifestoReal)) return null;
       const partes = relative(root, manifestoReal).split(sep);
-      if (partes[0] !== '02-projetos' || partes[1] !== 'CANAIS' || partes[3] !== 'episodios') return null;
-      const canalRoot = join(root, ...partes.slice(0, 3));
+      if (partes[0] !== '02-projetos') return null;
+      const canal = partes[1]?.toLowerCase() === 'canais';
+      if (canal && partes[3] !== 'episodios') return null;
+      const canalRoot = join(root, ...partes.slice(0, canal ? 3 : 2));
+      const trabalho = join(root, ...partes.slice(0, canal ? 5 : 3));
       const origem = await realpath(join(canalRoot, review.manifesto));
-      if (origem !== join(canalRoot, 'episodios', partes[4]!, 'episodio.json')) return null;
+      if (dirname(origem) !== trabalho) return null;
       const source = parseJson(await readFile(origem, 'utf8')) as Record<string, unknown>;
-      if (source.channel_id !== review.canal_id || source.episode_id !== review.video_id) return null;
+      if (canal ? source.channel_id !== review.canal_id || source.episode_id !== review.video_id :
+        source.project !== review.projeto || source.work_id !== review.video_id) return null;
       const file = await realpath(join(canalRoot, artifact.caminho));
       if (!conter(root, canalRoot) || !conter(canalRoot, file)) return null;
       const info = await stat(file);

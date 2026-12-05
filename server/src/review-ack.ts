@@ -22,6 +22,19 @@ export async function lerAck(linha: RegistroOutbox, test: boolean, redigir: (tex
     const history: Ack['history'] = ack.history.map((item: Ack['history'][number]) => ({
       status: item.status, at: item.at, attempt: item.attempt,
     }));
+    if (history[0]?.attempt !== 1 || history.at(-1)?.attempt !== ack.attempt ||
+        history.some((item, i) => {
+          const anterior = history[i - 1];
+          if (!anterior) return false;
+          if (Date.parse(item.at) < Date.parse(anterior.at)) return true;
+          if (item.status === 'recebido') {
+            return !['recebido', 'falhou'].includes(anterior.status) || item.attempt !== anterior.attempt + 1;
+          }
+          return anterior.status !== 'recebido' || item.attempt !== anterior.attempt;
+        })) return null;
+    if (ack.status === 'processado' && ack.verification?.result !== 'confere' ||
+        ['falhou', 'rejeitado'].includes(ack.status) && (typeof ack.reason !== 'string' || !ack.reason.trim()) ||
+        ack.status === 'falhou' && typeof ack.failed_step !== 'string') return null;
     const actions: Ack['actions'] = ack.actions.filter((acao: Ack['actions'][number]) => acao &&
       typeof acao.kind === 'string' && ['ok', 'falhou', 'simulada'].includes(acao.status) && data(acao.at))
       .map((acao: Ack['actions'][number]) => ({
@@ -29,6 +42,7 @@ export async function lerAck(linha: RegistroOutbox, test: boolean, redigir: (tex
         target: typeof acao.target === 'string' ? redigir(acao.target) : undefined,
         ref: typeof acao.ref === 'string' ? redigir(acao.ref) : undefined,
       }));
-    return { history, actions, reason: typeof ack.reason === 'string' ? redigir(ack.reason) : undefined };
+    return { history, actions, reason: typeof ack.reason === 'string' ? redigir(ack.reason) : undefined,
+      failed_step: typeof ack.failed_step === 'string' ? redigir(ack.failed_step) : undefined };
   } catch { return null; }
 }
