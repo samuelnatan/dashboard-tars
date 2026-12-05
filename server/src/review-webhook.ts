@@ -16,7 +16,7 @@ export async function postarDecisao(url: URL | null, brain: string, linha: Regis
     const resposta = await fetch(url, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': linha.id },
-      body: JSON.stringify(evento),
+      body: JSON.stringify({ event: 'review.decision', ...evento }),
     });
     await resposta.body?.cancel().catch(() => undefined);
     if (resposta.ok) return { result: '2xx', http_status: resposta.status };

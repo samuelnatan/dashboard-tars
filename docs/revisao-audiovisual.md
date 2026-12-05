@@ -95,8 +95,9 @@ Para escrita, configure `PAINEL_REVIEW_OWNER` com o login autorizado do
 Tailscale, use `PAINEL_PUBLIC_URL` com a origem privada e mantenha o Node
 vinculado ao loopback. A identidade de escrita vem do Tailscale Serve.
 
-O POST leva apenas `decision_id`, `decision_path` relativo ao BRAIN e
-`decision_sha256`. A outbox SQLite repete falhas com backoff e o mesmo ID.
+O POST leva o discriminante `event: "review.decision"`, o `decision_id`, o
+`decision_path` relativo ao BRAIN e o `decision_sha256`. A outbox SQLite repete
+falhas com backoff e o mesmo ID.
 HTTP 2xx marca a decisão como enviada. O recebimento e o resultado vêm de
 `<decision_id>.ack.json`, escrito pelo TARS. Após cinco minutos sem ack, a
 interface oferece reenvio com o mesmo ID. Ajuste o prazo com

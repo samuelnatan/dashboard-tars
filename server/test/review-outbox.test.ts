@@ -81,6 +81,7 @@ test('envia a referência relativa e o hash pelo webhook, sem vazar o destino em
   assert.equal(recebidos.length, 2);
   assert.deepEqual(recebidos[0], recebidos[1]);
   assert.equal(recebidos[0]?.id, id);
+  assert.equal((recebidos[0]?.body as { event: string }).event, 'review.decision');
   assert.equal((recebidos[0]?.body as { decision_path: string }).decision_path, 'e2e-fixture.json');
   assert.deepEqual(JSON.parse(linha.attempts).map((a: { result: string }) => a.result), ['http_erro', '2xx']);
   assert.ok(!linha.attempts.includes(url.href));
