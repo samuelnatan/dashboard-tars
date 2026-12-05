@@ -49,7 +49,7 @@ function Producoes({ revisoes }: { revisoes: RevisaoVideo[] }) {
   const videos = [...new Map(revisoes.map(r => [`${r.canal_id}:${r.video_id}`, r])).values()].slice(0, 4);
   const pendentes = revisoes.filter(r => r.estado === 'aguardando_revisao' && r.decisao_humana);
   return <section className="home-card" aria-labelledby="home-productions-title">
-    <header className="home-card-head"><div><p className="home-eyebrow">PRODUÇÃO</p><h2 id="home-productions-title">Vídeos em produção</h2></div><a href="#/revisao">Review Center <ArrowUpRight size={14}/></a></header>
+    <header className="home-card-head"><div><p className="home-eyebrow">CONTEÚDO</p><h2 id="home-productions-title">Episódios com entregas</h2></div><a href="#/revisao">Review Center <ArrowUpRight size={14}/></a></header>
     {videos.length ? <ul className="home-productions">{videos.map(r => <li key={r.id}><a className="home-production" href={rotaVideo(r.canal_id, r.video_id)}><span className="home-production-icon"><Film size={17}/></span><span className="home-production-copy"><strong>{r.video_id === 'jvc-ep004' ? 'EP04 — Quanto custa começar' : r.titulo}</strong><small>{r.canal_id} · {r.etapa} · {r.versao}</small></span><span className="home-stage">{r.estado === 'aguardando_revisao' ? 'Revisão' : r.etapa}</span></a></li>)}</ul> : <p className="home-empty">Nenhuma produção indexada.</p>}
     <p className="home-review-count"><CircleCheck size={15}/> {pendentes.length} {pendentes.length === 1 ? 'revisão aguardando' : 'revisões aguardando'}</p>
   </section>;
@@ -68,7 +68,7 @@ export function Home() {
   const recentes = useRevisoes('/api/revisoes-recentes');
   return <div className="tela tela-home home-v2">
     <header className="home-welcome"><div><p className="home-eyebrow">TARS · CENTRAL DE OPERAÇÕES</p><h1>Sua central de operações</h1><p>{formatarDia(new Date(agora))}</p></div><div className="home-live"><span className="ponto"/> Dados atualizados em tempo real</div></header>
-    <div className="home-summary" aria-label="Resumo da operação"><div><span>Em produção</span><strong>{new Set(revisoes.map(r => `${r.canal_id}:${r.video_id}`)).size}</strong><small>episódios com entregas</small></div><div><span>Para revisar</span><strong>{revisoes.filter(r => r.estado === 'aguardando_revisao' && r.decisao_humana).length}</strong><small>decisões pendentes</small></div><div><span>Tarefas pessoais</span><strong>{estado?.tarefas.filter(t => tarefaPessoal(t, estado.label_pessoal) && t.coluna_painel !== 'feito').length ?? 0}</strong><small>em aberto</small></div></div>
+    <div className="home-summary" aria-label="Resumo da operação"><div><span>Episódios indexados</span><strong>{new Set(revisoes.map(r => `${r.canal_id}:${r.video_id}`)).size}</strong><small>com entregas registradas</small></div><div><span>Para revisar</span><strong>{revisoes.filter(r => r.estado === 'aguardando_revisao' && r.decisao_humana).length}</strong><small>decisões pendentes</small></div><div><span>Tarefas pessoais</span><strong>{estado?.tarefas.filter(t => tarefaPessoal(t, estado.label_pessoal) && t.coluna_painel !== 'feito').length ?? 0}</strong><small>em aberto</small></div></div>
     <div className="home-dashboard-grid"><div className="home-dashboard-main"><MinhasTarefas tarefas={estado?.tarefas ?? []}/><Producoes revisoes={revisoes}/></div><div className="home-dashboard-side"><PainelFoco/><Recentes revisoes={recentes}/></div></div>
   </div>;
 }
