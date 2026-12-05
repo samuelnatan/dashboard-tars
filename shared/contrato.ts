@@ -84,13 +84,46 @@ export interface EstadoPainel {
   saude: Saude;
 }
 
+export type PapelArtefato = 'roteiro' | 'locucao' | 'storyboard' | 'contact_sheet' | 'cover_candidate' | 'preview' | 'master' | 'youtube' | 'qa';
+export type EstadoRevisao = 'aguardando_revisao' | 'substituida' | 'aprovada' | 'reprovada';
+export interface ArtefatoRevisao {
+  id: string;
+  papel: PapelArtefato;
+  versao: string;
+  caminho: string;
+  mime: string;
+  sha256: string;
+  tamanho: number;
+  modificado_ms: number;
+  url: string | null;
+  estado: 'disponivel' | 'ausente';
+  criado_em: string;
+}
+export interface RevisaoVideo {
+  id: string;
+  canal_id: string;
+  video_id: string;
+  titulo: string;
+  etapa: string;
+  versao: string;
+  estado: EstadoRevisao;
+  decisao_humana: boolean;
+  direitos_status: string | null;
+  qa_status: string | null;
+  publicacao_status: string | null;
+  criada_em: string;
+  manifesto: string;
+  artefatos: ArtefatoRevisao[];
+  url: string | null;
+}
+
 export function tarefaPessoal(tarefa: Pick<Tarefa, 'labels'>, label = 'pessoal'): boolean {
   return tarefa.labels.includes(label);
 }
 export const tiposEvento = [
   'tarefa.mudou', 'agent.estado', 'agent.pergunta', 'decisao.mudou',
   'foco.iniciado', 'foco.pausado', 'foco.retomado', 'foco.concluido',
-  'foco.descartado', 'fonte.saude', 'reset',
+  'foco.descartado', 'fonte.saude', 'revisao.mudou', 'reset',
 ] as const;
 export interface Evento {
   id: number;

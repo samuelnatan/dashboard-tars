@@ -1,4 +1,4 @@
-import { Clapperboard, House, ShoppingBag, Timer } from 'lucide-react';
+import { Clapperboard, House, ShoppingBag, Timer, ClipboardCheck, Clock3 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { usePainel } from '../dados/painel';
 import { caminhos, type Rota } from '../lib/rota';
@@ -14,6 +14,8 @@ interface Item {
 const PAINEL: Item[] = [
   { rota: 'home', rotulo: 'Home', icone: House },
   { rota: 'foco', rotulo: 'Foco', icone: Timer },
+  { rota: 'revisao', rotulo: 'Review Center', icone: ClipboardCheck },
+  { rota: 'recentes', rotulo: 'Recentes', icone: Clock3 },
 ];
 const AREAS: Item[] = [
   { rota: 'canais', rotulo: 'Canais', icone: Clapperboard },
