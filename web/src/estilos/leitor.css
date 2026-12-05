@@ -32,9 +32,13 @@
   cursor: pointer;
 }
 .reader-toolbar { align-items: center; flex-wrap: wrap; }
+.reader-mode { display: inline-flex; gap: .45rem; align-items: center; font-weight: 600; }
+.reader-settings { display: flex; flex-wrap: wrap; gap: .6rem 1rem; padding: .6rem 1.25rem; border-bottom: 1px solid var(--borda); }
+.reader-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .85rem; }
+.reader-settings select { min-height: 36px; color: inherit; background: var(--superficie-1); border: 1px solid var(--borda-forte); border-radius: 6px; }
 .reader-toolbar button[aria-pressed="true"] { border-color: currentColor; background: #86958c40; }
 .reader-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.reader-content { box-sizing: border-box; max-width: 78ch; margin: 0 auto; padding: 1.3rem clamp(.85rem, 4vw, 3rem); font-size: 1rem; line-height: 1.75; overflow-wrap: anywhere; }
+.reader-content { box-sizing: border-box; max-width: var(--reader-width, 68ch); margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2rem); font-size: var(--reader-size, 18px); line-height: var(--reader-leading, 1.65); overflow-wrap: anywhere; }
 .reader-content :is(h1,h2,h3,h4,h5,h6) { line-height: 1.28; margin: 1.4em 0 .6em; scroll-margin-top: 1rem; }
 .reader-content h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); }
 .reader-content h2 { font-size: 1.45rem; }
@@ -44,7 +48,6 @@
 .reader-content pre, .reader-table { overflow-x: auto; }
 .reader-content :is(pre,code) { background: #86958c22; border-radius: 4px; }
 .reader-content pre { padding: .7rem; }
-.reader-raw { white-space: pre-wrap; }
 .reader-content table { width: 100%; border-collapse: collapse; }
 .reader-content :is(th,td) { padding: .4rem .65rem; border: 1px solid #86958c60; }
 .reader-content a { text-decoration: underline; }
@@ -67,9 +70,17 @@
 .review-decisions p { flex-basis: 100%; }
 .review-comments li { white-space: pre-wrap; }
 .review-decision { margin-top: 1rem; padding: .65rem; border: 1px solid var(--borda); border-radius: 8px; }
+.review-principal { margin-block: 1rem 1.5rem; }
+.review-principal h3 { margin-bottom: .65rem; }
+.review-final { margin-block: 1.5rem; padding-block-start: 1rem; border-top: 1px solid var(--borda); }
+.review-confirmation { margin-block-start: .75rem; padding: .85rem; border: 1px solid var(--borda-forte); border-radius: 8px; }
+.review-confirmation dl { display: grid; gap: .55rem; margin-block: .75rem; }
+.review-confirmation dt { font-size: .85em; }
+.review-confirmation dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
   .document-reader, .document-reader[data-expandido="true"] { width: 100vw; height: 100dvh; border-radius: 0; }
   .reader-header, .reader-toolbar { padding: .55rem .75rem; }
+  .reader-settings { padding-inline: .75rem; }
   .reader-toolbar button, .reader-toolbar a, .reader-header button { min-height: 42px; min-width: 42px; }
 }

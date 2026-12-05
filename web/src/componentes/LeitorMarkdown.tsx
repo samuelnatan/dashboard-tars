@@ -1,11 +1,39 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Copy, Download, Maximize2, Minimize2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { BookOpen, Copy, Download, Maximize2, Minimize2, Type, X } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ArtefatoRevisao, RevisaoVideo } from '../dados/contrato';
 import '../estilos/leitor.css';
 
-const posicoes = new Map<string, number>();
+const preferenciasKey = 'tars:preferencias-leitor';
+const opcoes = {
+  fonte: { rotulo: 'Tamanho da fonte', valores: [16, 18, 20, 24], sufixo: ' px' },
+  entrelinha: { rotulo: 'Entrelinha', valores: [1.45, 1.65, 1.85, 2.05], sufixo: '' },
+  largura: { rotulo: 'Largura da coluna', valores: [58, 68, 78], sufixo: ' ch' },
+};
+const padroes = { fonte: 18, entrelinha: 1.65, largura: 68 };
+type Preferencias = typeof padroes;
+const ajustes = Object.keys(opcoes) as (keyof Preferencias)[];
+
+function lerPreferencias(): Preferencias {
+  const valores = { ...padroes };
+  try {
+    const salvas = JSON.parse(localStorage.getItem(preferenciasKey) ?? '{}') as Partial<Preferencias>;
+    for (const ajuste of ajustes) {
+      const valor = salvas?.[ajuste];
+      if (valor !== undefined && opcoes[ajuste].valores.includes(valor)) valores[ajuste] = valor;
+    }
+  } catch { /* Mantém os valores padrão sem armazenamento. */ }
+  return valores;
+}
+
+function salvarLocal(chave: string, valor: string) {
+  try { localStorage.setItem(chave, valor); } catch { /* O leitor continua disponível sem armazenamento. */ }
+}
+
+function lerPosicao(chave: string) {
+  try { return Number(localStorage.getItem(chave)) || 0; } catch { return 0; }
+}
 const rotulosEstado: Record<RevisaoVideo['estado'], string> = {
   aguardando_revisao: 'Aguardando revisão', substituida: 'Substituída', aprovada: 'Aprovada', reprovada: 'Reprovada',
 };
@@ -25,11 +53,14 @@ export function LeitorMarkdown({ revisao, artefato, fechar, feedback }: {
   feedback?: (ancora: string | null) => ReactNode;
 }) {
   const endpoint = `/api/revisoes/${encodeURIComponent(revisao.id)}/artefatos/${encodeURIComponent(artefato.id)}`;
+  const posicaoKey = `tars:posicao-leitor:${endpoint}:${artefato.sha256}`;
+  const nome = artefato.caminho.split(/[\\/]/).at(-1) ?? artefato.papel;
   const dialogo = useRef<HTMLDialogElement>(null);
   const leitura = useRef<HTMLDivElement>(null);
   const [texto, setTexto] = useState<string | null>(null);
   const [aviso, setAviso] = useState('');
-  const [raw, setRaw] = useState(false);
+  const [preferencias, setPreferencias] = useState(lerPreferencias);
+  const [ajustando, setAjustando] = useState(false);
   const [expandido, setExpandido] = useState(false);
   const [ancora, setAncora] = useState<string | null>(null);
 
@@ -47,8 +78,14 @@ export function LeitorMarkdown({ revisao, artefato, fechar, feedback }: {
     return () => controle.abort();
   }, [endpoint]);
   useEffect(() => {
-    if (texto !== null && leitura.current) leitura.current.scrollTop = posicoes.get(endpoint) ?? 0;
-  }, [endpoint, texto]);
+    if (texto !== null && leitura.current) leitura.current.scrollTop = lerPosicao(posicaoKey);
+  }, [posicaoKey, texto]);
+
+  function atualizarPreferencia(ajuste: keyof Preferencias, valor: number) {
+    const novas = { ...preferencias, [ajuste]: valor };
+    setPreferencias(novas);
+    salvarLocal(preferenciasKey, JSON.stringify(novas));
+  }
 
   const indice: { id: string; titulo: string }[] = [];
   const titulos = new Map<string, number>();
@@ -75,22 +112,33 @@ export function LeitorMarkdown({ revisao, artefato, fechar, feedback }: {
     onCancel={event => { event.preventDefault(); fechar(); }}>
     <header className="reader-header">
       <div><p className="review-kicker">{revisao.canal_id} · {revisao.video_id} · {revisao.linha ?? 'principal'}</p>
-        <h2>{artefato.caminho.split(/[\\/]/).at(-1) ?? artefato.papel}</h2>
+        <h2>{nome.toUpperCase() === 'ROTEIRO-NARRADO.MD' ? revisao.titulo : nome}</h2>
         <p>{artefato.papel} · {artefato.versao} · {new Date(revisao.criada_em).toLocaleDateString('pt-BR')} · {rotulosEstado[revisao.estado]}</p></div>
       <button type="button" aria-label="Fechar documento" onClick={fechar}><X size={20} /></button>
     </header>
     <div className="reader-toolbar">
-      <button type="button" aria-pressed={!raw} onClick={() => setRaw(false)}>Preview</button>
-      <button type="button" aria-pressed={raw} onClick={() => setRaw(true)}>RAW</button>
+      <span className="reader-mode"><BookOpen size={16} aria-hidden /> Normal</span>
+      <button type="button" aria-label="Preferências de leitura" aria-expanded={ajustando} onClick={() => setAjustando(!ajustando)}>
+        <Type size={17} />
+      </button>
       <button type="button" aria-label="Copiar documento" disabled={texto === null} onClick={() => void copiar()}><Copy size={17} /></button>
-      <a href={endpoint} download={artefato.caminho.split(/[\\/]/).at(-1)} aria-label="Baixar original"><Download size={17} /></a>
+      <a href={endpoint} download={nome} aria-label="Baixar original"><Download size={17} /></a>
       <button type="button" aria-label={expandido ? 'Restaurar tamanho' : 'Expandir leitor'} onClick={() => setExpandido(!expandido)}>
         {expandido ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>
       {aviso && <span role="status">{aviso}</span>}
     </div>
-    <div ref={leitura} className="reader-scroll" onScroll={event => posicoes.set(endpoint, event.currentTarget.scrollTop)}>
+    {ajustando && <div className="reader-settings" role="group" aria-label="Preferências de leitura">
+      {ajustes.map(ajuste => <label key={ajuste}>{opcoes[ajuste].rotulo}
+        <select value={preferencias[ajuste]} onChange={event => atualizarPreferencia(ajuste, Number(event.target.value))}>
+          {opcoes[ajuste].valores.map(valor => <option key={valor} value={valor}>{valor}{opcoes[ajuste].sufixo}</option>)}
+        </select>
+      </label>)}
+    </div>}
+    <div ref={leitura} className="reader-scroll" style={{
+      '--reader-size': `${preferencias.fonte}px`, '--reader-leading': preferencias.entrelinha, '--reader-width': `${preferencias.largura}ch`,
+    } as CSSProperties} onScroll={event => salvarLocal(posicaoKey, String(event.currentTarget.scrollTop))}>
       {texto === null && !aviso && <p role="status">Carregando documento…</p>}
-      {texto !== null && (raw ? <pre className="reader-content reader-raw">{texto}</pre> :
+      {texto !== null &&
         <article className="reader-content">
           <Markdown skipHtml remarkPlugins={[remarkGfm]}
             urlTransform={(url, key) => {
@@ -114,10 +162,10 @@ export function LeitorMarkdown({ revisao, artefato, fechar, feedback }: {
               img: ({ src, alt }) => src ? <img src={src} alt={alt ?? ''} loading="lazy" /> : <span>{alt}</span>,
               table: ({ children }) => <div className="reader-table"><table>{children}</table></div>,
             }}>{texto}</Markdown>
-        </article>)}
+        </article>}
       {feedback && <section className="reader-content reader-feedback" aria-label="Comentários da versão">{feedback(ancora)}</section>}
     </div>
-    {!raw && <IndiceLeitura leitura={leitura} texto={texto} />}
+    <IndiceLeitura leitura={leitura} texto={texto} />
   </dialog>;
 }
 

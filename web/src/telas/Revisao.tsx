@@ -124,11 +124,15 @@ function Artifact({ review, artifact, zoom, onZoom, abrir = false }: {
 }) {
   const src = `/api/revisoes/${encodeURIComponent(review.id)}/artefatos/${encodeURIComponent(artifact.id)}`;
   const [lendo, setLendo] = useState(abrir);
+  const principal = artifact.id === review.artefato_principal;
   const nome = tiposStudio[artifact.tipo_studio ?? ''] ?? nomes[artifact.papel];
+  const narrado = artifact.caminho.split(/[\\/]/).at(-1)?.toUpperCase() === 'ROTEIRO-NARRADO.MD';
   if (artifact.estado === 'ausente') return <div className="review-artifact review-missing"><h3>{nomes[artifact.papel]}</h3><p>{artifact.diagnostico ?? 'Arquivo indisponível nesta versão.'}</p></div>;
   if (artifact.mime.startsWith('text/markdown')) return <>
-    <button type="button" className="review-file" onClick={() => setLendo(true)}>Abrir {nome.toLowerCase()} · {artifact.versao}</button>
-    {lendo && <LeitorMarkdown revisao={review} artefato={artifact} fechar={() => setLendo(false)}
+    <button type="button" className={principal ? 'review-primary' : 'review-file'} onClick={() => setLendo(true)}>
+      {principal ? `Ler ${narrado ? 'roteiro narrado' : nome.toLowerCase()}` : `Abrir ${nome.toLowerCase()}`} · {artifact.versao}
+    </button>
+    {lendo && <LeitorMarkdown key={artifact.sha256} revisao={review} artefato={artifact} fechar={() => setLendo(false)}
       feedback={ancora => <FeedbackRevisao revisao={review} artefato={artifact} ancora={ancora} />} />}
   </>;
   if (artifact.papel === 'youtube' && artifact.url) return <section className="review-artifact"><h3>Vídeo publicado</h3><a href={artifact.url} target="_blank" rel="noreferrer">Abrir no YouTube <ArrowUpRight size={15} aria-hidden /></a></section>;
@@ -159,16 +163,23 @@ export function PaginaRevisao({ id, artefato }: { id: string; artefato?: string 
 
 function ConteudoRevisao({ revisao, abrir }: { revisao: RevisaoVideo; abrir?: string }) {
   const [zoom, setZoom] = useState(1);
-  const principal = revisao.artefatos.find(a => a.id === revisao.artefato_principal && a.estado === 'disponivel');
+  const principal = revisao.artefatos.find(a => a.id === revisao.artefato_principal);
+  const documentos = principal?.mime.startsWith('text/markdown');
+  const complementares = documentos ? revisao.artefatos.filter(artefato => artefato !== principal) : revisao.artefatos;
   return <div className="review-revision-content">
     {revisao.diagnostico && <p className="review-notice" role="alert">As cópias do manifesto divergem. Decisão indisponível.</p>}
     {revisao.substitui && <p>Substitui <a href={rotaRevisao(revisao.substitui)}>{revisao.substitui}</a></p>}
     {revisao.roteamento && <p>{revisao.gate ? `${revisao.gate} · ` : ''}{revisao.roteamento.responsible_bot} · {revisao.roteamento.linear_issue}
       {' · Próxima etapa: '}{revisao.roteamento.next_stage === 'locucao' ? 'Locução' : revisao.roteamento.next_stage.replaceAll('_', ' ')}</p>}
-    <div className="review-artifacts">{revisao.artefatos.map(artifact =>
+    {documentos && <section className="review-principal"><h3>Documento principal</h3>
+      <Artifact review={revisao} artifact={principal!} zoom={zoom} onZoom={setZoom} abrir={principal?.id === abrir} />
+    </section>}
+    {documentos && !!complementares.length && <h3>Materiais complementares</h3>}
+    <div className="review-artifacts">{complementares.map(artifact =>
       <Artifact key={artifact.id} review={revisao} artifact={artifact} zoom={zoom} onZoom={setZoom} abrir={artifact.id === abrir} />)}
     </div>
-    {principal && !principal.mime.startsWith('text/markdown') && <FeedbackRevisao revisao={revisao} artefato={principal} ancora={null} />}
+    {principal?.estado === 'disponivel' && !documentos && <FeedbackRevisao
+      key={`${revisao.manifesto_sha256}:${principal.sha256}`} revisao={revisao} artefato={principal} ancora={null} />}
   </div>;
 }
 

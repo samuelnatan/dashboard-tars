@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { AncoraComentario, ArtefatoRevisao, ComentarioRevisao, EntregaDecisao, EscolhaRevisao, RevisaoVideo } from '../dados/contrato';
 
 type Feedback = {
@@ -38,6 +38,8 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
   const [ocupado, setOcupado] = useState(false);
   const [escolha, setEscolha] = useState<EscolhaRevisao | null>(null);
   const [requisicao, setRequisicao] = useState('');
+  const enviando = useRef(false);
+  const comentarioId = useId();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,6 +54,8 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
   }, [endpoint]);
 
   async function enviar(corpo: object) {
+    if (enviando.current) return false;
+    enviando.current = true;
     setOcupado(true);
     setErro('');
     try {
@@ -65,7 +69,10 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
     } catch (error) {
       setErro(error instanceof Error ? error.message : 'Não foi possível registrar a ação.');
       return false;
-    } finally { setOcupado(false); }
+    } finally {
+      enviando.current = false;
+      setOcupado(false);
+    }
   }
 
   const kind = tipo?.secao === ancora ? tipo.kind : ancora ? 'secao' : 'geral';
@@ -98,23 +105,31 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
           placeholder={kind === 'timestamp' ? '00:00:00.000' : undefined}
           pattern={kind === 'timestamp' ? '[0-9]{2}:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}' : undefined} />
       </label>)}
-      <label htmlFor="comentario-revisao">Comentário</label>
-      <textarea id="comentario-revisao" value={texto} onChange={event => setTexto(event.target.value)} maxLength={4000} rows={3} required />
+      <label htmlFor={comentarioId}>Comentário</label>
+      <textarea id={comentarioId} value={texto} onChange={event => setTexto(event.target.value)} maxLength={4000} rows={3} required />
       <button type="submit" className="review-secondary" disabled={ocupado || !texto.trim()}>Registrar comentário</button>
     </form>}
-    {dados?.pode_decidir && <div className="review-decisions">
-      {escolha ? <>
-        <p>Confirmar {escolhas[escolha].toLowerCase()} para <strong>{revisao.versao}</strong>?</p>
+    {dados?.pode_decidir && revisao.manifesto_sha256 && <section className="review-final" aria-label="Decisão final da revisão">
+      <h4>Decisão final {revisao.gate && `· ${revisao.gate}`}</h4>
+      {escolha ? <div className="review-confirmation" role="group" aria-label="Confirmar decisão final">
+        <p><strong>{escolhas[escolha]}</strong> · {revisao.versao} · <code>{revisao.id}</code></p>
+        <dl>
+          <div><dt>Próxima etapa prevista</dt><dd>{revisao.roteamento?.next_stage === 'locucao' ? 'Locução' : revisao.roteamento?.next_stage.replaceAll('_', ' ') ?? 'Indisponível'}</dd></div>
+          <div><dt>Responsável</dt><dd>{revisao.roteamento?.responsible_bot ?? 'Indisponível'}</dd></div>
+          <div><dt>SHA-256 do manifesto</dt><dd><code>{revisao.manifesto_sha256}</code></dd></div>
+        </dl>
+        <div className="review-decisions">
         <button type="button" className="review-primary" disabled={ocupado}
           onClick={() => void enviar({
             acao: 'decidir', escolha, requisicao, manifesto_sha256: revisao.manifesto_sha256,
           }).then(ok => { if (ok) setEscolha(null); })}>Confirmar decisão</button>
         <button type="button" className="review-secondary" disabled={ocupado} onClick={() => setEscolha(null)}>Cancelar</button>
-      </> : (Object.keys(escolhas) as EscolhaRevisao[]).map(item => <button key={item} type="button"
+        </div>
+      </div> : <div className="review-decisions">{(Object.keys(escolhas) as EscolhaRevisao[]).map(item => <button key={item} type="button"
         className={item === 'aprovado' ? 'review-primary' : 'review-secondary'}
         disabled={ocupado || !!texto.trim() || (item !== 'aprovado' && !comentarios.length)}
-        onClick={() => { setEscolha(item); setRequisicao(crypto.randomUUID()); }}>{escolhas[item]}</button>)}
-    </div>}
+        onClick={() => { setEscolha(item); setRequisicao(crypto.randomUUID()); }}>{escolhas[item]}</button>)}</div>}
+    </section>}
     {decisoes.map(decisao => <section className="review-decision" key={decisao.id}>
       <h4>Entrega da decisão</h4>
       <p>{escolhas[decisao.decision]} · <code>{decisao.id}</code></p>
