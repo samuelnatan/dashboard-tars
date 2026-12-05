@@ -61,6 +61,22 @@ function GradeRevisoes({ revisoes, vazia }: { revisoes: RevisaoVideo[]; vazia: s
     : <p className="review-empty">{vazia}</p>;
 }
 
+function EpisodiosRevisao({ revisoes, vazia }: { revisoes: RevisaoVideo[]; vazia: string }) {
+  const grupos = new Map<string, RevisaoVideo[]>();
+  for (const revisao of revisoes) {
+    const chave = `${revisao.canal_id}:${revisao.video_id}`;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), revisao]);
+  }
+  return grupos.size ? <div className="review-episodes">{[...grupos.values()].map(versoes => {
+    const atual = versoes[0]!;
+    const rotulo = atual.video_id === 'jvc-ep004' ? 'EP04 — Quanto custa começar' : atual.titulo;
+    return <section className="review-episode" key={`${atual.canal_id}:${atual.video_id}`}>
+      <header><div><p className="review-kicker">{atual.canal_id}</p><h2><a href={rotaVideo(atual.canal_id, atual.video_id)}>{rotulo}</a></h2></div><span>{versoes.length} {versoes.length === 1 ? 'etapa' : 'etapas'}</span></header>
+      <div className="review-stage-list">{versoes.map(r => <a className="review-stage" key={r.id} href={rotaRevisao(r.id)}><span className="review-stage-dot" aria-hidden/><span><strong>{r.etapa}</strong><small>{r.versao} · {new Date(r.criada_em).toLocaleDateString('pt-BR')}</small></span><EstadoChip revisao={r}/><ArrowUpRight size={14}/></a>)}</div>
+    </section>;
+  })}</div> : <p className="review-empty">{vazia}</p>;
+}
+
 export function ReviewCenter() {
   const { dados, erro } = useDados<RevisaoVideo[]>('/api/revisoes');
   const revisoes = dados ?? [];
@@ -71,10 +87,10 @@ export function ReviewCenter() {
     {erro && <p role="alert" className="review-notice">{erro}</p>}
     {!dados && !erro && <p className="review-loading"><LoaderCircle className="spin" size={18} /> Sincronizando manifestos…</p>}
     <section className="review-section"><div className="review-section-title"><h2>Aguardando sua revisão</h2><span>{revisoes.filter(r => r.estado === 'aguardando_revisao' && r.decisao_humana).length}</span></div>
-      <GradeRevisoes revisoes={revisoes.filter(r => r.estado === 'aguardando_revisao' && r.decisao_humana)} vazia="Nenhuma revisão pendente no momento." />
+      <EpisodiosRevisao revisoes={revisoes.filter(r => r.estado === 'aguardando_revisao' && r.decisao_humana)} vazia="Nenhuma revisão pendente no momento." />
     </section>
     <section className="review-section"><div className="review-section-title"><h2>Versões anteriores</h2></div>
-      <GradeRevisoes revisoes={revisoes.filter(r => r.estado !== 'aguardando_revisao')} vazia="Nenhuma versão anterior indexada." />
+      <EpisodiosRevisao revisoes={revisoes.filter(r => r.estado !== 'aguardando_revisao')} vazia="Nenhuma versão anterior indexada." />
     </section>
   </section>;
 }
@@ -110,17 +126,22 @@ export function PaginaRevisao({ id }: { id: string }) {
   const [zoom, setZoom] = useState(1);
   if (!dados) return <section className="review-page"><p role={erro ? 'alert' : 'status'} className="review-loading">{erro ?? 'Carregando versão…'}</p></section>;
   const artifacts = dados.artefatos;
+  const previews = artifacts.filter(a => a.papel === 'preview' && a.estado === 'disponivel');
+  const previewPrincipal = previews.find(a => /som|sound/i.test(`${a.id} ${a.versao} ${a.caminho}`)) ?? previews[0];
+  const previewsAlternativos = previews.filter(a => a.id !== previewPrincipal?.id);
+  const identidade = dados.video_id === 'jvc-ep004' ? 'EP04 — Quanto custa começar' : dados.titulo;
   return <section className="review-page"><a className="review-back" href="#/revisao">← Review Center</a>
-    <header className="review-heading"><div><p className="review-kicker">{dados.etapa} · {dados.versao}</p><h1>{dados.titulo}</h1>
-      <p>Jardim Vertical · {dados.video_id} · revisão {dados.id}</p></div><EstadoChip revisao={dados} /></header>
+    <header className="review-heading"><div><p className="review-kicker">{dados.etapa} · {dados.versao}</p><h1>{identidade}</h1>
+      <p>Jardim Vertical · Longform · MORPH · título comercial em documentação editorial</p><small>{dados.titulo} · revisão {dados.id}</small></div><EstadoChip revisao={dados} /></header>
     <div className="review-exact"><strong>Versão exata</strong><span>Este link abre os arquivos desta revisão. Versões futuras permanecem em histórico separado.</span></div>
     <EstadosIndependentes revisao={dados} />
-    <section className="review-section"><h2>Preview e evidências</h2>
-      <div className="review-artifacts">{artifacts.filter(a => a.papel === 'preview' || a.papel === 'contact_sheet' || a.papel === 'locucao' || a.papel === 'qa').map(a => <Artifact key={a.id} review={dados} artifact={a} zoom={zoom} onZoom={setZoom} />)}</div>
+    <section className="review-section"><h2>Etapa · {dados.etapa}</h2>
+      <div className="review-artifacts">{[previewPrincipal, ...artifacts.filter(a => a.papel === 'contact_sheet' || a.papel === 'locucao')].filter((a): a is ArtefatoRevisao => Boolean(a)).map(a => <Artifact key={a.id} review={dados} artifact={a} zoom={zoom} onZoom={setZoom} />)}</div>
+      {previewsAlternativos.length > 0 && <details className="review-technical"><summary>Variações técnicas e arquivos auxiliares · {previewsAlternativos.length}</summary><ul>{previewsAlternativos.map(a => <li key={a.id}><a href={`/api/revisoes/${encodeURIComponent(dados.id)}/artefatos/${encodeURIComponent(a.id)}`} target="_blank" rel="noreferrer">{a.versao} · arquivo preservado</a></li>)}</ul></details>}
     </section>
     {!!artifacts.filter(a => a.papel === 'cover_candidate').length && <section className="review-section"><h2>Capas candidatas</h2>
       <div className="review-covers">{artifacts.filter(a => a.papel === 'cover_candidate').map(a => <Artifact key={a.id} review={dados} artifact={a} zoom={zoom} onZoom={setZoom} />)}</div></section>}
-    <section className="review-section"><h2>Etapas e arquivos desta versão</h2><div className="review-files">{artifacts.filter(a => !['preview', 'contact_sheet', 'locucao', 'qa', 'cover_candidate'].includes(a.papel)).map(a => <Artifact key={a.id} review={dados} artifact={a} zoom={zoom} onZoom={setZoom} />)}</div></section>
+    <details className="review-technical"><summary>Auditoria e arquivos técnicos · {artifacts.filter(a => ['qa', 'master', 'roteiro', 'storyboard'].includes(a.papel)).length}</summary><div className="review-files">{artifacts.filter(a => ['qa', 'master', 'roteiro', 'storyboard'].includes(a.papel)).map(a => <Artifact key={a.id} review={dados} artifact={a} zoom={zoom} onZoom={setZoom} />)}</div></details>
     <section className="review-orca"><h2>Feedback no Orca</h2><p>Envie seus comentários ao worker pelo Orca com a referência <code>{dados.id} · {dados.versao}</code>. Nenhuma decisão é registrada aqui.</p>
       <a href={rotaVideo(dados.canal_id, dados.video_id)}>Abrir página do vídeo</a></section>
   </section>;
@@ -128,16 +149,21 @@ export function PaginaRevisao({ id }: { id: string }) {
 
 export function PaginaVideo({ canalId, videoId }: { canalId: string; videoId: string }) {
   const { dados, erro } = useDados<RevisaoVideo[]>(`/api/canais/${encodeURIComponent(canalId)}/videos/${encodeURIComponent(videoId)}/revisoes`);
+  const identidade = videoId === 'jvc-ep004' ? 'EP04 — Quanto custa começar' : dados?.[0]?.titulo ?? videoId;
+  const previews = dados?.[0]?.artefatos.filter(a => a.papel === 'preview' && a.estado === 'disponivel') ?? [];
+  const previewPrincipal = previews.find(a => /som|sound/i.test(`${a.id} ${a.versao} ${a.caminho}`)) ?? previews[0];
+  const previewsAlternativos = previews.filter(a => a.id !== previewPrincipal?.id);
   return <section className="review-page"><a className="review-back" href="#/canais">← Biblioteca de Canais</a>
-    <header className="review-heading"><div><p className="review-kicker">JARDIM VERTICAL · BIBLIOTECA</p><h1>{dados?.[0]?.titulo ?? (videoId === 'jvc-ep004' ? 'Quanto Custa Montar um Jardim Vertical Pequeno no Apê?' : videoId)}</h1>
-      <p>Versões registradas em manifestos de revisão · {videoId}</p></div></header>
+    <header className="review-heading"><div><p className="review-kicker">JARDIM VERTICAL · EPISÓDIO</p><h1>{identidade}</h1>
+      <p>{dados?.[0]?.etapa ?? 'Produção'} · Longform · MORPH · {videoId}</p><small>Título comercial: {dados?.[0]?.titulo ?? 'ainda não registrado'}</small></div></header>
     {erro && <p role="alert" className="review-notice">{erro}</p>}
     {!dados && !erro && <p className="review-loading"><LoaderCircle className="spin" size={18} /> Carregando biblioteca…</p>}
     {dados?.length ? <><section className="review-section"><h2>Etapas reais</h2><div className="review-stage-list">{dados.map(r => <a className="review-stage" key={r.id} href={rotaRevisao(r.id)}>
       <span className="review-stage-dot" aria-hidden /><span><strong>{r.etapa}</strong><small>{r.versao} · {new Date(r.criada_em).toLocaleDateString('pt-BR')}</small></span><EstadoChip revisao={r} />
     </a>)}</div></section>
     {dados[0] && <EstadosIndependentes revisao={dados[0]} />}
-    {dados[0] && <section className="review-section"><h2>Entregáveis da versão mais recente</h2><div className="review-artifacts">{dados[0].artefatos.filter(a => a.papel === 'preview' || a.papel === 'locucao' || a.papel === 'contact_sheet').map(a => <Artifact key={a.id} review={dados[0]!} artifact={a} zoom={1} onZoom={() => {}} />)}</div>
+    {dados[0] && <section className="review-section"><h2>Entregáveis da versão mais recente</h2><div className="review-artifacts">{[previewPrincipal, ...dados[0].artefatos.filter(a => a.papel === 'locucao' || a.papel === 'contact_sheet')].filter((a): a is ArtefatoRevisao => Boolean(a)).map(a => <Artifact key={a.id} review={dados[0]!} artifact={a} zoom={1} onZoom={() => {}} />)}</div>
+      {previewsAlternativos.length > 0 && <details className="review-technical"><summary>Variações técnicas e arquivos auxiliares · {previewsAlternativos.length}</summary><ul>{previewsAlternativos.map(a => <li key={a.id}><a href={`/api/revisoes/${encodeURIComponent(dados[0]!.id)}/artefatos/${encodeURIComponent(a.id)}`} target="_blank" rel="noreferrer">{a.versao} · arquivo preservado</a></li>)}</ul></details>}
       <a className="review-primary" href={rotaRevisao(dados[0].id)}>Revisar {dados[0].versao}</a></section>}</>
       : dados && <p className="review-empty">Nenhuma etapa foi indexada para este vídeo.</p>}
   </section>;

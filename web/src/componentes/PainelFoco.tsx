@@ -83,7 +83,7 @@ function SemFoco({ limite }: { limite: number }) {
     <div className="sem-foco">
       <p className="sem-foco-titulo">Nenhum foco agora</p>
       <p className="sem-foco-texto">
-        Escolha uma tarefa e comece um pomodoro de 25 min. No quadro, selecione o cartão e aperte <kbd>F</kbd>.
+        Escolha uma tarefa pessoal e comece um pomodoro de 25 min. Você também pode iniciar pelo cartão da tarefa.
       </p>
       {lista.length > 0 ? (
         <ul className="lista-focar">
@@ -97,7 +97,7 @@ function SemFoco({ limite }: { limite: number }) {
           ))}
         </ul>
       ) : (
-        <p className="vazio">Sem tarefas a fazer. Crie uma tarefa pessoal no quadro.</p>
+        <p className="vazio">Sem tarefas pessoais pendentes. Capture uma tarefa na Home.</p>
       )}
     </div>
   );

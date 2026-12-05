@@ -22,6 +22,7 @@ function Conteudo() {
   const destino = useParametrosRota();
   const { status, acaoFoco, ocupado } = usePainel();
   const { sessao, pausada } = useFoco();
+  const modoRevisao = destino.tela === 'revisao' || destino.tela === 'recentes' || destino.tela === 'video';
 
   const alternarPausa = useCallback(() => {
     if (!sessao) return false;
@@ -43,7 +44,7 @@ function Conteudo() {
   else tela = rota === 'foco' ? <Foco /> : <Home />;
 
   return (
-    <div className="casca">
+    <div className={`casca${modoRevisao ? ' casca-revisao' : ''}`}>
       <a
         className="pular"
         href="#conteudo"
@@ -62,7 +63,7 @@ function Conteudo() {
           {tela}
         </main>
       </div>
-      <aside className="trilho" aria-label="Precisa de você e agents">
+      {!modoRevisao && <aside className="trilho" aria-label="Precisa de você e agents">
         {status === 'pronto' && (
           <div className="trilho-interno">
             <PrecisaDeVoce />
@@ -70,7 +71,7 @@ function Conteudo() {
             <Atividade />
           </div>
         )}
-      </aside>
+      </aside>}
       <Aviso />
     </div>
   );
