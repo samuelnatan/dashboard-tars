@@ -98,6 +98,7 @@ export interface ArtefatoRevisao {
   url: string | null;
   estado: 'disponivel' | 'ausente';
   criado_em: string;
+  diagnostico?: string;
 }
 export interface RevisaoVideo {
   id: string;
@@ -115,6 +116,45 @@ export interface RevisaoVideo {
   manifesto: string;
   artefatos: ArtefatoRevisao[];
   url: string | null;
+  linha?: string;
+  etapa_studio?: string;
+  gate?: string;
+  substitui?: string;
+  vigente?: boolean;
+  diagnostico?: string;
+  artefato_principal?: string;
+  manifesto_sha256?: string;
+  decisao_disponivel?: boolean;
+}
+
+export interface ComentarioRevisao {
+  id: string;
+  kind: 'geral' | 'secao' | 'trecho';
+  anchor?: { heading: string } | { quote: string };
+  text: string;
+}
+
+export type EscolhaRevisao = 'aprovado' | 'alteracoes_solicitadas' | 'reprovado';
+
+export interface EntregaDecisao {
+  id: string;
+  decision: EscolhaRevisao;
+  test: boolean;
+  estado: 'gravando' | 'registrada' | 'enviada' | 'falha_envio';
+  registrada_em: string | null;
+  enviada_em: string | null;
+  falha_em: string | null;
+  tentativa: number;
+  ack: {
+    history: { status: 'recebido' | 'processado' | 'rejeitado' | 'falhou'; at: string; attempt: number }[];
+    reason?: string;
+    actions: { kind: string; target?: string; ref?: string; status: string; at: string }[];
+  } | null;
+}
+
+export interface ContextoEpisodioRevisao {
+  linhas: { id: string; status: string; gates: { id: string; status: string }[] }[];
+  historico: { versao: string; arquivos: number; direitos: string }[];
 }
 
 export function tarefaPessoal(tarefa: Pick<Tarefa, 'labels'>, label = 'pessoal'): boolean {
