@@ -194,7 +194,9 @@ export function PaginaVideo({ canalId, videoId }: { canalId: string; videoId: st
     linhas.set(linha, [...(linhas.get(linha) ?? []), revisao]);
   }
   for (const linha of contexto?.linhas ?? []) if (!linhas.has(linha.id)) linhas.set(linha.id, []);
-  return <section className="review-page"><a className="review-back" href="#/canais">← Biblioteca de Canais</a>
+  const semCanal = dados?.[0]?.sem_canal;
+  return <section className="review-page"><a className="review-back" href={semCanal ? '#/revisao' : '#/canais'}>
+    {semCanal ? '← Review Center' : '← Biblioteca de Canais'}</a>
     <header className="review-heading"><div><p className="review-kicker">{nomeCanal(canalId)} · {videoId}</p><h1>{dados?.[0]?.titulo ?? videoId}</h1></div></header>
     {erro && <p role="alert" className="review-notice">{erro}</p>}
     {!dados && !erro && <p className="review-loading"><LoaderCircle className="spin" size={18} /> Carregando biblioteca…</p>}

@@ -380,7 +380,13 @@ export class Revisoes {
       if (!documento?.mime.startsWith('text/markdown')) return null;
       const file = await realpath(resolve(dirname(documento.path), caminho));
       const mime = mimePorExtensao[extname(file).toLowerCase()];
-      if (!conter(documento.canalRoot, file) || !mime?.startsWith('image/')) return null;
+      if (!conter(documento.canalRoot, file) || !mime) return null;
+      if (!mime.startsWith('image/')) {
+        const review = this.obter(id);
+        const relativo = relative(documento.canalRoot, file).split(sep).join('/');
+        const vinculado = review?.artefatos.find(a => a.caminho === relativo && a.estado === 'disponivel');
+        return vinculado ? this.arquivo(id, vinculado.id) : null;
+      }
       const info = await stat(file);
       return info.isFile() && info.size > 0 ? { path: file, size: info.size, mime } : null;
     } catch { return null; }
@@ -390,7 +396,8 @@ export class Revisoes {
 export function enviarArtefato(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse,
   artifact: { path: string; size: number; mime: string; buffer?: Buffer }) {
   const failRange = () => { res.writeHead(416, { 'Content-Range': `bytes */${artifact.size}`, 'Accept-Ranges': 'bytes' }); res.end(); };
-  const range = req.headers.range;
+  const aceitaRange = artifact.mime.startsWith('video/') || artifact.mime.startsWith('audio/');
+  const range = aceitaRange ? req.headers.range : undefined;
   let start = 0, end = artifact.size - 1, status = 200;
   if (range) {
     const match = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -402,9 +409,10 @@ export function enviarArtefato(req: import('node:http').IncomingMessage, res: im
     end = Math.min(end, artifact.size - 1); status = 206;
   }
   const headers: Record<string, string | number> = {
-    'Content-Type': artifact.mime, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes',
+    'Content-Type': artifact.mime, 'Content-Length': end - start + 1,
     'Cache-Control': 'private, max-age=0, must-revalidate', 'X-Content-Type-Options': 'nosniff',
   };
+  if (aceitaRange) headers['Accept-Ranges'] = 'bytes';
   if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${artifact.size}`;
   res.writeHead(status, headers);
   if (req.method === 'HEAD') return res.end();
