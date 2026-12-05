@@ -12,9 +12,9 @@ export function BibliotecaJardimVertical() {
       .then((data: RevisaoVideo[]) => { if (ativo) setVersoes(data); })
       .catch(() => { if (ativo) setVersoes([]); });
     carregar();
-    const stream = new EventSource('/api/eventos');
-    stream.addEventListener('revisao.mudou', carregar);
-    return () => { ativo = false; stream.close(); };
+    const stream = typeof EventSource === 'undefined' ? null : new EventSource('/api/eventos');
+    stream?.addEventListener('revisao.mudou', carregar);
+    return () => { ativo = false; stream?.close(); };
   }, []);
   const maisRecente = versoes?.[0];
   return <section className="biblioteca-jardim" aria-labelledby="biblioteca-jardim-titulo">

@@ -24,10 +24,10 @@ function useDados<T>(url: string): { dados: T | null; erro: string | null } {
     const carregar = () => void endpoint(url).then(value => { if (ativo) { setDados(value as T); setErro(null); } })
       .catch(error => { if (ativo) setErro(error instanceof Error ? error.message : 'Falha ao carregar.'); });
     carregar();
-    const stream = new EventSource('/api/eventos');
-    stream.addEventListener('revisao.mudou', carregar);
+    const stream = typeof EventSource === 'undefined' ? null : new EventSource('/api/eventos');
+    stream?.addEventListener('revisao.mudou', carregar);
     const reconciliation = window.setInterval(carregar, 30_000);
-    return () => { ativo = false; stream.close(); window.clearInterval(reconciliation); };
+    return () => { ativo = false; stream?.close(); window.clearInterval(reconciliation); };
   }, [url]);
   return { dados, erro };
 }

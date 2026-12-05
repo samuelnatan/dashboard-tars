@@ -9,7 +9,10 @@ afterEach(() => {
 
 it('shows a safe OAuth error from the SPA hash route and removes the result query', async () => {
   window.history.replaceState({}, '', '/#/canais?youtube=erro&motivo=estado');
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ configured: false, channels: [] }))));
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(
+    new Response(JSON.stringify(String(input).includes('/api/canais/jardim-vertical-em-casa/videos/')
+      ? [] : { configured: false, channels: [] })),
+  )));
 
   render(<Canais />);
 
