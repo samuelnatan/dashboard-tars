@@ -40,6 +40,14 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
   const [requisicao, setRequisicao] = useState('');
   const enviando = useRef(false);
   const comentarioId = useId();
+  const confirmacao = useRef<HTMLDivElement>(null);
+  const cancelar = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!escolha) return;
+    confirmacao.current?.scrollIntoView({ block: 'nearest' });
+    cancelar.current?.focus({ preventScroll: true });
+  }, [escolha]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -111,10 +119,10 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
     </form>}
     {dados?.pode_decidir && revisao.manifesto_sha256 && <section className="review-final" aria-label="Decisão final da revisão">
       <h4>Decisão final {revisao.gate && `· ${revisao.gate}`}</h4>
-      {escolha ? <div className="review-confirmation" role="group" aria-label="Confirmar decisão final">
+      {escolha ? <div ref={confirmacao} className="review-confirmation" role="group" aria-label="Confirmar decisão final">
         <p><strong>{escolhas[escolha]}</strong> · {revisao.versao} · <code>{revisao.id}</code></p>
         <dl>
-          <div><dt>Próxima etapa prevista</dt><dd>{revisao.roteamento?.next_stage === 'locucao' ? 'Locução' : revisao.roteamento?.next_stage.replaceAll('_', ' ') ?? 'Indisponível'}</dd></div>
+          <div><dt>{escolha === 'aprovado' ? 'Próxima etapa prevista' : 'Etapa após aprovação'}</dt><dd>{revisao.roteamento?.next_stage === 'locucao' ? 'Locução' : revisao.roteamento?.next_stage.replaceAll('_', ' ') ?? 'Indisponível'}</dd></div>
           <div><dt>Responsável</dt><dd>{revisao.roteamento?.responsible_bot ?? 'Indisponível'}</dd></div>
           <div><dt>SHA-256 do manifesto</dt><dd><code>{revisao.manifesto_sha256}</code></dd></div>
         </dl>
@@ -123,7 +131,7 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
           onClick={() => void enviar({
             acao: 'decidir', escolha, requisicao, manifesto_sha256: revisao.manifesto_sha256,
           }).then(ok => { if (ok) setEscolha(null); })}>Confirmar decisão</button>
-        <button type="button" className="review-secondary" disabled={ocupado} onClick={() => setEscolha(null)}>Cancelar</button>
+        <button ref={cancelar} type="button" className="review-secondary" disabled={ocupado} onClick={() => setEscolha(null)}>Cancelar</button>
         </div>
       </div> : <div className="review-decisions">{(Object.keys(escolhas) as EscolhaRevisao[]).map(item => <button key={item} type="button"
         className={item === 'aprovado' ? 'review-primary' : 'review-secondary'}
