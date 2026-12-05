@@ -46,15 +46,15 @@ if (publicUrl && (publicUrl.protocol !== 'https:' || !publicUrl.hostname.toLower
   throw new Error('PAINEL_PUBLIC_URL deve ser a origem HTTPS *.ts.net do Tailscale Serve, sem caminho ou query.');
 }
 const db = abrirBanco();
-const eventos = new Barramento(db);
+const reviewTest = process.env.PAINEL_REVIEW_TEST === '1';
+const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 const youtube = new YouTube(db);
-const revisoes = new Revisoes(db, eventos);
+const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
-const reviewTest = process.env.PAINEL_REVIEW_TEST === '1';
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
 const brainRoot = process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
 const ackDelay = Number(process.env.PAINEL_REVIEW_ACK_TIMEOUT_MS);
@@ -167,10 +167,16 @@ export const server = createServer(async (req, res) => {
       if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());
       if (req.method === 'GET' && path === '/api/revisoes-recentes') return json(200, revisoes.listar());
       const videoRevisoes = /^\/api\/canais\/([^/]+)\/videos\/([^/]+)\/revisoes$/.exec(path);
-      if (req.method === 'GET' && videoRevisoes) return json(200, revisoes.porVideo(decodeURIComponent(videoRevisoes[1]!), decodeURIComponent(videoRevisoes[2]!)));
+      if (req.method === 'GET' && videoRevisoes) {
+        const canal = decodeURIComponent(videoRevisoes[1]!);
+        if (!revisoes.projetoVisivel(canal)) return json(404, { erro: 'Revisão indisponível.' });
+        return json(200, revisoes.porVideo(canal, decodeURIComponent(videoRevisoes[2]!)));
+      }
       const contextoRevisao = /^\/api\/canais\/([^/]+)\/videos\/([^/]+)\/contexto-revisao$/.exec(path);
       if (req.method === 'GET' && contextoRevisao) {
-        return json(200, await revisoes.contexto(decodeURIComponent(contextoRevisao[1]!), decodeURIComponent(contextoRevisao[2]!)));
+        const canal = decodeURIComponent(contextoRevisao[1]!);
+        if (!revisoes.projetoVisivel(canal)) return json(404, { erro: 'Revisão indisponível.' });
+        return json(200, await revisoes.contexto(canal, decodeURIComponent(contextoRevisao[2]!)));
       }
       const artifact = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)$/.exec(path);
       const feedback = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)\/feedback$/.exec(path);

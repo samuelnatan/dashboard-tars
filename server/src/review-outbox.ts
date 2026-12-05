@@ -47,7 +47,8 @@ async function publicarImutavel(caminho: string, conteudo: string) {
 export class ReviewOutbox {
   private executando?: Promise<void>;
 
-  constructor(private readonly db: DatabaseSync, private readonly enviar: (linha: RegistroOutbox) => Promise<ResultadoEnvio>) {
+  constructor(private readonly db: DatabaseSync, private readonly enviar: (linha: RegistroOutbox) => Promise<ResultadoEnvio>,
+    private readonly permitido: (linha: Pick<RegistroOutbox, 'arquivo' | 'conteudo'>) => boolean = () => true) {
     db.exec(`CREATE TABLE IF NOT EXISTS review_outbox (
       id TEXT PRIMARY KEY, revisao TEXT NOT NULL, requisicao TEXT NOT NULL UNIQUE, arquivo TEXT NOT NULL, conteudo TEXT NOT NULL,
       estado TEXT NOT NULL DEFAULT 'gravando', registrada_em TEXT, enviada_em TEXT, falha_em TEXT,
@@ -59,25 +60,28 @@ export class ReviewOutbox {
   }
 
   porRequisicao(chave: string) {
-    return this.db.prepare('SELECT * FROM review_outbox WHERE requisicao = ?').get(chave) as RegistroOutbox | undefined;
+    const linha = this.db.prepare('SELECT * FROM review_outbox WHERE requisicao = ?').get(chave) as RegistroOutbox | undefined;
+    return linha && this.permitido(linha) ? linha : undefined;
   }
 
   listar(revisao: string) {
-    return this.db.prepare('SELECT * FROM review_outbox WHERE revisao = ? ORDER BY rowid DESC').all(revisao) as RegistroOutbox[];
+    const linhas = this.db.prepare('SELECT * FROM review_outbox WHERE revisao = ? ORDER BY rowid DESC').all(revisao) as RegistroOutbox[];
+    return linhas.filter(this.permitido);
   }
 
   reservar(requisicao: string, linha: Pick<RegistroOutbox, 'id' | 'revisao' | 'arquivo' | 'conteudo'>) {
     return transacao(this.db, () => {
       const anterior = this.porRequisicao(requisicao);
       if (anterior) return anterior;
-      if (this.listar(linha.revisao).length) return null;
-      this.db.prepare('INSERT INTO review_outbox(id,revisao,requisicao,arquivo,conteudo) VALUES (?,?,?,?,?)')
+      if (!this.permitido(linha) || this.listar(linha.revisao).length) return null;
+      this.db.prepare('INSERT INTO review_outbox(id,revisao,requisicao,arquivo,conteudo) VALUES (?,?,?,?,?) ON CONFLICT(requisicao) DO NOTHING')
         .run(linha.id, linha.revisao, requisicao, linha.arquivo, linha.conteudo);
-      return this.porRequisicao(requisicao)!;
+      return this.porRequisicao(requisicao) ?? null;
     });
   }
 
   reenviar(revisao: string, id: string, semAck = false) {
+    if (!this.listar(revisao).some(linha => linha.id === id)) return false;
     return this.db.prepare(`UPDATE review_outbox SET proxima = 0, estado = 'registrada'
       WHERE id = ? AND revisao = ? AND (estado = 'falha_envio' OR (estado = 'enviada' AND ? = 1))`)
       .run(id, revisao, semAck ? 1 : 0).changes > 0;
@@ -92,6 +96,7 @@ export class ReviewOutbox {
     const pendentes = this.db.prepare("SELECT * FROM review_outbox WHERE estado <> 'enviada' AND proxima <= ? ORDER BY rowid")
       .all(agora) as RegistroOutbox[];
     for (const linha of pendentes) {
+      if (!this.permitido(linha)) continue;
       const tentativa = linha.tentativa + 1;
       const proxima = agora + Math.min(300_000, 5_000 * 2 ** Math.min(tentativa - 1, 6));
       const em = new Date(agora).toISOString();

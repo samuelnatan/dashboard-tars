@@ -42,7 +42,11 @@ export class FeedbackReview {
     private readonly redigir: (texto: string) => string, readonly test: boolean,
     private readonly brain: string, private readonly prazoAck: number) {
     this.comentarios = new ComentariosRevisao(db);
-    this.outbox = new ReviewOutbox(db, enviar);
+    this.outbox = new ReviewOutbox(db, enviar, linha => {
+      if (!this.revisoes.caminhoVisivel(linha.arquivo)) return false;
+      try { return JSON.parse(linha.conteudo)?.test === this.test; }
+      catch { return false; }
+    });
   }
 
   processar() { return this.outbox.executar(); }

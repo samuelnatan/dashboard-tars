@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import type { ArtefatoRevisao, ContextoEpisodioRevisao, EstadoRevisao, PapelArtefato, RevisaoVideo } from '../../shared/contrato.js';
+import type { ArtefatoRevisao, ContextoEpisodioRevisao, EstadoRevisao, Evento, PapelArtefato, RevisaoVideo } from '../../shared/contrato.js';
 import { transacao } from './banco.js';
 import type { Barramento } from './eventos.js';
 import { sha256 } from './review-outbox.js';
@@ -46,6 +46,9 @@ type Origem = Record<string, unknown> & {
     stages?: Record<string, { status?: string }> }>;
 };
 type Registro = { digest: string; payload: string; caminho: string };
+const projetoE2E = 'e2e-generico';
+const caminhoE2E = /(?:^|[\\/])02-projetos[\\/]e2e-generico(?:[\\/]|$)/i;
+
 function validarManifesto(value: unknown): Manifesto {
   if (!value || typeof value !== 'object') throw new Error('Manifesto de revisão inválido.');
   const m = value as Manifesto;
@@ -102,11 +105,32 @@ export class Revisoes {
   private readonly episodios = new Map<string, string>();
   private readonly divergentes = new Set<string>();
   private sincronizacao?: Promise<void>;
-  constructor(private readonly db: DatabaseSync, private readonly eventos: Barramento) {
+  constructor(private readonly db: DatabaseSync, private readonly eventos: Barramento, private readonly modoTeste = false) {
     this.raizConfigurada = process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
     db.exec(`CREATE TABLE IF NOT EXISTS revisao_manifesto (
       id TEXT PRIMARY KEY, digest TEXT NOT NULL, payload TEXT NOT NULL, caminho TEXT NOT NULL, indexada_em TEXT NOT NULL
     );`);
+  }
+
+  projetoVisivel(projeto: unknown) {
+    return this.modoTeste || typeof projeto !== 'string' || projeto.toLowerCase() !== projetoE2E;
+  }
+
+  caminhoVisivel(caminho: string) {
+    return this.modoTeste || !caminhoE2E.test(caminho);
+  }
+
+  private registroVisivel(registro: Pick<Registro, 'payload' | 'caminho'>, revisao: RevisaoVideo) {
+    return this.caminhoVisivel(registro.caminho) && this.projetoVisivel(revisao.projeto) &&
+      this.projetoVisivel(revisao.canal_id) && existsSync(registro.caminho);
+  }
+
+  eventoVisivel(evento: Evento) {
+    if (evento.tipo !== 'revisao.mudou') return true;
+    if (!this.projetoVisivel(evento.dados.projeto)) return false;
+    const registro = this.db.prepare('SELECT payload, caminho FROM revisao_manifesto WHERE id = ?')
+      .get(evento.entidade_id) as Pick<Registro, 'payload' | 'caminho'> | undefined;
+    return !registro || this.registroVisivel(registro, JSON.parse(registro.payload) as RevisaoVideo);
   }
 
   private async raiz() {
@@ -125,7 +149,8 @@ export class Revisoes {
     const digestManifesto = createHash('sha256').update(bruto).digest('hex');
     const raiz = await this.raiz();
     const projeto = relative(raiz, canalRaiz).split(sep)[1]?.toLowerCase();
-    if (!projeto || m.project && m.project !== projeto) throw new Error('Projeto incompatível.');
+    if (!projeto || !this.projetoVisivel(projeto) || !this.projetoVisivel(m.channel_id) ||
+        m.project && m.project !== projeto) throw new Error('Projeto incompatível.');
     const origem = await realpath(join(canalRaiz, m.source_manifest));
     if (dirname(origem) !== episodioRaiz || projeto === 'canais' && basename(origem) !== 'episodio.json') {
       throw new Error('Manifesto de origem fora da pasta do trabalho.');
@@ -207,7 +232,7 @@ export class Revisoes {
         .run(m.review_id, digestManifesto, JSON.stringify(payload), manifestoReal, new Date().toISOString());
       if (!inserido.changes) return null;
       return this.eventos.registrar({ fonte: 'brain', tipo: 'revisao.mudou', entidade: 'revisao', entidade_id: m.review_id,
-        dados: { nome: m.title, resumo: `Nova revisão ${m.version} · ${m.stage}`, video_id: m.video_id, estado: m.status } });
+        dados: { nome: m.title, resumo: `Nova revisão ${m.version} · ${m.stage}`, video_id: m.video_id, estado: m.status, projeto } });
     });
     if (evento) this.eventos.publicar(evento);
   }
@@ -227,7 +252,7 @@ export class Revisoes {
       await this.varrerTrabalhos(base, join(base, 'episodios'), true);
     }
     for (const projeto of await readdir(pastaProjetos, { withFileTypes: true })) {
-      if (!projeto.isDirectory() || projeto.name.toLowerCase() === 'canais') continue;
+      if (!projeto.isDirectory() || projeto.name.toLowerCase() === 'canais' || !this.projetoVisivel(projeto.name)) continue;
       const base = join(pastaProjetos, projeto.name);
       await this.varrerTrabalhos(base, base, false);
     }
@@ -257,8 +282,12 @@ export class Revisoes {
 
   listar() {
     const base = process.env.PAINEL_PUBLIC_URL ? new URL(process.env.PAINEL_PUBLIC_URL).origin : null;
-    const revisoes = (this.db.prepare('SELECT payload FROM revisao_manifesto ORDER BY indexada_em DESC').all() as { payload: string }[])
-      .map(r => JSON.parse(r.payload) as RevisaoVideo)
+    const registros = this.db.prepare('SELECT payload, caminho FROM revisao_manifesto ORDER BY indexada_em DESC')
+      .all() as Pick<Registro, 'payload' | 'caminho'>[];
+    const revisoes = registros.flatMap(registro => {
+      const revisao = JSON.parse(registro.payload) as RevisaoVideo;
+      return this.registroVisivel(registro, revisao) ? [revisao] : [];
+    })
       .sort((a, b) => b.criada_em.localeCompare(a.criada_em) ||
         b.versao.localeCompare(a.versao, 'pt-BR', { numeric: true }) || b.id.localeCompare(a.id));
     return revisoes.map(revisao => {
@@ -285,6 +314,7 @@ export class Revisoes {
       !!projeto && review.sem_canal && review.projeto === projeto);
   }
   async contexto(canal: string, video: string): Promise<ContextoEpisodioRevisao> {
+    if (!this.porVideo(canal, video).length) return { linhas: [], historico: [] };
     const chave = `${canal}/${video}`;
     const origem = this.fontes.get(chave);
     const episodio = this.episodios.get(chave);
