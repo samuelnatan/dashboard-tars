@@ -1,0 +1,75 @@
+.document-reader {
+  width: min(68rem, calc(100vw - 3rem));
+  height: min(55rem, calc(100dvh - 3rem));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 16px;
+  background: var(--superficie-2);
+  color: var(--tinta);
+}
+
+.document-reader[open] { display: flex; flex-direction: column; }
+.document-reader[data-expandido="true"] { width: calc(100vw - 1rem); height: calc(100dvh - 1rem); }
+.document-reader::backdrop { background: #060907c9; }
+.reader-header, .reader-toolbar { display: flex; gap: .65rem; padding: .75rem 1.25rem; border-bottom: 1px solid #86958c40; }
+.reader-header { align-items: flex-start; justify-content: space-between; }
+.reader-header h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+.reader-header p { margin: .2rem 0; }
+.reader-header button, .reader-toolbar button, .reader-toolbar a, .reader-index button, .reader-anchor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 36px;
+  padding: .3rem .55rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #86958c60;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.reader-toolbar { align-items: center; flex-wrap: wrap; }
+.reader-toolbar button[aria-pressed="true"] { border-color: currentColor; background: #86958c40; }
+.reader-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.reader-content { box-sizing: border-box; max-width: 78ch; margin: 0 auto; padding: 1.3rem clamp(.85rem, 4vw, 3rem); font-size: 1rem; line-height: 1.75; overflow-wrap: anywhere; }
+.reader-content :is(h1,h2,h3,h4,h5,h6) { line-height: 1.28; margin: 1.4em 0 .6em; scroll-margin-top: 1rem; }
+.reader-content h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); }
+.reader-content h2 { font-size: 1.45rem; }
+.reader-content :is(p,ul,ol,blockquote,pre,hr) { margin: .8em 0; }
+.reader-content img { max-width: 100%; height: auto; }
+.reader-content blockquote { padding-left: 1rem; border-left: 3px solid #86958c; }
+.reader-content pre, .reader-table { overflow-x: auto; }
+.reader-content :is(pre,code) { background: #86958c22; border-radius: 4px; }
+.reader-content pre { padding: .7rem; }
+.reader-raw { white-space: pre-wrap; }
+.reader-content table { width: 100%; border-collapse: collapse; }
+.reader-content :is(th,td) { padding: .4rem .65rem; border: 1px solid #86958c60; }
+.reader-content a { text-decoration: underline; }
+.reader-anchor { margin-left: .6rem; font-size: .75rem; vertical-align: middle; }
+.reader-heading { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .6rem; }
+.reader-heading .reader-anchor { margin-left: 0; }
+.reader-index { padding: .4rem 1.25rem; border-top: 1px solid #86958c40; max-height: 24%; overflow: auto; }
+.reader-index summary { cursor: pointer; }
+.reader-index button { border: 0; min-height: 30px; text-align: start; }
+.reader-feedback { border-top: 1px solid #86958c40; }
+.review-revision { margin-block: .65rem; border: 1px solid #86958c50; border-radius: 12px; }
+.review-revision > summary { cursor: pointer; padding: .85rem; }
+.review-revision > summary span:first-child { display: inline-flex; align-items: baseline; gap: .65rem; flex-wrap: wrap; margin: 0 .7rem; }
+.review-revision-content { padding: .85rem; }
+.review-exact-link { display: inline-flex; gap: .25rem; align-items: center; margin: 0 .85rem .85rem; }
+.review-filter { display: flex; gap: .75rem; align-items: center; }
+.review-feedback form { display: grid; gap: .5rem; justify-items: start; }
+.review-feedback textarea { width: 100%; resize: vertical; padding: .6rem; border: 1px solid var(--borda-forte); border-radius: 8px; background: var(--superficie-1); color: inherit; }
+.review-decisions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.review-decisions p { flex-basis: 100%; }
+.review-comments li { white-space: pre-wrap; }
+.review-decision { margin-top: 1rem; padding: .65rem; border: 1px solid var(--borda); border-radius: 8px; }
+
+@media (max-width: 600px) {
+  .document-reader, .document-reader[data-expandido="true"] { width: 100vw; height: 100dvh; border-radius: 0; }
+  .reader-header, .reader-toolbar { padding: .55rem .75rem; }
+  .reader-toolbar button, .reader-toolbar a, .reader-header button { min-height: 42px; min-width: 42px; }
+}

@@ -74,6 +74,27 @@ test('indexa manifestos idempotentemente e serve a revisão exata com Range', as
   assert.equal(index.obter(old.id)?.estado, 'substituida');
   assert.ok(await index.arquivo(old.id, 'preview-480p'));
 
+  const moderna = join(episodio, 'DOCS', 'revisoes', next.review_id);
+  await mkdir(moderna, { recursive: true });
+  const caminhoModerno = join(moderna, `rev-${next.review_id}.json`);
+  await writeFile(caminhoModerno, JSON.stringify(next));
+  await index.reconciliar();
+  assert.equal(index.listar().length, 2);
+  assert.equal(index.obter(next.review_id)?.diagnostico, undefined);
+  assert.ok(await index.arquivo(next.review_id, 'preview-480p-v002'));
+  await writeFile(join(revisoes, `rev-${next.review_id}.json`), JSON.stringify({ ...next, title: 'Cópia divergente' }));
+  await index.reconciliar();
+  assert.equal(index.listar().length, 2);
+  assert.equal(index.obter(next.review_id)?.diagnostico, 'manifesto_divergente');
+  await writeFile(join(episodio, 'episodio.json'), JSON.stringify({
+    channel_id: 'jardim-vertical-em-casa', episode_id: 'jvc-ep004',
+    current: { review_id: next.review_id, line: 'principal', stage: 'previa', version: 'v002' },
+    test: true,
+  }));
+  await index.reconciliar();
+  assert.equal(await index.alvoDecisao(old.id, 'preview-480p', old.manifesto_sha256!), null);
+  assert.equal(await index.alvoDecisao(next.review_id, 'preview-480p-v002', index.obter(next.review_id)!.manifesto_sha256!), null);
+
   const changed = { ...manifest, title: 'Tentativa de alterar versão antiga' };
   await writeFile(manifestPath, JSON.stringify(changed));
   await index.reconciliar();

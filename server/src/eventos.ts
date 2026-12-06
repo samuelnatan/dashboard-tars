@@ -9,7 +9,7 @@ type NovoEvento = Omit<Evento, 'id' | 'em'>;
 export class Barramento {
   private readonly listeners = new EventEmitter().setMaxListeners(0);
 
-  constructor(private readonly db: DatabaseSync) {
+  constructor(private readonly db: DatabaseSync, private readonly visivel: (evento: Evento) => boolean = () => true) {
     db.exec('CREATE TABLE IF NOT EXISTS evento (id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL)');
   }
 
@@ -26,7 +26,7 @@ export class Barramento {
   }
 
   publicar(evento: Evento) {
-    this.listeners.emit('evento', evento);
+    if (this.visivel(evento)) this.listeners.emit('evento', evento);
   }
 
   emitir(evento: NovoEvento) {
@@ -34,7 +34,7 @@ export class Barramento {
   }
 
   recentes(): Evento[] {
-    return this.db.prepare('SELECT * FROM evento ORDER BY id DESC LIMIT 50').all().map(this.ler);
+    return this.db.prepare('SELECT * FROM evento ORDER BY id DESC').all().map(this.ler).filter(this.visivel).slice(0, 50);
   }
 
   private ler(row: Record<string, unknown>): Evento {
@@ -50,7 +50,7 @@ export class Barramento {
         entidade: 'painel', entidade_id: 'painel', dados: {},
       }];
     }
-    return this.db.prepare('SELECT * FROM evento WHERE id > ? ORDER BY id').all(desde).map(this.ler);
+    return this.db.prepare('SELECT * FROM evento WHERE id > ? ORDER BY id').all(desde).map(this.ler).filter(this.visivel);
   }
 
   conectar(res: ServerResponse, desde: number) {

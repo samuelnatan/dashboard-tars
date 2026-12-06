@@ -15,6 +15,9 @@ import { lerCorpo, RequisicaoInvalida } from './http.js';
 import { monitorarBrain } from './brain.js';
 import { YouTube, youtubeCallbackRedirect } from './youtube.js';
 import { enviarArtefato, Revisoes } from './revisoes.js';
+import { carregarWebhookReview } from './review-config.js';
+import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
+import { postarDecisao } from './review-webhook.js';
 
 try {
   loadEnvFile();
@@ -43,13 +46,33 @@ if (publicUrl && (publicUrl.protocol !== 'https:' || !publicUrl.hostname.toLower
   throw new Error('PAINEL_PUBLIC_URL deve ser a origem HTTPS *.ts.net do Tailscale Serve, sem caminho ou query.');
 }
 const db = abrirBanco();
-const eventos = new Barramento(db);
+const reviewTest = process.env.PAINEL_REVIEW_TEST === '1';
+const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 const youtube = new YouTube(db);
-const revisoes = new Revisoes(db, eventos);
+const revisoes = new Revisoes(db, eventos, reviewTest);
+const reviewWebhook = carregarWebhookReview();
+const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
+const brainRoot = process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
+const ackDelay = Number(process.env.PAINEL_REVIEW_ACK_TIMEOUT_MS);
+const feedbackReview = new FeedbackReview(db, revisoes, linha => postarDecisao(reviewWebhook, brainRoot, linha), texto => {
+  const semWebhook = reviewWebhook ? texto.replaceAll(reviewWebhook.href, '[configuração privada]') : texto;
+  return semWebhook.replace(/https?:\/\/\S+|(?:[A-Za-z]:[\\/]|\\\\)\S+/g, '[referência privada]');
+}, reviewTest, brainRoot, Number.isSafeInteger(ackDelay) && ackDelay >= 1000 ? ackDelay : 300_000);
+
+function autorReview(req: import('node:http').IncomingMessage, host: string | undefined, id: string): AutorReview | null {
+  if (reviewTest) {
+    return revisoes.fixture(id, process.env.PAINEL_REVIEW_TEST_PROJECT) && (host === `127.0.0.1:${porta}` || host === `localhost:${porta}`) ?
+      { kind: 'humana', id: 'revisor-fixture', name: 'Revisor de teste', role: 'revisor' } : null;
+  }
+  const login = req.headers['tailscale-user-login'];
+  if (!reviewOwner || !publicUrl || host !== publicUrl.host.toLowerCase() || typeof login !== 'string' ||
+      login.toLowerCase() !== reviewOwner || !/^[a-z0-9][a-z0-9._@-]{1,63}$/i.test(login)) return null;
+  return { kind: 'humana', id: login.toLowerCase(), name: login, role: 'dono' };
+}
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
   [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
@@ -57,6 +80,7 @@ const acoesFoco = {
 let criandoPessoal = false;
 db.exec('CREATE TABLE IF NOT EXISTS tarefa_pendente (chave TEXT PRIMARY KEY, id TEXT NOT NULL)');
 function snapshot(): EstadoPainel {
+  if (reviewTest) return { ...estado, evento_id: eventos.cursor };
   const totais = foco.totais();
   return {
     ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
@@ -138,12 +162,39 @@ export const server = createServer(async (req, res) => {
         } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Falha no upload.' }); }
       }
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
+      if (req.method === 'GET' && path === '/api/saude/review-webhook') return json(200, { configurado: reviewWebhook !== null });
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());
       if (req.method === 'GET' && path === '/api/revisoes-recentes') return json(200, revisoes.listar());
       const videoRevisoes = /^\/api\/canais\/([^/]+)\/videos\/([^/]+)\/revisoes$/.exec(path);
-      if (req.method === 'GET' && videoRevisoes) return json(200, revisoes.porVideo(decodeURIComponent(videoRevisoes[1]!), decodeURIComponent(videoRevisoes[2]!)));
+      if (req.method === 'GET' && videoRevisoes) {
+        const canal = decodeURIComponent(videoRevisoes[1]!);
+        if (!revisoes.projetoVisivel(canal)) return json(404, { erro: 'Revisão indisponível.' });
+        return json(200, revisoes.porVideo(canal, decodeURIComponent(videoRevisoes[2]!)));
+      }
+      const contextoRevisao = /^\/api\/canais\/([^/]+)\/videos\/([^/]+)\/contexto-revisao$/.exec(path);
+      if (req.method === 'GET' && contextoRevisao) {
+        const canal = decodeURIComponent(contextoRevisao[1]!);
+        if (!revisoes.projetoVisivel(canal)) return json(404, { erro: 'Revisão indisponível.' });
+        return json(200, await revisoes.contexto(canal, decodeURIComponent(contextoRevisao[2]!)));
+      }
       const artifact = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)$/.exec(path);
+      const feedback = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)\/feedback$/.exec(path);
+      if (feedback && (req.method === 'GET' || req.method === 'POST')) {
+        const id = decodeURIComponent(feedback[1]!);
+        const artefato = decodeURIComponent(feedback[2]!);
+        const autor = autorReview(req, host, id);
+        const valor = req.method === 'GET' ? await feedbackReview.obter(id, artefato, autor) :
+          await feedbackReview.alterar(id, artefato, autor, await lerCorpo(req));
+        return json(200, valor);
+      }
+      const referencia = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)\/referencia$/.exec(path);
+      if (req.method === 'GET' && referencia) {
+        const value = await revisoes.referencia(decodeURIComponent(referencia[1]!), decodeURIComponent(referencia[2]!),
+          searchParams.get('path') ?? '');
+        if (!value) return json(404, { erro: 'Referência indisponível.' });
+        return enviarArtefato(req, res, value);
+      }
       if ((req.method === 'GET' || req.method === 'HEAD') && artifact) {
         const value = await revisoes.arquivo(decodeURIComponent(artifact[1]!), decodeURIComponent(artifact[2]!));
         if (!value) return json(404, { erro: 'Artefato indisponível ou alterado.' });
@@ -220,6 +271,7 @@ export const server = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': mime[extname(file)]! });
     res.end(buffer);
   } catch (error) {
+    if (error instanceof ErroReview) return json(error.status, { erro: error.message });
     if (error instanceof ConflitoFoco) return json(409, { erro: error.message });
     if (error instanceof RequisicaoInvalida || error instanceof SyntaxError || error instanceof URIError) {
       return json(400, { erro: 'Requisição inválida.' });
@@ -232,10 +284,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   setInterval(() => {
     try { foco.verificar(); } catch { /* O proximo ciclo tenta novamente. */ }
   }, 5000).unref();
-  monitorarLinear(linear, cli, () => foco.sincronizarLinear(cli));
-  monitorarOrca(orca);
-  monitorarBrain(brain);
+  if (!reviewTest) {
+    monitorarLinear(linear, cli, () => foco.sincronizarLinear(cli));
+    monitorarOrca(orca);
+    monitorarBrain(brain);
+  }
   const reconciliar = () => { void revisoes.reconciliar().catch(() => undefined); };
   reconciliar();
   setInterval(reconciliar, 5000).unref();
+  const entregarRevisoes = () => { void feedbackReview.processar().catch(() => undefined); };
+  entregarRevisoes();
+  setInterval(entregarRevisoes, 5_000).unref();
 });

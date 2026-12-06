@@ -32,7 +32,9 @@ function Conteudo() {
   useAtalhos(alternarPausa);
 
   let tela;
-  if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') tela = <PaginaRevisao id={destino.id} />;
+  if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') {
+    tela = <PaginaRevisao id={destino.id} artefato={destino.artefato} />;
+  }
   else if (destino.tela === 'revisao') tela = <ReviewCenter />;
   else if (destino.tela === 'recentes') tela = <RecentesRevisao />;
   else if (destino.tela === 'video' && 'videoId' in destino && typeof destino.videoId === 'string' && typeof destino.canalId === 'string') tela = <PaginaVideo canalId={destino.canalId} videoId={destino.videoId} />;

@@ -89,6 +89,7 @@ export type EstadoRevisao = 'aguardando_revisao' | 'substituida' | 'aprovada' | 
 export interface ArtefatoRevisao {
   id: string;
   papel: PapelArtefato;
+  tipo_studio?: string;
   versao: string;
   caminho: string;
   mime: string;
@@ -98,10 +99,14 @@ export interface ArtefatoRevisao {
   url: string | null;
   estado: 'disponivel' | 'ausente';
   criado_em: string;
+  diagnostico?: string;
 }
 export interface RevisaoVideo {
   id: string;
   canal_id: string;
+  projeto?: string;
+  sem_canal?: boolean;
+  roteamento?: { responsible_bot: string; linear_issue: string; next_stage: string; orca_item?: number };
   video_id: string;
   titulo: string;
   etapa: string;
@@ -115,6 +120,64 @@ export interface RevisaoVideo {
   manifesto: string;
   artefatos: ArtefatoRevisao[];
   url: string | null;
+  linha?: string;
+  etapa_studio?: string;
+  gate?: string;
+  substitui?: string;
+  vigente?: boolean;
+  diagnostico?: string;
+  artefato_principal?: string;
+  manifesto_sha256?: string;
+  decisao_disponivel?: boolean;
+}
+
+export type AncoraComentario =
+  | { kind: 'geral'; anchor?: never }
+  | { kind: 'secao'; anchor: { heading: string; line_start?: number } }
+  | { kind: 'trecho'; anchor: { quote: string; line_start?: number } }
+  | { kind: 'timestamp'; anchor: { start: string } }
+  | { kind: 'cena'; anchor: { scene_id: string } };
+
+export type ComentarioRevisao = AncoraComentario & { id: string; text: string };
+
+export type EscolhaRevisao = 'aprovado' | 'alteracoes_solicitadas' | 'reprovado';
+
+export interface EntregaDecisao {
+  id: string;
+  decision: EscolhaRevisao;
+  test: boolean;
+  estado: 'gravando' | 'registrada' | 'enviada' | 'falha_envio';
+  registrada_em: string | null;
+  enviada_em: string | null;
+  falha_em: string | null;
+  tentativa: number;
+  sem_confirmacao: boolean;
+  proxima_tentativa_em: string | null;
+  outbox?: {
+    schema_version: '1.0.0';
+    contract: 'decisao-outbox';
+    decision_id: string;
+    decision_path: string;
+    decision_sha256: string;
+    status: 'registrada' | 'enviada' | 'falha_envio';
+    registered_at: string;
+    sent_at?: string;
+    next_retry_at?: string;
+    last_error?: string;
+    attempts: { at: string; result: '2xx' | 'http_erro' | 'rede' | 'timeout'; http_status?: number; error?: string }[];
+  };
+  ack: {
+    history: { status: 'recebido' | 'processado' | 'rejeitado' | 'falhou'; at: string; attempt: number }[];
+    reason?: string;
+    failed_step?: string;
+    actions: { kind: string; target?: string; ref?: string; status: string; at: string }[];
+  } | null;
+}
+
+export interface ContextoEpisodioRevisao {
+  linhas: { id: string; status: string; gates: { id: string; status: string }[];
+    etapas: { id: string; status: string }[] }[];
+  historico: { versao: string; arquivos: number; direitos: string }[];
 }
 
 export function tarefaPessoal(tarefa: Pick<Tarefa, 'labels'>, label = 'pessoal'): boolean {
