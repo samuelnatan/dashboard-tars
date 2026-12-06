@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BibliotecaJardimVertical } from '../componentes/BibliotecaJardimVertical';
 
 type Channel = { id: string; title: string; thumbnail: string | null };
 type UploadStatus = { status: string; videoId?: string; error?: string };
@@ -127,6 +128,7 @@ export function Canais() {
 
   return <section className="tela tela-canais">
     <header className="cabecalho-dia"><h1>Canais do YouTube</h1><p>Conecte canais e prepare vídeos para revisão antes de enviar.</p></header>
+    <BibliotecaJardimVertical />
     {!configured && <div className="canais-aviso"><strong>OAuth ainda não configurado.</strong> Configure as credenciais e a chave local conforme <code>docs/youtube-oauth.md</code>. A conexão real fica indisponível até lá.</div>}
     {message && <p role="status" className="canais-mensagem">{message}</p>}
     <section className="canais-bloco"><div className="canais-titulo"><h2>Canais conectados</h2><button className="botao botao-primario" disabled={!configured} onClick={() => void connect()}>Conectar canal Google</button></div>

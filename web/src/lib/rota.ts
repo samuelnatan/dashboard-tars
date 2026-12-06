@@ -1,18 +1,23 @@
 import { useSyncExternalStore } from 'react';
 
 /** Rotas da v0.1.0. Hash para funcionar servido como estático pelo servidor. */
-export type Rota = 'home' | 'foco' | 'canais' | 'lowticket';
+export type Rota = 'home' | 'foco' | 'canais' | 'lowticket' | 'revisao' | 'recentes' | 'video';
 
 export const caminhos: Record<Rota, string> = {
   home: '#/',
   foco: '#/foco',
   canais: '#/canais',
   lowticket: '#/lowticket',
+  revisao: '#/revisao',
+  recentes: '#/recentes',
+  video: '#/canais',
 };
 
 function lerRota(): Rota {
-  const hash = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-  return hash === 'foco' || hash === 'canais' || hash === 'lowticket' ? hash : 'home';
+  const hash = window.location.hash.replace(/^#\/?/, '').split(/[/?]/);
+  if (hash[0] === 'canais' && hash.includes('videos')) return 'video';
+  return hash[0] === 'foco' || hash[0] === 'canais' || hash[0] === 'lowticket' || hash[0] === 'revisao' || hash[0] === 'recentes'
+    ? hash[0] as Rota : 'home';
 }
 
 function assinar(f: () => void) {
@@ -26,4 +31,22 @@ export function useRota(): Rota {
 
 export function irPara(rota: Rota) {
   window.location.hash = caminhos[rota];
+}
+
+export function rotaVideo(canalId: string, videoId: string) {
+  return `#/canais/${encodeURIComponent(canalId)}/videos/${encodeURIComponent(videoId)}`;
+}
+
+export function rotaRevisao(id: string) {
+  return `#/revisao/${encodeURIComponent(id)}`;
+}
+
+export function useParametrosRota() {
+  const hash = useSyncExternalStore(assinar, () => window.location.hash, () => '#/');
+  const partes = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  if (partes[0] === 'revisao' && partes[1]) return { tela: 'revisao' as const, id: partes[1] };
+  if (partes[0] === 'canais' && partes[2] === 'videos' && partes[3]) {
+    return { tela: 'video' as const, canalId: partes[1] ?? '', videoId: partes[3] };
+  }
+  return { tela: lerRota() };
 }

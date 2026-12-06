@@ -6,7 +6,7 @@ import { useFoco } from '../lib/useFoco';
 import { BotoesFoco } from './BotoesFoco';
 import { IndicadorConexao } from './IndicadorConexao';
 
-const titulos: Record<Rota, string> = { home: 'Home', foco: 'Foco', canais: 'Canais', lowticket: 'LowTicket' };
+const titulos: Record<Rota, string> = { home: 'Home', foco: 'Foco', canais: 'Canais', lowticket: 'LowTicket', revisao: 'Review Center', recentes: 'Recentes', video: 'Vídeo' };
 
 function FocoNoTopo({ rota }: { rota: Rota }) {
   const { sessao, tarefa, pausada, restanteS, intervaloRestanteS } = useFoco();

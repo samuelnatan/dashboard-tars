@@ -35,6 +35,8 @@ export function descreverEvento(e: Evento): string {
       return 'Sessão de foco descartada';
     case 'fonte.saude':
       return resumo ?? `Fonte ${e.entidade_id} mudou de estado`;
+    case 'revisao.mudou':
+      return resumo ?? 'Uma revisão audiovisual foi atualizada';
     case 'reset':
       return 'Painel recarregado';
   }

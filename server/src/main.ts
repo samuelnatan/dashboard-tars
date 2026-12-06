@@ -14,6 +14,7 @@ import { ConflitoFoco, Foco } from './foco.js';
 import { lerCorpo, RequisicaoInvalida } from './http.js';
 import { monitorarBrain } from './brain.js';
 import { YouTube, youtubeCallbackRedirect } from './youtube.js';
+import { enviarArtefato, Revisoes } from './revisoes.js';
 
 try {
   loadEnvFile();
@@ -34,7 +35,13 @@ const mime: Record<string, string> = {
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
 };
-const origin = 'http://127.0.0.1:4411';
+const porta = Number(process.env.PAINEL_PORTA || 4411);
+const origin = `http://127.0.0.1:${porta}`;
+const publicUrl = process.env.PAINEL_PUBLIC_URL ? new URL(process.env.PAINEL_PUBLIC_URL) : null;
+if (publicUrl && (publicUrl.protocol !== 'https:' || !publicUrl.hostname.toLowerCase().endsWith('.ts.net') ||
+    publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash)) {
+  throw new Error('PAINEL_PUBLIC_URL deve ser a origem HTTPS *.ts.net do Tailscale Serve, sem caminho ou query.');
+}
 const db = abrirBanco();
 const eventos = new Barramento(db);
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
@@ -42,6 +49,7 @@ const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas:
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 const youtube = new YouTube(db);
+const revisoes = new Revisoes(db, eventos);
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
   [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
@@ -70,7 +78,8 @@ export const server = createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   };
   const host = req.headers.host?.toLowerCase();
-  if (host !== '127.0.0.1:4411' && host !== 'localhost:4411') {
+  const publicHost = publicUrl?.host.toLowerCase() ?? '';
+  if (host !== `127.0.0.1:${porta}` && host !== `localhost:${porta}` && host !== publicHost) {
     return json(403, { erro: 'Host inv?lido.' });
   }
   try {
@@ -80,7 +89,8 @@ export const server = createServer(async (req, res) => {
       const uploadRoute = path === '/api/youtube/upload';
       if (req.method === 'POST' && (
         req.headers['x-painel'] !== '1' ||
-        req.headers.origin !== 'http://' + host && !(process.argv.includes('--dev') && req.headers.origin === 'http://127.0.0.1:5173') ||
+        req.headers.origin !== 'http://' + host && req.headers.origin !== (publicUrl?.origin ?? '') &&
+          !(process.argv.includes('--dev') && req.headers.origin === 'http://127.0.0.1:5173') ||
         (uploadRoute ? !req.headers['content-type']?.startsWith('video/') : req.headers['content-type']?.split(';')[0] !== 'application/json')
       )) return json(403, { erro: 'Requisição de escrita recusada.' });
       if (req.method === 'GET' && path === '/api/youtube/callback') {
@@ -129,6 +139,21 @@ export const server = createServer(async (req, res) => {
       }
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
+      if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());
+      if (req.method === 'GET' && path === '/api/revisoes-recentes') return json(200, revisoes.listar());
+      const videoRevisoes = /^\/api\/canais\/([^/]+)\/videos\/([^/]+)\/revisoes$/.exec(path);
+      if (req.method === 'GET' && videoRevisoes) return json(200, revisoes.porVideo(decodeURIComponent(videoRevisoes[1]!), decodeURIComponent(videoRevisoes[2]!)));
+      const artifact = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)$/.exec(path);
+      if ((req.method === 'GET' || req.method === 'HEAD') && artifact) {
+        const value = await revisoes.arquivo(decodeURIComponent(artifact[1]!), decodeURIComponent(artifact[2]!));
+        if (!value) return json(404, { erro: 'Artefato indisponível ou alterado.' });
+        return enviarArtefato(req, res, value);
+      }
+      const review = /^\/api\/revisoes\/([^/]+)$/.exec(path);
+      if (req.method === 'GET' && review) {
+        const value = revisoes.obter(decodeURIComponent(review[1]!));
+        return value ? json(200, value) : json(404, { erro: 'Revisão indisponível.' });
+      }
       if (req.method === 'GET' && path === rotas.atividade) return json(200, eventos.recentes());
       if (req.method === 'GET' && path === rotas.eventos) {
         return eventos.conectar(res, Number(req.headers['last-event-id'] ?? searchParams.get('desde') ?? eventos.cursor));
@@ -202,7 +227,7 @@ export const server = createServer(async (req, res) => {
     json(500, { erro: 'Falha interna do painel.' });
   }
 });
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(4411, '127.0.0.1', () => {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(porta, '127.0.0.1', () => {
   foco.verificar(true);
   setInterval(() => {
     try { foco.verificar(); } catch { /* O proximo ciclo tenta novamente. */ }
@@ -210,4 +235,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   monitorarLinear(linear, cli, () => foco.sincronizarLinear(cli));
   monitorarOrca(orca);
   monitorarBrain(brain);
+  const reconciliar = () => { void revisoes.reconciliar().catch(() => undefined); };
+  reconciliar();
+  setInterval(reconciliar, 5000).unref();
 });
