@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowUpRight, Film, Image as ImageIcon, LoaderCircle } from 'lucide-react';
+import { AvisoRevisaoSubstituida } from '../componentes/AvisoRevisaoSubstituida';
 import { FeedbackRevisao } from '../componentes/FeedbackRevisao';
 import type { ArtefatoRevisao, ContextoEpisodioRevisao, RevisaoVideo } from '../dados/contrato';
 import { rotaRevisao, rotaVideo } from '../lib/rota';
@@ -57,7 +58,7 @@ function useDados<T>(url: string): { dados: T | null; erro: string | null } {
 
 function EstadoChip({ revisao }: { revisao: RevisaoVideo }) {
   return <span className="review-chip" data-state={revisao.estado}>
-    {revisao.vigente && revisao.decisao_humana ? 'Aguardando você' : estados[revisao.estado]}
+    {revisao.estado === 'aguardando_revisao' && revisao.vigente && revisao.decisao_humana ? 'Aguardando você' : estados[revisao.estado]}
   </span>;
 }
 
@@ -177,6 +178,7 @@ function ConteudoRevisao({ revisao, abrir }: { revisao: RevisaoVideo; abrir?: st
   const documentoPrincipal = principal?.mime.startsWith('text/markdown') ? principal : undefined;
   const complementares = documentoPrincipal ? revisao.artefatos.filter(artefato => artefato !== principal) : revisao.artefatos;
   return <div className="review-revision-content">
+    <AvisoRevisaoSubstituida revisao={revisao} />
     {revisao.diagnostico && <p className="review-notice" role="alert">As cópias do manifesto divergem. Decisão indisponível.</p>}
     {revisao.substitui && <p>Substitui <a href={rotaRevisao(revisao.substitui)}>{revisao.substitui}</a></p>}
     {revisao.roteamento && <p>{revisao.gate ? `${revisao.gate} · ` : ''}{revisao.roteamento.responsible_bot} · {revisao.roteamento.linear_issue}

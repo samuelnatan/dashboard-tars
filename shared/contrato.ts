@@ -124,6 +124,7 @@ export interface RevisaoVideo {
   etapa_studio?: string;
   gate?: string;
   substitui?: string;
+  revisao_atual?: { id: string; versao: string; artefato_principal?: string };
   vigente?: boolean;
   diagnostico?: string;
   artefato_principal?: string;

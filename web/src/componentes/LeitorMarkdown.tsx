@@ -4,6 +4,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ArtefatoRevisao, RevisaoVideo } from '../dados/contrato';
 import { blocosNarrados, eEstruturaNarrativa, eRoteiroNarrado, estruturaNarrativa, type BlocoNarrado } from '../lib/documentoNarrado';
+import { AvisoRevisaoSubstituida } from './AvisoRevisaoSubstituida';
 import { AvaliarBloco, NavegacaoBlocos, OuvirBloco, type AvaliacaoBloco, type ModoLeitura } from './ModosLeitura';
 
 const preferenciasKey = 'tars:preferencias-leitor';
@@ -282,6 +283,7 @@ export function LeitorMarkdown({ revisao, artefato, fechar, feedback }: {
     } as CSSProperties} onScroll={event => {
       if (modo === 'normal') salvarLocal(posicaoKey, String(event.currentTarget.scrollTop));
     }}>
+      <AvisoRevisaoSubstituida revisao={revisao} />
       {texto === null && !aviso && <p role="status">Carregando documento…</p>}
       {texto !== null && modo === 'normal' && <article className="reader-content">
         {renderMarkdown(texto, endpoint, undefined, true)}
