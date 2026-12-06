@@ -9,7 +9,11 @@ import type { SessaoFoco } from '../../shared/contrato.js';
 
 test('protege snapshot, SSE e escritas com Host e CSRF e exige a label pessoal ao iniciar foco', async () => {
   const pasta = await mkdtemp(join(tmpdir(), 'painel-http-'));
+  process.env.BRAIN_ROOT = pasta;
   process.env.PAINEL_DADOS = pasta;
+  process.env.PAINEL_PORTA = '4411';
+  process.env.PAINEL_PUBLIC_URL = '';
+  process.env.PAINEL_REVIEW_TEST = '0';
   process.env.PAINEL_LABEL_PESSOAL = 'meu-trabalho';
   const db = new DatabaseSync(join(pasta, 'painel.db'));
   db.exec('CREATE TABLE cache (fonte TEXT PRIMARY KEY, payload TEXT NOT NULL)');

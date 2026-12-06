@@ -9,6 +9,30 @@ import { Barramento } from '../src/eventos.js';
 import { FeedbackReview } from '../src/review-service.js';
 import { sha256 } from '../src/review-outbox.js';
 import { Revisoes } from '../src/revisoes.js';
+import { prepararFixtureLeitor } from './review-fixture-data.js';
+
+test('a fixture do leitor é indexada a partir de uma raiz de teste recém-criada', async t => {
+  const pasta = await mkdtemp(join(tmpdir(), 'dashboard-reader-isolado-'));
+  const anterior = process.env.BRAIN_ROOT;
+  process.env.BRAIN_ROOT = pasta;
+  const db = new DatabaseSync(':memory:');
+  t.after(async () => {
+    db.close();
+    if (anterior === undefined) delete process.env.BRAIN_ROOT;
+    else process.env.BRAIN_ROOT = anterior;
+    await rm(pasta, { recursive: true, force: true });
+  });
+  const { projeto, revisao, artefatos } = await prepararFixtureLeitor(pasta);
+  const indice = new Revisoes(db, new Barramento(db), true);
+  await indice.reconciliar();
+  assert.equal(indice.obter(revisao)?.artefato_principal, 'narrado');
+  assert.ok(indice.fixture(revisao, projeto));
+  for (const item of artefatos) {
+    const arquivo = await indice.arquivo(revisao, item.id);
+    assert.ok(arquivo?.buffer);
+    assert.equal(sha256(arquivo.buffer), item.sha256);
+  }
+});
 
 test('restringe fixtures e manifestos removidos em todos os índices, inclusive com SQLite reaproveitado', async t => {
   const pasta = await mkdtemp(join(tmpdir(), 'dashboard-review-isolamento-'));
