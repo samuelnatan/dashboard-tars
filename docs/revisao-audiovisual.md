@@ -103,9 +103,27 @@ HTTP 2xx marca a decisão como enviada. O recebimento e o resultado vêm de
 interface oferece reenvio com o mesmo ID. Ajuste o prazo com
 `PAINEL_REVIEW_ACK_TIMEOUT_MS`.
 
-Valide integrações em banco separado com `PAINEL_REVIEW_TEST=1` e
-`PAINEL_REVIEW_TEST_PROJECT` apontando para o projeto da fixture. Decisões de
-teste são gravadas com `test:true`, prefixo `e2e-` e ações simuladas no TARS.
+### Fixture local do Document Reader
+
+No checkout isolado, rode `npm run review:fixture` e abra o link impresso pelo
+comando. O padrão é a porta `45392`. Para escolher outra porta, rode
+`npm run review:fixture -- 45393`. O comando gera roteiro e estrutura de
+exemplo em um `BRAIN_ROOT` temporário, usa SQLite separado e recebe o POST em
+um webhook simulado em `127.0.0.1`. Encerre com Ctrl+C para remover o ambiente
+temporário.
+
+Uma fixture manual também pode usar uma cópia dos artefatos em
+`STUDIO/contratos/fixtures`, preservando os arquivos e hashes originais.
+Configure `BRAIN_ROOT` e `PAINEL_DADOS` absolutos e isolados,
+`PAINEL_REVIEW_TEST=1` e `PAINEL_REVIEW_TEST_PROJECT` com o projeto da fixture.
+Decisões de teste são gravadas com `test:true` e prefixo `e2e-`.
+
+Testes comuns, `npm run dev` e o servidor local de fixture ignoram
+`review.env` e `ORCA_REVIEW_WEBHOOK_URL`. Para testar o envio, use
+`PAINEL_REVIEW_TEST_WEBHOOK_URL` com uma URL HTTP em `127.0.0.1`.
+O webhook real só entra no modo de teste em um E2E autorizado da automação,
+iniciado separadamente com `PAINEL_REVIEW_TEST=1` e
+`PAINEL_REVIEW_E2E_REAL=1`.
 
 ## Piloto e limites preservados
 

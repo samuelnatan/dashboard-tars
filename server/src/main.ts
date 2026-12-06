@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, resolve, sep } from 'node:path';
+import { extname, isAbsolute, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnvFile } from 'node:process';
 import { abrirBanco } from './banco.js';
@@ -19,10 +19,12 @@ import { carregarWebhookReview } from './review-config.js';
 import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
 import { postarDecisao } from './review-webhook.js';
 
-try {
-  loadEnvFile();
-} catch (error) {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+if (process.env.NODE_TEST_CONTEXT === undefined) {
+  try {
+    loadEnvFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
 }
 import { rotas, tarefaPessoal, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
@@ -45,8 +47,11 @@ if (publicUrl && (publicUrl.protocol !== 'https:' || !publicUrl.hostname.toLower
     publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash)) {
   throw new Error('PAINEL_PUBLIC_URL deve ser a origem HTTPS *.ts.net do Tailscale Serve, sem caminho ou query.');
 }
-const db = abrirBanco();
 const reviewTest = process.env.PAINEL_REVIEW_TEST === '1';
+if (reviewTest && (!isAbsolute(process.env.BRAIN_ROOT ?? '') || !isAbsolute(process.env.PAINEL_DADOS ?? ''))) {
+  throw new Error('O modo de teste de revisão exige BRAIN_ROOT e PAINEL_DADOS absolutos e isolados.');
+}
+const db = abrirBanco();
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
