@@ -9,7 +9,7 @@ type Feedback = {
   test: boolean;
 };
 const escolhas: Record<EscolhaRevisao, string> = {
-  aprovado: 'Aprovar', alteracoes_solicitadas: 'Solicitar alterações', reprovado: 'Reprovar',
+  aprovado: 'Aprovar', alteracoes_solicitadas: 'Pedir ajustes', reprovado: 'Reprovar',
 };
 const estados = { recebido: 'Ack recebido', processado: 'Processada', rejeitado: 'Rejeitada', falhou: 'Falhou no TARS' };
 const horario = (at: string) => new Date(at).toLocaleString('pt-BR');
@@ -87,8 +87,11 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
   const valor = kind === 'secao' && ancora ? ancora : valorAncora;
   const comentarios = dados?.comentarios ?? [];
   const decisoes = dados?.decisoes ?? [];
+  const textoAprovacao = texto.trim() || comentarios.at(-1)?.text.trim() || '';
+  const sugerirAprovacao = dados?.pode_decidir && /^aprovado[.!]?$/i.test(textoAprovacao);
   return <div className="review-feedback">
     <h3>Comentários desta versão</h3>
+    <p>O comentário fica nesta versão. Ele não registra uma decisão nem notifica a operação.</p>
     {!dados && !erro && <p role="status">Carregando feedback…</p>}
     {dados?.test && <p className="review-notice">Modo de teste · ações operacionais simuladas</p>}
     {erro && <p className="review-notice" role="alert">{erro}</p>}
@@ -115,6 +118,7 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
       </label>)}
       <label htmlFor={comentarioId}>Comentário</label>
       <textarea id={comentarioId} value={texto} onChange={event => setTexto(event.target.value)} maxLength={4000} rows={3} required />
+      {sugerirAprovacao && <p role="status">Para formalizar a aprovação, selecione Aprovar e confirme a decisão.</p>}
       <button type="submit" className="review-secondary" disabled={ocupado || !texto.trim()}>Registrar comentário</button>
     </form>}
     {dados?.pode_decidir && revisao.manifesto_sha256 && <section className="review-final" aria-label="Decisão final da revisão">
@@ -135,7 +139,8 @@ export function FeedbackRevisao({ revisao, artefato, ancora }: {
         </div>
       </div> : <div className="review-decisions">{(Object.keys(escolhas) as EscolhaRevisao[]).map(item => <button key={item} type="button"
         className={item === 'aprovado' ? 'review-primary' : 'review-secondary'}
-        disabled={ocupado || !!texto.trim() || (item !== 'aprovado' && !comentarios.length)}
+        disabled={ocupado || (!!texto.trim() && !(item === 'aprovado' && sugerirAprovacao)) ||
+          (item !== 'aprovado' && !comentarios.length)}
         onClick={() => { setEscolha(item); setRequisicao(crypto.randomUUID()); }}>{escolhas[item]}</button>)}</div>}
     </section>}
     {decisoes.map(decisao => <section className="review-decision" key={decisao.id}>

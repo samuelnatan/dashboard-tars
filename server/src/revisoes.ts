@@ -42,12 +42,55 @@ const etapasLegadas: Record<string, string> = {
 };
 type Origem = Record<string, unknown> & {
   current?: { review_id?: string; line?: string; stage?: string; version?: string };
-  lines?: Record<string, { status?: string; gates?: Record<string, { status?: string }>;
-    stages?: Record<string, { status?: string }> }>;
+  lines?: Record<string, { status?: string; gates?: Record<string, { status?: string; review_id?: string }>;
+    stages?: Record<string, { status?: string; current_version?: string; review_ids?: string[] }> }>;
 };
 type Registro = { digest: string; payload: string; caminho: string };
 const projetoE2E = 'e2e-generico';
 const caminhoE2E = /(?:^|[\\/])02-projetos[\\/]e2e-generico(?:[\\/]|$)/i;
+
+function mesmaEtapa(a: RevisaoVideo, b: RevisaoVideo) {
+  return a.canal_id === b.canal_id && a.video_id === b.video_id &&
+    (a.linha ?? 'principal') === (b.linha ?? 'principal') &&
+    a.etapa === b.etapa && a.etapa_studio === b.etapa_studio && a.gate === b.gate;
+}
+
+function correspondeVersao(revisao: RevisaoVideo, versao: string) {
+  const versaoEntrega = revisao.versao.match(/(?:^|-)(v\d{3}(?:-.*)?)$/)?.[1];
+  return revisao.versao === versao || versaoEntrega === versao || versaoEntrega?.startsWith(versao + '-');
+}
+
+function estadoDaRevisao(revisao: RevisaoVideo, revisoes: RevisaoVideo[], fonte?: Origem) {
+  const linha = revisao.linha ?? 'principal';
+  const etapa = revisao.etapa_studio ?? revisao.etapa;
+  const escopo = revisoes.filter(outra => mesmaEtapa(revisao, outra));
+  const substituidas = new Set(escopo.map(outra => outra.substitui));
+  const candidatas = escopo.filter(outra => outra.estado !== 'substituida' && !substituidas.has(outra.id));
+  const dadosLinha = fonte?.lines?.[linha];
+  const dadosEtapa = dadosLinha?.stages?.[etapa];
+  const gate = revisao.gate ? dadosLinha?.gates?.[revisao.gate] : undefined;
+  const current = fonte?.current;
+  const ponteiroGlobal = revisoes.find(outra => outra.id === current?.review_id);
+  // O ponteiro geral só se aplica ao escopo que ele identifica.
+  const correnteDoEscopo = current?.line === linha && (!current.stage || current.stage === etapa) &&
+    (!ponteiroGlobal || mesmaEtapa(revisao, ponteiroGlobal));
+  const ponteiro = gate?.review_id ?? (correnteDoEscopo ? current?.review_id : undefined);
+  const versao = dadosEtapa?.current_version ?? (correnteDoEscopo ? current?.version : undefined);
+  const atual = ponteiro ? candidatas.find(outra => outra.id === ponteiro) :
+    (versao ? candidatas.find(outra => correspondeVersao(outra, versao)) : undefined) ??
+    candidatas.find(outra => dadosEtapa?.review_ids?.includes(outra.id)) ?? candidatas[0];
+  const vigente = atual?.id === revisao.id && linha !== 'historica' &&
+    (dadosLinha?.status ? dadosLinha.status === 'ativa' : !current?.line || current.line === linha);
+  const substituida = substituidas.has(revisao.id) || !!atual && atual.id !== revisao.id;
+  const estadoGate = gate?.review_id === revisao.id &&
+    (gate.status === 'aprovado' ? 'aprovada' : gate.status === 'reprovado' ? 'reprovada' : undefined);
+  const estado: EstadoRevisao = revisao.estado === 'aguardando_revisao'
+    ? substituida ? 'substituida' : estadoGate || revisao.estado
+    : revisao.estado;
+  return { estado, vigente, revisao_atual: estado === 'substituida' && atual && atual.id !== revisao.id
+    ? { id: atual.id, versao: atual.versao, artefato_principal: atual.artefato_principal }
+    : undefined };
+}
 
 function validarManifesto(value: unknown): Manifesto {
   if (!value || typeof value !== 'object') throw new Error('Manifesto de revisão inválido.');
@@ -280,30 +323,28 @@ export class Revisoes {
     }
   }
 
-  listar() {
-    const base = process.env.PAINEL_PUBLIC_URL ? new URL(process.env.PAINEL_PUBLIC_URL).origin : null;
+  private revisoesIndexadas() {
     const registros = this.db.prepare('SELECT payload, caminho FROM revisao_manifesto ORDER BY indexada_em DESC')
       .all() as Pick<Registro, 'payload' | 'caminho'>[];
-    const revisoes = registros.flatMap(registro => {
+    return registros.flatMap(registro => {
       const revisao = JSON.parse(registro.payload) as RevisaoVideo;
       return this.registroVisivel(registro, revisao) ? [revisao] : [];
     })
       .sort((a, b) => b.criada_em.localeCompare(a.criada_em) ||
         b.versao.localeCompare(a.versao, 'pt-BR', { numeric: true }) || b.id.localeCompare(a.id));
+  }
+
+  listar() {
+    const base = process.env.PAINEL_PUBLIC_URL ? new URL(process.env.PAINEL_PUBLIC_URL).origin : null;
+    const revisoes = this.revisoesIndexadas();
     return revisoes.map(revisao => {
       const fonte = this.fontes.get(`${revisao.canal_id}/${revisao.video_id}`);
-      const relacionadas = revisoes.filter(outra => outra.canal_id === revisao.canal_id && outra.video_id === revisao.video_id &&
-        (outra.linha ?? 'principal') === (revisao.linha ?? 'principal'));
-      const vigente = revisao.estado === 'aguardando_revisao' && !relacionadas.some(outra => outra.substitui === revisao.id) &&
-        (fonte?.current?.review_id ? fonte.current.review_id === revisao.id && fonte.current.line === revisao.linha :
-          (!fonte?.current || fonte.current.line === revisao.linha && fonte.current.stage === revisao.etapa_studio) &&
-          relacionadas.find(outra => outra.etapa === revisao.etapa)?.id === revisao.id);
-      const antiga = relacionadas.some(outra => outra.substitui === revisao.id) ||
-        (!vigente && (!fonte?.current || fonte.current.line === revisao.linha));
+      const situacao = estadoDaRevisao(revisao, revisoes, fonte);
       const principal = revisao.artefato_principal;
       const link = `/#/revisao/${encodeURIComponent(revisao.id)}${principal ? `/artefato/${encodeURIComponent(principal)}` : ''}`;
-      return { ...revisao, url: base ? base + link : null, vigente, diagnostico: this.divergentes.has(revisao.id) ? 'manifesto_divergente' : undefined,
-        estado: antiga && revisao.estado === 'aguardando_revisao' ? 'substituida' as const : revisao.estado };
+      const diagnostico = this.divergentes.has(revisao.id) ? 'manifesto_divergente' : undefined;
+      return { ...revisao, ...situacao, url: base ? base + link : null, diagnostico,
+        decisao_disponivel: revisao.decisao_disponivel && !diagnostico && situacao.vigente && situacao.estado === 'aguardando_revisao' };
     });
   }
   obter(id: string) { return this.listar().find(r => r.id === id) ?? null; }
@@ -361,8 +402,8 @@ export class Revisoes {
     if (digest !== artefato.sha256.toLowerCase()) return null;
     const origem = join(arquivo.canalRoot, manifesto.source_manifest);
     const atual = parseJson(await readFile(origem, 'utf8')) as Origem;
-    if (atual.current && ((atual.current.review_id && atual.current.review_id !== id) || atual.current.line !== review.linha ||
-        atual.current.stage !== review.etapa_studio)) return null;
+    const situacao = estadoDaRevisao(JSON.parse(registro.payload) as RevisaoVideo, this.revisoesIndexadas(), atual);
+    if (!situacao.vigente || situacao.estado !== 'aguardando_revisao') return null;
     const episodio = dirname(origem);
     const docs = await realpath(join(episodio, 'DOCS'));
     const pastaRevisoes = await realpath(join(docs, 'revisoes'));
