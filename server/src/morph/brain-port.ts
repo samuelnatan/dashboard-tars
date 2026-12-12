@@ -52,6 +52,15 @@ export class BrainArquivos implements PortaBrain {
     await rename(temporario, alvo);
   }
 
+  /** Texto simples (por exemplo, o índice MORPH.md). Mesma confinação e escrita atômica do JSON; fora de `PortaBrain` para não quebrar outras implementações. */
+  async escreverTexto(rel: string, texto: string): Promise<void> {
+    const alvo = await resolverSeguro(this.base(), normalizarRelativo(rel), { existir: false });
+    await mkdir(dirname(alvo), { recursive: true });
+    const temporario = `${alvo}.${randomBytes(6).toString('hex')}.tmp`;
+    await writeFile(temporario, texto.endsWith('\n') ? texto : texto + '\n', { flag: 'wx' });
+    await rename(temporario, alvo);
+  }
+
   async listarPastas(rel: string): Promise<string[]> {
     let alvo: string;
     try { alvo = await resolverSeguro(this.base(), rel); } catch { return []; }

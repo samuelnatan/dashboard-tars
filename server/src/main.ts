@@ -30,6 +30,8 @@ import { ClienteYouTubeFalso } from './morph/inteligencia-fake.js';
 import { DnaDosCanais } from './morph/dna.js';
 import { tratarDna } from './morph/dna-rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
+import { Memoria } from './morph/memoria.js';
+import { tratarMemoria } from './morph/memoria-rotas.js';
 import { criarMorph } from './morph/index.js';
 import { criarRender } from './morph/render.js';
 import { rotasRender } from './morph/fila-http.js';
@@ -99,6 +101,8 @@ export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYou
   agora: () => new Date(), raizRepo: resolve(fileURLToPath(import.meta.url), '../../..', '..'),
 });
 const dna = new DnaDosCanais(brainCanais, db, canais, execucao);
+export const memoria = new Memoria(brainCanais, arquivos, db,
+  { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -118,6 +122,15 @@ function autorReview(req: import('node:http').IncomingMessage, host: string | un
   if (!reviewOwner || !publicUrl || host !== publicUrl.host.toLowerCase() || typeof login !== 'string' ||
       login.toLowerCase() !== reviewOwner || !/^[a-z0-9][a-z0-9._@-]{1,63}$/i.test(login)) return null;
   return { kind: 'humana', id: login.toLowerCase(), name: login, role: 'dono' };
+}
+/**
+ * Identidade autenticada do Dashboard: o cabeçalho do Tailscale Serve, só aceito na origem pública (*.ts.net) configurada.
+ * É o mesmo mecanismo do Review Center. Fora dela (loopback, sem cabeçalho) não há identidade.
+ */
+function identidadeAutenticada(req: import('node:http').IncomingMessage, host: string | undefined): string | null {
+  const login = req.headers['tailscale-user-login'];
+  if (!publicUrl || host !== publicUrl.host.toLowerCase() || typeof login !== 'string' || !/^[a-z0-9][a-z0-9._@-]{1,63}$/i.test(login)) return null;
+  return login.toLowerCase();
 }
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
@@ -234,6 +247,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
+      try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
@@ -326,8 +340,21 @@ export const server = createServer(async (req, res) => {
         const id = decodeURIComponent(feedback[1]!);
         const artefato = decodeURIComponent(feedback[2]!);
         const autor = autorReview(req, host, id);
-        const valor = req.method === 'GET' ? await feedbackReview.obter(id, artefato, autor) :
-          await feedbackReview.alterar(id, artefato, autor, await lerCorpo(req));
+        const corpoReview = req.method === 'POST' ? await lerCorpo(req) : null;
+        const valor = corpoReview === null ? await feedbackReview.obter(id, artefato, autor) :
+          await feedbackReview.alterar(id, artefato, autor, corpoReview);
+        // Aprovação, rejeição ou correção alimentam a memória do escopo local (produção). Nunca atrapalha o Review Center.
+        if (corpoReview?.acao === 'decidir' && typeof corpoReview.escolha === 'string') {
+          const rev = revisoes.obter(id);
+          if (rev && !rev.sem_canal) {
+            void memoria.registrarDecisaoReview({
+              canal: rev.canal_id, producao: rev.video_id, etapa: rev.etapa, escolha: corpoReview.escolha, revisaoId: id,
+              ...(typeof corpoReview.manifesto_sha256 === 'string' ? { hash: corpoReview.manifesto_sha256 } : {}),
+              comentarios: ('comentarios' in valor ? valor.comentarios : []).map(c => c.text),
+              chave: `review:${id}:${artefato}:${String(corpoReview.requisicao)}`,
+            }).catch(() => undefined);
+          }
+        }
         return json(200, valor);
       }
       const referencia = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)\/referencia$/.exec(path);
