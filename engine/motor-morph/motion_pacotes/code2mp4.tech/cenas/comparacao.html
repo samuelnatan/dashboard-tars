@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.tech/assets/tech.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.tech/assets/tech.js"></script>
+<style>
+  #t { position: absolute; font-size: calc(var(--u) * 52); white-space: nowrap; }
+  .linha { position: absolute; }
+  .cab { display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--u) * 30); }
+  .nom { font-size: calc(var(--u) * 47); white-space: nowrap; color: var(--texto); font-weight: 500; }
+  .nom::before { content: "▸ "; color: var(--extra2); }
+  .val { font-size: calc(var(--u) * 110); white-space: nowrap; line-height: 1; }
+  .seg { display: flex; gap: calc(var(--u) * 5); margin-top: calc(var(--u) * 22); height: calc(var(--u) * 34); }
+  .seg i { flex: 1; background: var(--borda); border-radius: 2px; }
+  .seg i.on { background: var(--cor); box-shadow: 0 0 10px color-mix(in srgb, var(--cor) 55%, transparent); }
+  .pct { margin-top: calc(var(--u) * 12); font-size: calc(var(--u) * 20); }
+  #topo { position: absolute; left: 6%; right: 6%; top: 7%; display: flex; justify-content: space-between; font-size: calc(var(--u) * 20); }
+  #topo .verde::before { content: "● "; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="topo" class="mono cinza"><span class="verde" id="rel"></span><span id="res"></span></div>
+  <div class="titulo" id="t"><span class="azul">#</span> <span id="tt"></span></div>
+  <div class="linha" id="la"><div class="cab"><span class="mono nom"></span><span class="titulo val"></span></div><div class="seg"></div><div class="mono cinza pct"></div></div>
+  <div class="linha" id="lb"><div class="cab"><span class="mono nom"></span><span class="titulo val"></span></div><div class="seg"></div><div class="mono cinza pct"></div></div>
+</div>
+<script>
+  PX.cores();
+  T.pronto().then(() => {
+    T.base();
+    const V = PX.vertical, W = PX.W, H = PX.H, x0 = W * (V ? 0.07 : 0.1), larg = W * (V ? 0.86 : 0.8);
+    const t = document.getElementById("t"), tt = document.getElementById("tt");
+    const titulo = String(PX.t("titulo", ""));
+    tt.textContent = titulo;
+    if (!titulo) t.style.display = "none";
+    PX.caber(t, larg, H * 0.07, 14);
+    Object.assign(t.style, { left: x0 + "px", top: H * (V ? 0.11 : 0.15) + "px" });
+    document.getElementById("res").textContent = `${W}×${H}`;
+    const va = String(PX.t("valor_a", "0")), vb = String(PX.t("valor_b", "0")), na = PX.numero(va), nb = PX.numero(vb);
+    const A = na ? Math.abs(na.n) : 1, B = nb ? Math.abs(nb.n) : 1, M = Math.max(A, B, 1e-9), NSEG = V ? 24 : 40;
+    const linhas = [["#la", PX.t("a", ""), va, A], ["#lb", PX.t("b", ""), vb, B]].map(([sel, nome, val, x], i) => {
+      const L = document.querySelector(sel), maior = x === M && A !== B;
+      L.style.setProperty("--cor", maior ? T.cor("extra1") : T.cor("acento"));
+      L.querySelector(".nom").textContent = nome;
+      const v = L.querySelector(".val");
+      v.textContent = val;
+      v.classList.add(maior ? "verde" : "azul");
+      Object.assign(L.style, { left: x0 + "px", width: larg + "px", top: H * (V ? 0.21 + i * 0.19 : 0.32 + i * 0.22) + "px" });
+      PX.caber(v, larg * 0.5, H * (V ? 0.06 : 0.11), 18);
+      PX.caber(L.querySelector(".nom"), larg - v.offsetWidth - PX.u(40), H * 0.08, 12);
+      const seg = L.querySelector(".seg");
+      for (let k = 0; k < NSEG; k++) seg.appendChild(document.createElement("i"));
+      L.querySelector(".pct").textContent = Math.round(x / M * 100) + "%";
+      return { L, v, val, segs: [...seg.children], alvo: Math.max(1, Math.round(NSEG * x / M)), pct: L.querySelector(".pct"), r: x / M };
+    });
+
+    const tl = gsap.timeline({ paused: true });
+    T.deriva(tl);
+    T.dissolver(tl, 0);
+    T.relogio(tl, document.getElementById("rel"));
+    T.entrar(tl, ["#topo"], 0.1);
+    T.entrar(tl, [t], 0.2);
+    T.decodificar(tl, tt, titulo, 0.2, 0.7);
+    linhas.forEach((l, i) => {
+      const p0 = 0.45 + i * 0.12;
+      T.linhas(tl, [l.L.querySelector(".cab")], p0);
+      tl.fromTo(l.segs, { scaleY: 0.2, opacity: 0 }, { scaleY: 1, opacity: 1, duration: 0.25, stagger: 0.006, ease: "power2.out" }, p0);
+      // barra de benchmark: os blocos acendem em degraus enquanto o valor conta (power2.out)
+      const p = { s: 0 };
+      tl.to(p, { s: 1, duration: 1.1, ease: "power2.out", onUpdate: () => {
+        const n = Math.round(l.alvo * p.s);
+        l.segs.forEach((e, k) => e.classList.toggle("on", k < n));
+        l.pct.textContent = Math.round(l.r * 100 * p.s) + "%";
+      } }, p0 + 0.3);
+      PX.contar(tl, l.v, l.val, p0 + 0.3, 1.1, "power2.out");
+    });
+    const vencedor = linhas.find(l => l.v.classList.contains("verde"));
+    if (vencedor) tl.to(vencedor.v, { keyframes: [{ y: -PX.u(10), duration: 0.12 }, { y: 0, duration: 0.3, ease: "back.out(1.4)" }] }, 1.9);
+    tl.to(".linha", { y: -PX.u(5), duration: PX.dur - 2.4, ease: "sine.inOut" }, 2.0);
+    tl.to(".linha, #t, #topo", { opacity: 0, duration: 0.2, ease: "power2.in" }, PX.dur - 0.36);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.brutalist/assets/brut.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.brutalist/assets/brut.js"></script>
+<style>
+  /* número gigante (900) com a unidade no peso 400, faixa de perigo vermelha batida por baixo, rótulo em laje mono;
+     no meio, corte seco para o negativo (fundo preto, letra de papel) */
+  #palco { background: var(--fundo1); }
+  #v { position: absolute; left: 4%; top: 13%; white-space: nowrap; transform-origin: 0 70%; z-index: 5; letter-spacing: -0.05em; }
+  #vs { font-size: .46em; letter-spacing: -0.02em; margin-left: .06em; }
+  #barra { position: absolute; left: 0; height: calc(var(--u) * 34); transform-origin: 0 50%; }
+  #rl { position: absolute; left: 4%; font-size: calc(var(--u) * 50); padding: calc(var(--u) * 10) calc(var(--u) * 22) calc(var(--u) * 10) 0; white-space: nowrap; }
+  #tcx { position: absolute; right: 4%; top: calc(var(--u) * 84); font-size: calc(var(--u) * 26); }
+  #ret { right: 0; top: calc(var(--u) * 150); width: calc(var(--u) * 260); height: calc(var(--u) * 300); }
+  .m1 { right: calc(var(--u) * 320); top: calc(var(--u) * 92); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="palco">
+  <div class="letreiro" id="let"></div>
+  <i class="marca m1"></i>
+  <div class="retic" id="ret"></div>
+  <div class="caixa tc" id="tcx"></div>
+  <div class="grot" id="v"><span id="vn"></span><span class="leve" id="vs"></span></div>
+  <div class="vermelho" id="barra"></div>
+  <div class="laje sangra mono" id="rl"><span id="r"></span><span class="cursor" id="cur"></span></div>
+</div><div class="estrobo" id="estrobo"></div></div>
+<script>
+BR.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H;
+  const valor = PX.t("valor", "100%"), rot = PX.t("rotulo", "");
+  const v = document.getElementById("v"), vn = document.getElementById("vn"), vs = document.getElementById("vs");
+  const e = PX.numero(valor);
+  vn.textContent = e ? PX.formatar(e.n, { ...e, suf: "" }) : valor;   // mede com o valor final
+  vs.textContent = e ? e.suf.trim() : "";
+  v.style.fontSize = PX.u(V ? 300 : 520) + "px";
+  PX.caber(v, W * (V ? 0.9 : 0.92), H * (V ? 0.22 : 0.56));
+  const base = v.offsetTop + v.offsetHeight;
+  const barra = document.getElementById("barra"), rl = document.getElementById("rl");
+  barra.style.top = (base + PX.u(18)) + "px";
+  barra.style.width = (v.offsetLeft + v.offsetWidth + PX.u(70)) + "px";
+  document.getElementById("r").textContent = rot;
+  rl.style.top = (base + PX.u(80)) + "px";
+  rl.style.display = rot ? "" : "none";
+  PX.caber(rl, W * (V ? 0.88 : 0.8), PX.u(90), PX.u(20));
+  gsap.set([rl, "#ret"], { autoAlpha: 0 });
+
+  const raiz = getComputedStyle(document.documentElement), C = n => raiz.getPropertyValue(n).trim();
+  const tl = gsap.timeline({ paused: true });
+  BR.estrobo(tl, 0);
+  BR.letreiro(tl, document.getElementById("let"), valor + "  ■  " + rot);
+  BR.timecode(tl, document.getElementById("tcx"));
+  BR.pancada(tl, v, 0.1, { duration: 0.28, ease: "power4.in" });
+  if (e) {  // contagem em degraus (catraca), não em rampa suave
+    const o = { n: 0 };
+    vn.textContent = PX.formatar(0, { ...e, suf: "" });
+    tl.to(o, { n: e.n, duration: 0.7, ease: "steps(14)", onUpdate: () => { vn.textContent = PX.formatar(o.n, { ...e, suf: "" }); } }, 0.16);
+  }
+  tl.fromTo(barra, { scaleX: 0 }, { scaleX: 1, duration: 0.2, ease: "power4.in" }, 0.5);
+  tl.set("#ret", { autoAlpha: 1 }, 0.42);
+  tl.set(rl, { autoAlpha: 1 }, 0.72);
+  BR.cursor(tl, "#cur", BR.digitar(tl, document.getElementById("r"), 0.72, 0.022));
+  BR.registro(tl, v, 1.0);
+  tl.to(v, { x: -PX.u(22), duration: PX.dur - 1.2, ease: "none" }, 1.0);
+  // corte seco para o negativo no meio da cena; a faixa vermelha salta num segundo corte
+  tl.set("#palco", { "--fundo1": C("--extra2"), "--texto": C("--fundo1"), "--extra2": C("--fundo1") }, PX.dur * 0.5);
+  tl.set(barra, { scaleX: 1.18 }, PX.dur * 0.5);
+  tl.set("#ret", { y: PX.u(90) }, PX.dur * 0.76);
+  BR.fim(tl);
+});
+</script></body></html>

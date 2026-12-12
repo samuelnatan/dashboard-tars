@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Quente e suave (laço de 2 s): luzes desfocadas de terracota, sálvia e pêssego respirando (1 → 1,04) nos quatro cantos
+// do cartão branco, como a luz do estilo; por cima uma pílula branca de cantos generosos com um ponto terracota (selo discreto)
+// no canto de baixo. Sem linhas, sem canto vivo. O miolo fica vazio. Origem: code2mp4 · motion-systems/warm-soft (luzes desfocadas,
+// pílulas, sombra macia).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.25 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const TAU = Math.PI * 2;
+const luzes = [   // [x, y, raio (em M), cor rgb, alfa, fase]
+  [0.05, 0.1, 0.34, "217,119,87", 0.36, 0], [0.97, 0.16, 0.3, "163,184,153", 0.42, 1.6], [0.92, 0.96, 0.36, "246,196,160", 0.5, 3.1],
+  [0.04, 0.92, 0.22, "217,119,87", 0.26, 4.4], [0.5, -0.06, 0.26, "246,196,160", 0.3, 5.5]];
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  for (const [lx, ly, lr, c, a, f] of luzes) {
+    const k = 1 + 0.04 * Math.sin(TAU * t / D + f), x = lx * W, y = ly * H, r = lr * M * k * (V ? 1.15 : 1);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(0.55, `rgba(${c},${a * 0.45})`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  // pílula branca com ponto terracota, embaixo à esquerda do cartão (na margem)
+  const w = 150 * u, h = 40 * u, x = W * 0.1, y = H - H * 0.065 - h / 2;
+  g.save(); g.shadowColor = "rgba(90,60,40,0.12)"; g.shadowBlur = 16 * u; g.shadowOffsetY = 4 * u; g.fillStyle = "#FFFFFF";
+  g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.restore();
+  g.fillStyle = "#D97757"; g.beginPath(); g.arc(x + h * 0.5, y + h / 2, 6.5 * u * (1 + 0.12 * Math.sin(TAU * t / D)), 0, TAU); g.fill();
+  g.font = `600 ${Math.round(17 * u)}px QuenteQ`; g.fillStyle = "#6B4A3C"; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText("momento", x + h * 0.95, y + h / 2 + 1);
+};
+(async () => {
+  const ff = new FontFace("QuenteQ", "url(/code2mp4.warm-soft/assets/Quicksand-600.ttf)"); await ff.load(); document.fonts.add(ff);
+  window.__ready = true;
+})();
+</script></body></html>

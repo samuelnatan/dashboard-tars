@@ -1,0 +1,12 @@
+{
+ "tela": "novo_animado",
+ "rotas": {
+  "/novo/animado": "src/telas/projeto/NovoAnimado.jsx"
+ },
+ "arquivos": [
+  "src/telas/projeto/NovoAnimado.jsx"
+ ],
+ "funcoes": {
+  "es_motor_historia_de_palito": "feito"
+ }
+}

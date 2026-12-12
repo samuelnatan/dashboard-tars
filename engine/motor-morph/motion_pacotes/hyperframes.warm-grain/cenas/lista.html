@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.warm-grain/assets/grain.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.warm-grain/assets/grain.js"></script>
+<style>
+  /* título na pílula marrom da legenda do original; itens em pílulas de cores da terra com a gota */
+  #h { position: absolute; left: 0; top: 0; background: var(--extra2); color: var(--fundo1); border-radius: calc(var(--u) * 24); font-weight: 700;
+    font-size: calc(var(--u) * 54); padding: calc(var(--u) * 14) calc(var(--u) * 38); white-space: nowrap; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 15) rgba(0, 0, 0, 0.2); z-index: 5; }
+  .item { justify-content: flex-start; gap: calc(var(--u) * 26); padding: 0 calc(var(--u) * 54) 0 calc(var(--u) * 40); }
+  .item .tx { font-weight: 700; font-size: calc(var(--u) * 66); letter-spacing: calc(var(--u) * -1); white-space: nowrap; color: #fff; }
+</style></head>
+<body><div id="root" data-composition-id="cena"></div>
+<script>
+  PX.cores();
+  WG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical;
+    const itens = PX.lista("itens", ["Item 1", "Item 2", "Item 3"]).slice(0, 4), n = itens.length;
+    const h = WG.el("div", "inter", null, PX.t("titulo", ""));
+    h.id = "h";
+    PX.caber(h, W * 0.86, u(90), 14);
+    gsap.set(h, { x: W * 0.07, y: H * (V ? 0.07 : 0.1) });
+    // posições orgânicas (não é grade): 2×2 desencontrado no 16:9, coluna em zigue-zague no 9:16
+    const ph = V ? H * 0.09 : H * 0.17;
+    const lugares = V ? [[0.06, 0.19], [0.16, 0.3], [0.08, 0.41], [0.18, 0.52]].map(([x, y]) => [W * x, H * y])
+                      : [[0.07, 0.3], [0.5, 0.25], [0.12, 0.53], [0.54, 0.49]].map(([x, y]) => [W * x, H * y]);
+    const classes = ["verde", "ocre", "terracota", "marrom"];
+    const pilulas = itens.map((txt, i) => {
+      const p = WG.el("div", `forma pilula sombra item ${classes[i % 4]}`);
+      WG.icone(p, ph * 0.42);
+      const tx = WG.el("div", "tx", p, txt);
+      PX.caber(tx, (V ? W * 0.76 : W * 0.4) - ph * 0.42 - u(120), ph * 0.6, 16);
+      p.style.height = ph + "px";
+      WG.pos(p, lugares[i][0], lugares[i][1]);
+      return p;
+    });
+    // um círculo ocre grande e translúcido no canto, como recorte de papel
+    const D = V ? W * 0.5 : H * 0.5;
+    const mancha = WG.pos(WG.el("div", "forma circulo ocre"), V ? W * 0.62 : W * 0.82, V ? H * 0.5 : H * 0.62, D, D);
+    mancha.style.opacity = 0.22;
+    document.getElementById("root").insertBefore(mancha, document.getElementById("root").firstChild);
+    const grao = WG.grao();
+
+    const tl = gsap.timeline({ paused: true });
+    WG.tremer(tl, grao);
+    tl.fromTo(h, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" }, 0.05);
+    tl.from(h, { y: "+=" + u(20), duration: 0.6, ease: "power2.out" }, 0.05);
+    tl.fromTo(mancha, { opacity: 0, scale: 0.8 }, { opacity: 0.22, scale: 1, duration: 1.2, ease: "back.out(1.7)" }, 0.1);
+    // cada pílula deriva de um lado diferente e assenta (back.out 1.7, 1,2 s)
+    const desl = [[u(40), u(15)], [-u(10), -u(40)], [-u(40), u(10)], [u(10), u(40)]];
+    pilulas.forEach((p, i) => WG.chegar(tl, p, desl[i % 4][0], desl[i % 4][1], 0.2 + i * 0.22));
+    pilulas.forEach((p, i) => WG.boiar(tl, p, (i % 2 ? -1 : 1) * u(12), (i % 2 ? 1 : -1) * u(8), 1.5 + i * 0.12));
+    tl.to(mancha, { x: -u(30), y: -u(20), duration: PX.dur - 1.8, ease: "sine.inOut" }, 1.3);
+    WG.sair(tl, [...pilulas, h, mancha]);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

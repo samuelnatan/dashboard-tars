@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Brutalista (laço de 2 s, tudo em passos de 2 quadros, sem suavização): lajes pretas chapadas que sangram pela borda
+// e nunca se equilibram (barra de cima começando num bloco vermelho de perigo, laje fina na esquerda, retícula de pontos
+// sangrando na direita) e o letreiro de terminal em mono (REC, código de tempo, "chapa") que muda aos trancos.
+// Sem sombra, degradê ou canto redondo. O meio fica vazio. Origem: code2mp4 · motion-systems/brutalist.
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.2 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const INK = "#141414", PAPER = "#EBE5D9", RED = "#E53935", RAIZ = "/code2mp4.brutalist/assets/";
+const bh = H * (V ? 0.032 : 0.058), bx = W * 0.07;
+const dois = n => String(n).padStart(2, "0");
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const q = Math.floor(t * 15), f = Math.floor(t * 30) % 60, R = PX.aleatorio(q * 7 + 11);
+  // laje de cima: começa no bloco vermelho e sangra pela direita
+  g.fillStyle = INK; g.fillRect(bx, -4, W, bh + 4);
+  g.fillStyle = RED; g.fillRect(-4, -4, bx + 4, bh * 1.9 + 4);
+  // laje fina da esquerda, do bloco até o pé da tela
+  g.fillStyle = INK; g.fillRect(-4, bh * 1.9, W * 0.022, H);
+  g.fillRect(W - 10 * u, 0, 10 * u + 4, H);   // fio de registro na direita (esconde a franja do desregistro de cor)
+  // letreiro de terminal: muda aos trancos (2 quadros)
+  g.font = `700 ${Math.round(21 * u)}px BrutMono`; g.textBaseline = "middle"; g.letterSpacing = `${0.06 * 21 * u}px`;
+  g.fillStyle = PAPER; g.textAlign = "left";
+  g.fillText(`REC  00:00:${dois(Math.floor(t))}:${dois(f % 30)}`, bx + W * 0.03, bh * 0.52);
+  g.textAlign = "right";
+  g.fillText(`CHAPA ${dois(1 + Math.floor(R() * 9))} / RAW`, W - W * 0.05, bh * 0.52);
+  if (Math.floor(t * 2) % 2 === 0) { g.fillStyle = RED; g.fillRect(bx + W * 0.012, bh * 0.52 - 6 * u, 12 * u, 12 * u); }
+  // retícula de pontos que sangra pela direita (maiores na borda)
+  g.fillStyle = INK;
+  const pas = 15 * u, x0 = W - W * 0.1, y0 = H * 0.7;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 7; j++) {
+    const r = pas * 0.42 * (0.2 + 0.8 * i / 11);
+    g.beginPath(); g.arc(x0 + i * pas + pas / 2, y0 + j * pas + pas / 2, r, 0, 7); g.fill();
+  }
+};
+(async () => {
+  const f = new FontFace("BrutMono", `url(${RAIZ}JetBrainsMono-700.ttf)`); await f.load(); document.fonts.add(f);
+  window.__ready = true;
+})();
+</script></body></html>

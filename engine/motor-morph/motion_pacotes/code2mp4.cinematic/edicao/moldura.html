@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Cinematográfico (laço de 2 s): tarja de cinema (barras pretas em cima e embaixo, fio de ouro na borda de dentro)
+// com o código de tempo em mono a 24 q/s e a ficha da cena na barra de cima. O meio fica vazio. A barra de baixo é baixa
+// para a legenda ficar sobre a imagem. Origem: code2mp4 · motion-systems/cinematic (tarja 2.39:1, créditos em mono).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.25 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const bh = Math.round(H * (V ? 0.1 : 0.095)), RAIZ = "/code2mp4.cinematic/assets/";
+const dois = n => String(n).padStart(2, "0");
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#040404"; g.fillRect(0, 0, W, bh); g.fillRect(0, H - bh, W, bh);
+  g.fillStyle = "rgba(212,168,83,0.4)";   // fio de ouro na borda de dentro
+  const e = Math.max(1, Math.round(1.5 * u)); g.fillRect(0, bh - e, W, e); g.fillRect(0, H - bh, W, e);
+  g.font = `400 ${Math.round(19 * u)}px CineMono`; g.textBaseline = "middle"; g.letterSpacing = `${3 * u}px`;
+  g.fillStyle = "rgba(176,150,96,0.85)"; g.textAlign = "left";
+  g.fillText("CENA 04  ·  TOMADA 02", W * 0.05, bh * 0.5);
+  g.textAlign = "right";
+  const ff = Math.floor(t * 24) % 48;
+  g.fillText(`TC 00:00:${dois(Math.floor(ff / 24))}:${dois(ff % 24)}`, W * 0.95, bh * 0.5);
+};
+(async () => {
+  const f = new FontFace("CineMono", `url(${RAIZ}JetBrainsMono-400.ttf)`); await f.load(); document.fonts.add(f);
+  window.__ready = true;
+})();
+</script></body></html>

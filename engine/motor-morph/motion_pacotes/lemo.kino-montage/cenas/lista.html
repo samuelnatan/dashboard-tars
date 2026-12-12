@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Lista: a escada de processo. Em fundo de tinta (alternância de valor), cada item é um bloco que bate pelo eixo, de lados
+// alternados, subindo em diagonal, um por tempo do compasso, com um triângulo vermelho entre um degrau e o seguinte;
+// o contador vermelho no canto pula a cada batida. O título é um bloco de papel cortado no eixo.
+// Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, V, MX, BASE, k, TH, RED, INK, PAPER, BEAT, OITAVA, txtc, lista, slam, HITS, band, slant, withClip, txt, medir, caber, quebrar, etiqueta,
+  flash, cintila, filme, cobrir, seg, eo, lerp, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+
+const titulo = txtc('titulo').toUpperCase(), itens = lista('itens').slice(0, 5).map(s => s.toUpperCase()), n = Math.max(1, itens.length);
+const T0 = .5, PASSO = Math.min(BEAT, 2.4 / n);
+const tt = quebrar(titulo, 'Osw', 700, 100 * k, V ? W * .86 : W * .55, 2, 0, 70 * k);
+const iTam = Math.min(...itens.map(s => caber(s, 'Osw', 700, (V ? 64 : 64) * k, V ? W * .62 : W * .36, .02, 18)));
+const topo = V ? H * .26 : H * .32, fundoY = BASE - 30 * k;
+const passoY = (fundoY - topo) / n;
+const degrau = i => { const f = n === 1 ? 0 : i / (n - 1); return [V ? lerp(MX, W * .3, f) : lerp(MX + 20 * k, W * .5, f), fundoY - i * passoY]; };
+itens.forEach((_, i) => HITS.push([T0 + i * PASSO, 9]));
+HITS.push([0, 10]);
+
+await cena(t => {
+  cx.fillStyle = INK; cx.fillRect(-60, -60, W + 120, H + 120);
+  // janela de filme estreita no alto à direita (o "porquê" atrás da lista)
+  const ow = slam(t, .2, .16) * 1200 * k;
+  const pts = V ? slant(W * .55, W * .98, H * .04, H * .22) : slant(W * .64, W * .97, H * .08, H * .62, TH);
+  withClip(pts.map(([x, y]) => [x + ow, y]), () => { cobrir(filme(t, 'mar'), (V ? W * .5 : W * .6) + ow, V ? 0 : H * .02, V ? W * .5 : W * .4, V ? H * .24 : H * .64, 1.15); cintila(t, 0, 0, W, H); });
+  // título em bloco de papel
+  const ot = slam(t, 0, .14) * 1400 * k;
+  tt.linhas.forEach((l, i) => txt(l, (V ? MX : MX + 10 * k) - ot, (V ? H * .07 : H * .1) + tt.size * (.8 + i * 1.1), { size: tt.size, fill: INK, bg: PAPER, pad: 10 * k }));
+  // degraus
+  itens.forEach((it, i) => {
+    const a = T0 + i * PASSO; if (t < a) return;
+    const lado = i % 2 ? 1 : -1, o = slam(t, a, .12) * 1600 * k * lado;
+    const [x, y] = degrau(i), w = medir(it, 'Osw', iTam, 700, iTam * .02) + 60 * k;
+    cx.save(); cx.translate(x - o * Math.cos(TH), y - o * Math.sin(TH));
+    cx.fillStyle = i === n - 1 ? RED : PAPER; cx.fillRect(0, -iTam * .95, w, iTam * 1.25);
+    txt(it, 30 * k, iTam * .1, { size: iTam, fill: i === n - 1 ? PAPER : INK, ls: iTam * .02 });
+    cx.restore();
+    if (i < n - 1 && t >= a + OITAVA) {   // triângulo vermelho apontando para o próximo degrau
+      const [nx, ny] = degrau(i + 1), tx = x + w * .5 + (nx - x) * .2, ty = y - iTam * 1.1;
+      cx.fillStyle = RED; cx.beginPath(); cx.moveTo(tx, ty - 26 * k); cx.lineTo(tx + 34 * k, ty + 8 * k); cx.lineTo(tx - 34 * k, ty + 8 * k); cx.closePath(); cx.fill();
+    }
+  });
+  // contador vermelho
+  const c = Math.min(n, Math.max(0, Math.floor((t - T0) / PASSO) + 1));
+  if (c > 0) { txt(String(c), W - MX, V ? H * .58 : BASE - 10 * k, { size: (V ? 180 : 220) * k, fill: RED, align: 'right' }); etiqueta(`ITEM ${c} / ${n}`, W - MX, (V ? H * .58 : BASE - 10 * k) + 40 * k, { align: 'right', bg: RED }); }
+});
+</script></body></html>

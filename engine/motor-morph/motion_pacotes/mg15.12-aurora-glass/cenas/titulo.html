@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden;width:100vw;height:100vh}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Título: dois painéis de vidro cobrem o centro e se abrem como cortina; o título em Sora fina surge atrás deles,
+// letra a letra a partir do centro; uma lente de vidro líquido atravessa as letras (refração + dispersão) e pousa
+// como um anel depois da última letra, soltando uma onda de luz na aurora (o "ponto" do original).
+import * as A from '/mg15.12-aurora-glass/assets/aurora.js';
+const { U, W, H, DUR } = A, V = PX.vertical;
+const titulo = PX.t('titulo', ''), sub = PX.t('subtitulo', '');
+
+// ---- composição do título (medida uma vez): até 2 linhas, Sora 200, centrado
+const mc = document.createElement('canvas').getContext('2d');
+const larg = W * (V ? 0.84 : 0.78);
+const fit = A.caber(mc, titulo, 200, (V ? 230 : 250) * U, larg, V ? 3 : 2, A.FONT_WORD, 30);
+const TAM = fit.tam, LH = TAM * 1.08, TRACK = 0.01 * TAM;
+const CY = V ? H * 0.40 : H * 0.44;
+A.font(mc, 200, TAM, A.FONT_WORD); mc.letterSpacing = `${TRACK}px`;
+const capH = mc.measureText('H').actualBoundingBoxAscent;
+const base0 = CY - (fit.linhas.length - 1) * LH / 2 + capH / 2;
+const letras = [];
+let fimX = 0, fimY = 0;
+fit.linhas.forEach((ln, li) => {
+  const w = mc.measureText(ln).width - TRACK, x0 = W / 2 - w / 2, y = base0 + li * LH;
+  [...ln].forEach((ch, i) => { const x = x0 + mc.measureText(ln.slice(0, i)).width; letras.push({ ch, x, y, cx: x + mc.measureText(ch).width / 2 }); });
+  if (li === fit.linhas.length - 1) { fimX = x0 + w; fimY = y; }
+});
+const R_ANEL = Math.max(16 * U, TAM * 0.19);
+const anelX = fimX + R_ANEL * 0.7 + TAM * 0.06, anelY = fimY - R_ANEL;
+// cada letra entra quando a "onda" que sai do centro passa por ela (como as letras ao redor do "o" no original)
+letras.forEach((l) => { l.t0 = 0.75 + Math.min(0.5, Math.abs(l.cx - W / 2) / (W * 0.9) + Math.abs(l.y - CY) / (H * 2)); });
+
+A.cena.sobreAntes = true;
+A.cena.sobre = (g, t) => {
+  g.textBaseline = 'alphabetic';
+  // véu escuro suave atrás do título (contraste do vidro claro na aurora)
+  const pool = A.seg(t, 0.6, 1.8);
+  if (pool > 0) { const gr = g.createRadialGradient(W / 2, CY, 0, W / 2, CY, Math.max(larg * 0.6, TAM * 2));
+    gr.addColorStop(0, `rgba(6,4,30,${0.32 * pool})`); gr.addColorStop(1, 'rgba(6,4,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  A.font(g, 200, TAM, A.FONT_WORD);
+  for (const l of letras) {
+    const r = A.riseA(t, l.t0, 0.9); if (r.a <= 0) continue;
+    g.globalAlpha = r.a; g.fillStyle = '#FFFFFF';
+    g.filter = r.a < 0.98 ? `blur(${(6 * (1 - r.a) * U).toFixed(2)}px)` : 'none';
+    g.fillText(l.ch, l.x, l.y + r.dy * 1.5);
+  }
+  g.filter = 'none';
+  if (sub) {
+    const s = A.caber(g, sub, 300, Math.max(30 * U, TAM * 0.21), larg, 2, A.FONT_WORD, 14);
+    A.font(g, 300, s.tam, A.FONT_WORD); g.letterSpacing = `${0.02 * s.tam}px`;
+    s.linhas.forEach((ln, i) => {
+      const r = A.riseA(t, 2.2 + i * 0.12, 0.8); g.globalAlpha = r.a * 0.95; g.fillStyle = "#F2EFFF";
+      const w = g.measureText(ln).width; g.fillText(ln, W / 2 - w / 2, fimY + TAM * 0.42 + s.tam * (1 + i * 1.3) + r.dy);
+    });
+    g.letterSpacing = '0px';
+  }
+  g.globalAlpha = 1;
+};
+// lente: nasce à esquerda do título, atravessa as letras e encolhe até virar anel depois da última
+const xIni = Math.min(...letras.map((l) => l.x)) - TAM * 0.2;
+A.cena.lente = (t) => {
+  const on = A.seg(t, 1.8, 2.2);
+  if (on <= 0) return null;
+  const m = A.eInOutCubic(A.inv(1.85, 3.6, t)), enc = A.seg(t, 3.1, 3.8);
+  const lin = letras.filter((l) => l.y === fimY), y0 = fimY - capH * 0.5;
+  const cx = A.lerp(xIni, anelX, m), cy = A.lerp(y0, anelY, enc);
+  const hh = A.lerp(TAM * 0.42, R_ANEL, enc), hw = A.lerp(TAM * 0.5, R_ANEL, enc);
+  return { on, cx, cy, hw, hh, r: hh, anel: A.lerp(hh * 2, Math.max(4 * U, R_ANEL * 0.3), A.seg(t, 3.6, 4.1)), mag: A.lerp(1.22, 1.08, enc),
+    bezel: Math.min(22 * U, hh * 0.6), depth: 30 * U, glint: A.lerp(-1.6, 1.6, A.inv(3.6, 4.5, t)) };
+};
+A.cena.onda = (t) => [anelX, anelY, A.lerp(0, Math.max(W, H) * 1.1, A.eOutCubic(A.inv(3.75, 5.2, t))), A.seg(t, 3.7, 3.95) * (1 - A.seg(t, 4.4, 5.2))];
+A.cena.ganho = (t) => 0.92 + 0.12 * A.seg(t, 3.7, 4.3);
+// painéis que se abrem como cortina (vidro puro, brilho diagonal + luz no chanfro)
+const pw = V ? W * 0.62 : W * 0.40, ph = V ? H * 0.34 : H * 0.62;
+A.cartao({ w: pw, h: ph, r: 46 * U, pos: [W / 2 - pw * 0.36, CY - 10 * U, 120 * U], rot: [2, 9], tin: -0.6, tout: 1.0, pdur: 1.25, catch: true, ph: 0.4,
+  drift: [-W * 0.55, -60 * U, -380 * U], prot: [4, -18], desenhar() {} });
+A.cartao({ w: pw, h: ph, r: 46 * U, pos: [W / 2 + pw * 0.38, CY + 30 * U, 0], rot: [-3, -8], tin: -0.45, tout: 1.08, pdur: 1.25, ph: 2.1,
+  drift: [W * 0.55, 80 * U, -420 * U], prot: [-6, 18], desenhar() {} });
+A.cena.cam = (t) => ({ x: A.lerp(10, -6, A.eSine(t / DUR)) * U, y: 0, z: A.lerp(0, 70, A.eSine(t / DUR)) * U });
+await A.iniciar();
+</script></body></html>

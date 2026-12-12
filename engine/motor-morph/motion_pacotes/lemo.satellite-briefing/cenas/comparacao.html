@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Comparação: a linha de distância. Do mesmo ponto de partida, duas linhas com marcas crescem sobre o chão; a leitura
+// persegue a ponta e rola até pousar; a mira estala no destino. Só a maior leva o âmbar (uma descoberta por tela).
+// Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { W, H, V, DUR, C, F, g } = S;
+
+const titulo = S.t('titulo'), A = S.t('a', 'A'), B = S.t('b', 'B'), va = S.t('valor_a'), vb = S.t('valor_b');
+const na = (S.numero(va) || { n: 1 }).n, nb = (S.numero(vb) || { n: 1 }).n, mx = Math.max(na, nb, 1e-9);
+const tl = titulo ? S.bloco(titulo, F.serif, W - 180, S.zE(V ? 84 : 84), S.zE(80), 2, 1) : { z: 0, L: [] };
+const capT = S.capR('SE', 600) * tl.z, yT = (V ? 250 : 80) + capT;
+const zv = Math.min(S.caber(va, F.leitura, V ? W - 160 : 600, S.zL(122), S.zL(120)), S.caber(vb, F.leitura, V ? W - 160 : 600, S.zL(122), S.zL(120)));
+const wv = Math.max(S.tw(va, F.leitura(zv)), S.tw(vb, F.leitura(zv))), capV = S.capR('BC', 300) * zv;
+const zn = Math.min(S.bloco(A, F.sans6, V ? W - 160 : 900, S.zS6(46), S.zS6(40), 1).z, S.bloco(B, F.sans6, V ? W - 160 : 900, S.zS6(46), S.zS6(40), 1).z);
+const x0 = V ? 80 : 110, Lmax = V ? W - 160 : W - x0 - wv - 120;
+const topo = tl.L.length ? yT + (tl.L.length - 1) * tl.z * 1.08 + 60 : (V ? 300 : 120);
+const fila = V ? (H * .615 - topo) / 2 : (H * .74 - topo) / 2;
+const capN = S.capR('SA', 600) * zn;
+const linhas = [[A, va, na, 0], [B, vb, nb, 1]].map(([nome, val, n, i]) => ({ nome, val, n, y: topo + fila * i + capN + 24, t0: .5 + i * .45 }));
+const cam0 = { x: 10, y: -14, span: V ? 52 : 78, rot: .015 };
+
+await S.cena(tt => {
+  const cam = { ...cam0, span: cam0.span * (1 - .04 * tt / DUR), rot: cam0.rot + tt * .005 };
+  S.chao(tt, cam);
+  S.instrumentos(cam);
+  tl.L.forEach((l, i) => S.texto(l, V ? 80 : 110, yT + i * tl.z * 1.08, F.serif(tl.z), { a: S.ss(S.seg(tt, .05, .4)), halo: 16 }));
+  for (const L of linhas) {
+    const maior = L.n >= (L === linhas[0] ? nb : na), cor = maior ? C.amber : C.ink;
+    const u = S.eio(S.seg(tt, L.t0, L.t0 + 1.2)), len = Lmax * Math.max(.04, L.n / mx), ly = L.y + 40, tip = x0 + len * u;
+    S.texto(L.nome, x0, L.y, F.sans6(zn), { a: S.ss(S.seg(tt, L.t0 - .3, L.t0)), halo: 12 });
+    // marca de partida, linha com marcas (menores a cada 40 px, maiores a cada 200 px) e a mira no destino
+    S.fio(() => { g.moveTo(x0, ly - 18); g.lineTo(x0, ly + 18); g.moveTo(x0, ly); g.lineTo(tip, ly); for (let x = x0 + 40; x < tip; x += 40) { const M = Math.round((x - x0) / 40) % 5 === 0; g.moveTo(x, ly - (M ? 12 : 6)); g.lineTo(x, ly); } }, { w: 2, a: S.seg(tt, L.t0 - .1, L.t0 + .1) });
+    if (u >= 1) { const k = S.back(S.seg(tt, L.t0 + 1.2, L.t0 + 1.45), 2.4); S.mira(tip, ly, S.lerp(50, 22, k), S.lerp(50, 22, k), { len: 12, w: 2, cor }); }
+    // a leitura persegue a ponta e pousa
+    const rola = u >= 1 ? L.val : S.contando(L.val, u), pop = u >= 1 ? .05 * Math.exp(-(tt - L.t0 - 1.2) * 9) : 0;
+    const vx = V ? x0 : Math.min(Math.max(tip + 44, x0 + S.tw(L.nome, F.sans6(zn)) + 50), W - 80 - wv), vy = V ? ly + 34 + capV : ly + capV / 2;
+    g.save(); g.translate(vx, vy); g.scale(1 + pop, 1 + pop); g.translate(-vx, -vy);
+    S.texto(rola, vx, vy, F.leitura(zv), { cor, halo: 16, a: S.seg(tt, L.t0, L.t0 + .15), ls: -1 });
+    g.restore();
+  }
+});
+</script></body></html>

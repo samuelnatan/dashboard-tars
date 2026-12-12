@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Número: o número é maior que as palavras que o explicam. Os algarismos são carimbados um por colcheia em Oswald 700 (cada um
+// cai e para seco, com tremor), a unidade vem num bloco vermelho; a linha explicativa bate pelo lado numa aba de tinta.
+// Atrás, uma janela alta inclinada no eixo roda o filme do mar, e uma faixa vermelha corta na diagonal.
+// Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, V, MX, BASE, k, TH, RED, INK, PAPER, OITAVA, txtc, slam, HITS, band, slant, withClip, txt, medir, caber, quebrar, etiqueta,
+  flash, cintila, filme, cobrir, seg, eo, lerp, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+
+const valor = txtc('valor'), rotulo = txtc('rotulo').toUpperCase();
+const m = valor.trim().match(/^([^\d]*[\d][\d.,\s]*)(.*)$/), num = m ? m[1].trim() : valor, uni = m ? m[2].trim().toUpperCase() : '';
+const larg = V ? W * .9 : W * .62;
+let size = (V ? 330 : 400) * k;
+for (let i = 0; i < 60; i++) { const w = medir(num, 'Osw', size, 700) + (uni ? medir(uni, 'Osw', size * .42, 700) + size * .12 : 0); if (w <= larg) break; size *= .95; }
+const x0 = V ? MX : 64 * k, yN = V ? H * .3 : H * .5;
+const digitos = [...num]; let xx = x0; const pos = digitos.map(d => { const p = xx; xx += medir(d, 'Osw', size, 700); return p; });
+const t0s = digitos.map((_, i) => .3 + i * OITAVA * .5);
+t0s.forEach(t => HITS.push([t, 7]));
+const tUni = t0s[t0s.length - 1] + OITAVA; HITS.push([tUni, 12]);
+HITS.push([tUni + .25, 5]);
+const rl = quebrar(rotulo, 'Osw', 500, 56 * k, larg, 2, .04, 50 * k);
+
+await cena(t => {
+  cx.fillStyle = PAPER; cx.fillRect(-60, -60, W + 120, H + 120);
+  // janela alta inclinada com o filme (direita)
+  if (t >= .1) {
+    const o = slam(t, .1, .18) * 1400 * k;
+    const pts = V ? slant(W * .15, W * 1.05, H * .44, H * .62 + 600 * k, TH).map(([x, y]) => [x + o, y]) : slant(W * .66, W * .96, -40, H + 40, -4 * Math.PI / 180).map(([x, y]) => [x + o, y]);
+    withClip(pts, () => { cobrir(filme(t, 'fundo'), V ? W * .1 : W * .6 + o, V ? H * .3 : 0, V ? W : W * .42, V ? H * .5 : H, 1.1 + t * .02); cintila(t, 0, 0, W, H); flash(t, 2.25, 0, 0, W, H, .5); });
+    cx.save(); poly(pts); cx.lineWidth = 12 * k; cx.strokeStyle = INK; cx.stroke(); cx.restore();
+    etiqueta('FILME · ÁGUA FUNDA · ILUSTRATIVO', V ? W - MX : W * .95, V ? H * .6 : H * .7, { align: 'right' });
+  }
+  // faixa vermelha na diagonal, atrás do número
+  const bo = slam(t, 0, .2) * 2600 * k;
+  band(W * .4 - bo * Math.cos(TH), (V ? H * .4 : H * .6) - bo * Math.sin(TH), 3600 * k, 110 * k, TH, RED);
+  // algarismos carimbados
+  digitos.forEach((d, i) => { if (t >= t0s[i]) { const o = slam(t, t0s[i], .08); txt(d, pos[i], yN - o * 900 * k, { size, fill: INK }); } });
+  if (uni && t >= tUni) { const o = slam(t, tUni, .1); txt(uni, xx + size * .12 + o * 700 * k, yN, { size: size * .42, fill: PAPER, bg: RED, pad: 14 * k }); }
+  // linha explicativa numa aba de tinta, batendo pela esquerda
+  const tl = tUni + OITAVA;
+  if (t >= tl) {
+    const o = slam(t, tl, .14) * 1200 * k;
+    rl.linhas.forEach((l, i) => txt(l, x0 - o, yN + rl.size * (1.25 + i * 1.3), { size: rl.size, wt: 500, fill: PAPER, bg: INK, pad: 10 * k, ls: rl.size * .06 }));
+  }
+});
+function poly(pts) { cx.beginPath(); pts.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.closePath(); }
+</script></body></html>

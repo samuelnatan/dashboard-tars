@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Transição do Orbital (0,6 s): a ÍRIS GRAVITACIONAL. O preto do espaço fecha das bordas para o centro num aro espectral fino,
+// segura um instante com estrelas e uma órbita inclinada com o satélite (o corte fica escondido aqui) e reabre do centro para
+// as bordas. Sem sombra e sem brilho. Origem: code2mp4 · motion-systems/orbital (zoom gravitacional, preto com pausa, estrelas).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.2 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const cl = x => Math.max(0, Math.min(1, x));
+const eio = x => { x = cl(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const Rmax = Math.hypot(W, H) / 2 + 12, R = PX.aleatorio(5);
+const estrelas = Array.from({ length: 110 }, () => ({ x: R() * W, y: R() * H, r: (0.6 + R() * 1.6) * u, a: 0.3 + R() * 0.6 }));
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const p = t / D;
+  const r = p < 0.5 ? Rmax * (1 - eio(p / 0.4)) : Rmax * eio((p - 0.6) / 0.35);   // fecha até p=0,4; segura até 0,6; abre até 0,95
+  if (r >= Rmax) return;
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  const k = cl(1 - r / (Rmax * 0.35));   // estrelas e órbita só quando está quase todo preto
+  if (k > 0) {
+    for (const s of estrelas) { g.fillStyle = `rgba(240,240,250,${s.a * k})`; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); }
+    g.save(); g.translate(W / 2, H / 2); g.rotate(-0.24); g.strokeStyle = `rgba(240,240,250,${0.45 * k})`; g.lineWidth = 1.6 * u;
+    g.beginPath(); g.ellipse(0, 0, M * 0.32, M * 0.11, 0, 0, Math.PI * 2); g.stroke();
+    const a = p * Math.PI * 4; g.fillStyle = `rgba(240,240,250,${0.95 * k})`; g.beginPath(); g.arc(Math.cos(a) * M * 0.32, Math.sin(a) * M * 0.11, 5 * u, 0, 7); g.fill();
+    g.restore();
+  }
+  if (r > 1) {
+    g.save(); g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(W / 2, H / 2, r, 0, Math.PI * 2); g.fill(); g.restore();
+    g.strokeStyle = `rgba(240,240,250,${0.85 * cl(r / 60)})`; g.lineWidth = 2.4 * u; g.beginPath(); g.arc(W / 2, H / 2, r + 1.2 * u, 0, Math.PI * 2); g.stroke();
+  }
+};
+window.__ready = true;
+</script></body></html>

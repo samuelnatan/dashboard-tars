@@ -1,0 +1,10 @@
+/* Fontes livres (SIL OFL), os papéis do original: Barlow Condensed (leitura), IBM Plex Mono (instrumentos e datas), Barlow (rótulos), Noto Serif (título e camada do mapa) */
+@font-face { font-family: 'BC'; src: url('/lemo.satellite-briefing/assets/BarlowC-300.ttf'); font-weight: 300; font-display: block; }
+@font-face { font-family: 'BC'; src: url('/lemo.satellite-briefing/assets/BarlowC-500.ttf'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'PM'; src: url('/lemo.satellite-briefing/assets/PlexMono-500.ttf'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'SA'; src: url('/lemo.satellite-briefing/assets/Barlow-500.ttf'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'SA'; src: url('/lemo.satellite-briefing/assets/Barlow-600.ttf'); font-weight: 600; font-display: block; }
+@font-face { font-family: 'SE'; src: url('/lemo.satellite-briefing/assets/NotoSerif-600.ttf'); font-weight: 600; font-display: block; }
+html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #030507; }
+html.alpha, html.alpha body { background: transparent; }
+canvas { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }

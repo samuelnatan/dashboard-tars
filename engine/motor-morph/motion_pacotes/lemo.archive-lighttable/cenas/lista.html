@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.archive-lighttable/assets/fonts.css">
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#0d0e10}html.alpha,html.alpha body{background:transparent}</style>
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Lista: "a mesa vira o índice". A câmera desliza sobre quatro fichas do acervo; cada uma ganha a etiqueta presa ao objeto
+// (ponto e anel na cor-sinal, linha vertical, número e nome). Depois a câmera recua para a mesa inteira e as etiquetas voam,
+// uma a uma, para um único índice numa placa escura com identificador e número de catálogo.
+// Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
+import { ov, W, H, V, K, LIM, DUR, t, lista, ORANGE, INK, objeto, camera, cena, w2s, etiqueta, placa, texto, caberFonte, F, seg, eio, eo, lerp2 } from '/lemo.archive-lighttable/assets/mesa.js';
+
+const titulo = t('titulo'), itens = lista('itens').slice(0, 4), n = Math.max(1, itens.length);
+const POS = V ? [[1450, 1350], [2200, 1550], [1500, 1950], [2250, 2150]] : [[700, 800], [1450, 1250], [800, 1650], [2300, 900]];   // fichas fora do índice
+const ROT = [-7, 5, -3, 8];
+const IDS = itens.map((_, i) => 'AR-' + String(412 + i * 7).padStart(4, '0'));
+const cam = camera(V
+  ? [[0, [1500, 1300], .9, -1], [1.0, [1850, 1600], .86, 1], [DUR, [1820, 1650], .84, 0]]
+  : [[0, [900, 1050], .7, -1], [1.0, [1700, 1150], .62, 1], [DUR, [1500, 1150], .6, 0]]);
+const TT = i => .12 + i * .16, TI = .85;   // o índice entra cedo e fica legível desde ~1,5 s
+let pw, rh, x0, y0, sT;
+await cena({
+  cam,
+  mesa: () => {
+    itens.forEach((s, i) => objeto({ tipo: 'ficha', c: POS[i], r: ROT[i], w: 760, h: 460, linhas: [IDS[i], s.toUpperCase()], id: 'FICHA ' + (i + 1), sem: 40 + i }));
+    objeto({ tipo: 'placa', c: V ? [2700, 1450] : [1750, 600], r: 4, w: 800, h: 580, id: 'AR-0400', sem: 55 });
+    pw = V ? W * .88 : W * .54; rh = (V ? 118 : 112) * K; x0 = V ? (W - pw) / 2 : W - pw - W * .045; y0 = V ? H * .08 : H * .12;
+    sT = caberFonte(titulo, F.serif, (V ? 58 : 56) * K, pw - 210 * K);
+  },
+  marcas: (q, st) => {
+    const voa = i => eio(seg(q, TI + .1 + i * .12, TI + .5 + i * .12));
+    // etiquetas presas às fichas (somem quando voam)
+    itens.forEach((s, i) => {
+      if (voa(i) > 0) return;
+      const a = w2s([POS[i][0] - 300, POS[i][1] - 170], st.cam);
+      etiqueta(q, TT(i), a, 70 * K, 1, [[F.mono(22 * K), ORANGE, String(i + 1).padStart(2, '0')], [F.sans(24 * K), INK, s]]);
+    });
+    // o índice
+    const pa = eo(seg(q, TI, TI + .5));
+    if (pa <= 0) return;
+    const chegou = itens.reduce((a, _, i) => a + voa(i), 0);
+    ov.save(); ov.globalAlpha = pa;
+    placa(x0 - 32 * K, y0 - 34 * K, pw + 64 * K, sT * 1.3 + 40 * K + chegou * rh + 16 * K, 1.25);
+    texto(titulo, x0, y0 + sT * .9, F.serif(sT), 'rgba(250,250,247,0.97)');
+    texto(`ÍNDICE · ${n}`, x0 + pw, y0 + sT * .9, F.mono(24 * K), ORANGE, 'right');
+    ov.restore();
+    itens.forEach((s, i) => {
+      const k = voa(i); if (k <= 0) return;
+      const de = w2s([POS[i][0] - 300, POS[i][1] - 250], st.cam), para = [x0, y0 + sT * 1.3 + 34 * K + rh * .55 + i * rh];
+      const p = lerp2(de, para, k), ns = caberFonte(s, F.sans, (V ? 50 : 48) * K, pw - 250 * K);
+      ov.save(); ov.globalAlpha = Math.min(1, k * 2);
+      ov.strokeStyle = 'rgba(250,250,247,0.18)'; ov.lineWidth = 1; ov.beginPath(); ov.moveTo(x0, para[1] - rh * .62); ov.lineTo(x0 + pw, para[1] - rh * .62); ov.stroke();
+      texto(String(i + 1).padStart(2, '0'), p[0], p[1] + 14 * K, F.mono(36 * K), ORANGE);
+      texto(s, p[0] + 76 * K, p[1] + 14 * K, F.sans(ns), 'rgba(250,250,247,0.97)');
+      texto(IDS[i], p[0] + pw, p[1] + 14 * K, F.mono4(22 * K), 'rgba(250,250,247,0.6)', 'right');
+      ov.restore();
+    });
+  },
+});
+</script></body></html>

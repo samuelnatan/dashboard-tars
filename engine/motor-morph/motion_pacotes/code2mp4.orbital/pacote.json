@@ -1,0 +1,238 @@
+{
+ "id": "code2mp4.orbital",
+ "nome": "Orbital",
+ "origem": "code2mp4/code2mp4 · motion-systems/orbital (Space / Orbital)",
+ "licenca": "Apache-2.0",
+ "tecnica": "espaço profundo em preto puro com luz radial distante e céu de estrelas em 3 camadas (paralaxe 0,3x); tudo se organiza em volta de um foco: anéis elípticos inclinados desenhados por DrawSVG, corpos com rastro que giram e passam atrás do planeta, sondas em trajetória (MotionPath); caixa alta Barlow Semi Condensed com espaçamento que fecha (power4.out), branco espectral a 0,9, telemetria T+; entrada por zoom gravitacional 1,4→1 e saída de partida (power3.in); zero sombra, zero cartão, laranja só uma vez",
+ "relogio": "gsap",
+ "vitrine": "titulo",
+ "cenas": [
+  {
+   "nome": "titulo",
+   "arquivo": "cenas/titulo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "titulo"
+   ],
+   "quando": "abertura de bloco ou palavra-chave forte, 1 a 4 palavras, no centro de um sistema de órbitas",
+   "campos": {
+    "titulo": "1 a 4 palavras (até 24 letras; vira caixa alta)",
+    "subtitulo": "complemento curto (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "O FUNDO DO MAR",
+    "subtitulo": "o ponto mais fundo do planeta"
+   }
+  },
+  {
+   "nome": "numero",
+   "arquivo": "cenas/numero.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "um número ou estatística é o centro da fala (mostrador que fecha enquanto conta)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 45 letras)"
+   },
+   "exemplo": {
+    "valor": "11.034 m",
+    "rotulo": "profundidade da Fossa das Marianas"
+   }
+  },
+  {
+   "nome": "lista",
+   "arquivo": "cenas/lista.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "lista"
+   ],
+   "quando": "a fala enumera 3 ou 4 coisas: cada item entra em órbita em volta do tema",
+   "campos": {
+    "titulo": "tema da lista (até 24 letras)",
+    "itens": "3 a 4 itens curtos (até 22 letras cada)"
+   },
+   "exemplo": {
+    "titulo": "Quem vive lá embaixo",
+    "itens": [
+     "Peixes-caracol",
+     "Anfípodes gigantes",
+     "Pepinos-do-mar",
+     "Bactérias"
+    ]
+   }
+  },
+  {
+   "nome": "citacao",
+   "arquivo": "cenas/citacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "citacao"
+   ],
+   "quando": "a fala cita uma frase dita por alguém (texto sobre a borda de um planeta)",
+   "campos": {
+    "texto": "a frase citada (até 90 letras)",
+    "autor": "quem disse e quando (até 36 letras)"
+   },
+   "exemplo": {
+    "texto": "É como pousar na Lua, só que mais escuro.",
+    "autor": "James Cameron, 2012"
+   }
+  },
+  {
+   "nome": "comparacao",
+   "arquivo": "cenas/comparacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "comparacao"
+   ],
+   "quando": "a fala compara duas coisas com números (A × B): o tamanho de cada órbita segue o valor",
+   "campos": {
+    "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+    "a": "nome de A (até 22 letras)",
+    "valor_a": "número de A com unidade (até 9 letras)",
+    "b": "nome de B (até 22 letras)",
+    "valor_b": "número de B com unidade (até 9 letras)"
+   },
+   "exemplo": {
+    "titulo": "Altura × profundidade",
+    "a": "Monte Everest",
+    "valor_a": "8.849 m",
+    "b": "Fossa das Marianas",
+    "valor_b": "11.034 m"
+   }
+  },
+  {
+   "nome": "linha_do_tempo",
+   "arquivo": "cenas/linha_do_tempo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "data",
+    "lista"
+   ],
+   "quando": "a fala percorre datas ou etapas em ordem (3 a 4 marcos): uma sonda passa por cada estação da trajetória",
+   "campos": {
+    "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+    "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 30 letras)}]"
+   },
+   "exemplo": {
+    "titulo": "Descendo ao fundo",
+    "itens": [
+     {
+      "data": "1875",
+      "texto": "HMS Challenger mede a fossa"
+     },
+     {
+      "data": "1960",
+      "texto": "Trieste chega ao fundo"
+     },
+     {
+      "data": "2012",
+      "texto": "Cameron mergulha sozinho"
+     },
+     {
+      "data": "2019",
+      "texto": "Vescovo desce 5 vezes"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "rotulo",
+   "arquivo": "cenas/rotulo.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "local",
+    "titulo"
+   ],
+   "quando": "nome de lugar, pessoa ou conceito sobre a filmagem (terço inferior, sem cartão, com retícula orbital)",
+   "campos": {
+    "titulo": "nome (até 24 letras; vira caixa alta)",
+    "subtitulo": "complemento (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "Fossa das Marianas",
+    "subtitulo": "Oceano Pacífico"
+   }
+  },
+  {
+   "nome": "destaque",
+   "arquivo": "cenas/destaque.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "número ou dado que salta por cima da filmagem (mira que trava no número)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 40 letras)"
+   },
+   "exemplo": {
+    "valor": "1.086 bar",
+    "rotulo": "de pressão no fundo"
+   }
+  }
+ ],
+ "edicao": {
+  "movimento": {
+   "tipos": [
+    "foco",
+    "giro",
+    "deriva"
+   ],
+   "intensidade": 0.08,
+   "mao": 0,
+   "tremor": 0,
+   "foco_s": 4.5,
+   "ancora": [
+    0.5,
+    0.5
+   ]
+  },
+  "cor": {
+   "contraste": 1.28,
+   "saturacao": 0.32,
+   "brilho": -0.06,
+   "balanco": [
+    -0.02,
+    0.0,
+    0.045
+   ],
+   "grao": 0.018,
+   "vinheta": 0.7
+  },
+  "moldura": "edicao/moldura.html",
+  "moldura_s": 2.0,
+  "transicao": {
+   "tipo": [
+    "html",
+    "fusao",
+    "html",
+    "fusao"
+   ],
+   "dur_s": 0.6,
+   "cor": "#000000",
+   "html": "edicao/transicao.html"
+  },
+  "legenda": {
+   "estilo": "classica",
+   "cor": "#F0F0FA",
+   "destaque": "#9CC3FF",
+   "fonte": "assets/BarlowSemiCondensed-700.ttf"
+  },
+  "ritmo": "suave"
+ }
+}

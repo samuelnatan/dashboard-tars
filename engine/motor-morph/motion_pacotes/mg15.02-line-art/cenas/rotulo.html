@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Rótulo sobre a filmagem: um véu azul-meia-noite discreto; a linha dourada entra pela borda esquerda com cauda, dá o
+// laço de mão e corre como fio sob o nome, terminando num caracol. O nome entra em Cormorant com letras que se
+// fecham de fora para dentro; o complemento vem espaçado em caixa alta. No fim, tudo se apaga devagar.
+import * as L from '/mg15.02-line-art/assets/linha.js';
+const { W, H, V, U, ctx, clamp, lerp, smooth, inv } = L;
+
+L.iniciar(() => {
+  const tit = PX.t('titulo', ''), sub = PX.t('subtitulo', '');
+  const x0 = W * 0.07, yb = H * (V ? 0.555 : 0.69);
+  const ft = L.caber(tit, { peso: 600, size: (V ? 96 : 116) * U, maxW: W * (V ? 0.84 : 0.6), linhas: 1 });
+  const fs = sub ? L.caber(sub.toUpperCase(), { peso: 600, size: (V ? 52 : 44) * U, maxW: W * (V ? 0.84 : 0.6), linhas: 1, track: 0.3 }) : null;
+  const x1 = x0 + Math.max(ft.larg, fs ? fs.larg : 0) + 50 * U, r = 18 * U;
+  const yl = yb + 0.022 * H;   // o fio passa logo abaixo do nome
+  const pen = L.caneta([
+    { n: 'entra', a: 0.2, d: `M${-60 * U},${yl} L${x0 - 1.2 * r},${yl}` },
+    { n: 'laco', a: 0.3, d: L.laco(x0 + 0.6 * r, yl, r) },
+    { n: 'fio', a: 0.06, d: `L${x1},${yl}` },
+    { n: 'fim', a: 0.3, d: L.laco(x1 + 1.8 * r, yl, r * 0.7) },
+  ], { chaves: [[0, 0], [0.5, 'laco>'], [1.5, 'fio>'], [1.75, 1]] });
+  const tFio = pen.tempoDe(pen.fim.laco);
+
+  return (t) => {
+    const c = L.cam0(), sai = 1 - smooth(PX.dur - 0.45, PX.dur - 0.05, t);
+    L.fundo(c, t);
+    L.veu(x0 + (x1 - x0) * 0.45, yb, (x1 - x0) * 0.75 + 120 * U, (fs ? 0.16 : 0.12) * H, smooth(0, 0.5, t) * sai);
+    const lg = L.linhaInicio(); L.aplicar(lg, c); pen.desenhar(lg, t, c, { brilho: 0.2 }); L.linhaCompor();
+    L.ponta(c, pen.ponta(t), pen.ponta(t - 1 / 120), { vis: (1 - smooth(1.75, 2.1, t)) * sai, t });
+    ctx.save(); ctx.globalAlpha = sai;
+    L.letreiro(ctx, ft, { x: x0, y: yb - 0.004 * H, alinhar: 'esq', t0: tFio - 0.05, t, stag: 0.025, dur: 0.9, alpha: sai });
+    if (fs) L.letreiro(ctx, fs, { x: x0, y: yl + fs.s * 1.55, alinhar: 'esq', t0: tFio + 0.45, t, stag: 0.015, dur: 0.9, cor: L.GOLD, alpha: 0.9 * sai });
+    ctx.restore();
+    if (sai < 1) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = `rgba(0,0,0,${1 - sai})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  };
+});
+</script></body></html>

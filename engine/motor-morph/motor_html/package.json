@@ -1,0 +1,1 @@
+{"name":"motor_morph-motor-html","private":true,"type":"module","dependencies":{"playwright-core":"1.65.1","puppeteer-core":"^25.16.0"}}

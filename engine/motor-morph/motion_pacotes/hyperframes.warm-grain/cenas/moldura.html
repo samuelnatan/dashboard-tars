@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.warm-grain/assets/grain.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.warm-grain/assets/grain.js"></script>
+<style>
+  /* o reenquadramento do original: a filmagem encolhe para uma janela de cantos redondos sobre o papel creme
+     (power2.inOut) e o círculo verde com o dado chega ao lado. O papel é a sombra gigante da janela: dentro fica transparente. */
+  #jan { position: absolute; left: 0; top: 0; box-shadow: 0 0 0 calc(var(--W) * 3) var(--fundo1), inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+  #circ { flex-direction: column; }
+  #v { font-weight: 700; font-size: calc(var(--u) * 120); letter-spacing: calc(var(--u) * -2); line-height: 1; white-space: nowrap; }
+  html.vertical #r { font-size: calc(var(--u) * 48); }
+  #r { font-weight: 400; font-size: calc(var(--u) * 42); line-height: 1.2; margin-top: calc(var(--u) * 10); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="jan"></div>
+  <div class="forma circulo verde sombra creme" id="circ"><div id="v"></div><div id="r"></div></div>
+</div>
+<script>
+  PX.cores();
+  WG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical;
+    const jan = document.getElementById("jan"), circ = document.getElementById("circ"), v = document.getElementById("v"), r = document.getElementById("r");
+    // janela final: à esquerda no 16:9 (como o "shift left" do original), no alto no 9:16
+    const J = V ? { left: W * 0.05, top: H * 0.05, width: W * 0.9, height: H * 0.28 } : { left: W * 0.04, top: H * 0.13, width: W * 0.58, height: H * 0.58 };
+    const D = V ? W * 0.52 : H * 0.48, cx = V ? W * 0.5 : W * 0.81, cy = V ? H * 0.47 : H * 0.42;
+    WG.pos(circ, cx - D / 2, cy - D / 2, D, D);
+    const valor = PX.t("valor", ""), rot = PX.t("rotulo", "");
+    v.textContent = valor;
+    r.textContent = rot;
+    r.style.maxWidth = D * 0.66 + "px";
+    PX.caber(v, D * 0.78, D * 0.3, 16);
+    PX.caber(r, D * 0.66, D * 0.26, 12);
+    if (!valor && !rot) circ.style.display = "none";
+    gsap.set(jan, { left: 0, top: 0, width: W, height: H, borderRadius: 0 });
+    const gota = WG.el("div", "forma");
+    const g = D * 0.3;
+    WG.pos(gota, V ? W * 0.08 : J.left + J.width - g * 0.6, V ? cy + D * 0.08 : J.top + J.height - g * 0.55, g, g);
+    WG.icone(gota, g, getComputedStyle(document.documentElement).getPropertyValue("--acento").trim());
+    const grao = WG.grao();
+    grao.style.opacity = 0.18;
+
+    const tl = gsap.timeline({ paused: true });
+    WG.tremer(tl, grao);
+    // 1. a filmagem encolhe para a janela (power2.inOut), cantos arredondam para 16 px
+    tl.to(jan, { ...J, borderRadius: u(16), duration: 0.8, ease: "power2.inOut" }, 0.05);
+    // 2. o círculo deriva até o lugar e assenta; o número conta
+    WG.chegar(tl, circ, u(40), u(15), 0.55);
+    PX.contar(tl, v, valor, 0.65, 1.1, "power2.out");
+    tl.from(r, { opacity: 0, y: u(12), duration: 0.7, ease: "power2.out" }, 0.95);
+    WG.chegar(tl, gota, -u(20), u(30), 0.8, 1.0);
+    // 3. reenquadramento seguinte (como os "momentos" do original): a janela desliza um pouco
+    tl.to(jan, { left: J.left + (V ? 0 : W * 0.015), top: J.top + (V ? H * 0.01 : H * 0.02), width: J.width * 0.97, height: J.height * 0.97, duration: 0.5, ease: "power2.inOut" }, 2.6);
+    WG.boiar(tl, circ, -u(10), -u(8), 1.8);
+    tl.to(gota, { rotation: 18, duration: PX.dur - 2.4, ease: "sine.inOut" }, 1.9);
+    // 4. saída: o círculo encolhe e a filmagem volta a ocupar a tela
+    WG.sair(tl, [gota, circ], PX.dur - 0.55);
+    tl.to(jan, { left: 0, top: 0, width: W, height: H, borderRadius: 0, duration: 0.42, ease: "power2.inOut" }, PX.dur - 0.45);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

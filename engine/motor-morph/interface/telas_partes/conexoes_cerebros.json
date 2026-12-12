@@ -1,0 +1,4 @@
+{"tela": "conexoes_cerebros",
+ "rotas": {"/conexoes/cerebros": "src/telas/conexoes/Cerebros.jsx"},
+ "arquivos": ["src/telas/conexoes/Cerebros.jsx", "src/telas/conexoes/CerebrosLogin.jsx", "src/telas/conexoes/CerebrosAlvo.jsx", "src/telas/conexoes/CerebrosUso.jsx", "src/telas/conexoes/CerebrosPlugue.jsx", "src/telas/conexoes/dadosCerebros.js", "src/estilo/conexoes-cerebros.css"],
+ "funcoes": {"cx_ias_conectadas": "feito", "cx_plugue": "feito", "ia_guia_sem_conexao_avisa": "feito"}}

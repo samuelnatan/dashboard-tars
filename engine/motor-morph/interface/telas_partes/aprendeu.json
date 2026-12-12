@@ -1,0 +1,3 @@
+{"tela": "aprendeu", "rotas": {"/aprendeu": "src/telas/aprendeu/Aprendeu.jsx"},
+ "arquivos": ["src/telas/aprendeu/Aprendeu.jsx", "src/telas/aprendeu/Ensinar.jsx", "src/telas/aprendeu/Filtros.jsx", "src/telas/aprendeu/Regra.jsx", "src/telas/aprendeu/dados.js", "src/estilo/aprendeu.css"],
+ "funcoes": {"conversa_aprendi": "feito", "conversa_desfazer_regra": "feito", "motor_morph_aprendeu": "em_breve", "auto_licoes_da_producao": "em_breve"}}

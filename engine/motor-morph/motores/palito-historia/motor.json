@@ -1,0 +1,12 @@
+{
+  "nome": "História de palito",
+  "descricao": "Bonecos de palito pretos, com roupa colorida, encenam a narração em cenários ilustrados: mãos em close, telas de celular, mapas e placas. O vídeo inteiro é desenhado por código.",
+  "formato": "16:9",
+  "imagem": "/vitrine/motores/palito-historia.jpg",
+  "video": "/vitrine/motores/palito-historia.mp4",
+  "versao": 1,
+  "licencas": [
+    {"peca": "three.js r170 (motor/vendor/three.module.js)", "licenca": "MIT", "arquivo": "motor/vendor/LICENSE-three.txt"},
+    {"peca": "Fontes Inter, JetBrains Mono, Kalam, Open Sans e Oswald (motor/fonts)", "licenca": "SIL Open Font License 1.1", "arquivo": "motor/fonts/FONTS-LICENSE.txt"}
+  ]
+}

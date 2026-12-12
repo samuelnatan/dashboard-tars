@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.editorial/assets/ed.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/SplitText.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.editorial/assets/ed.js"></script>
+<style>
+  /* boxe de dado de revista sobre a filmagem: cartão de papel com fio superior escuro, rubrica em mono, número em
+     Playfair ferrugem contando em expo.out e a legenda em itálico */
+  #c { position: absolute; left: 7%; top: 18%; padding: calc(var(--u) * 26) calc(var(--u) * 44) calc(var(--u) * 34); border-top: calc(var(--u) * 3) solid var(--texto); }
+  html.vertical #c { top: 14%; }
+  #k { color: var(--texto); }
+  #v { white-space: nowrap; color: var(--acento); font-variant-numeric: lining-nums; margin: calc(var(--u) * 12) 0 calc(var(--u) * 8); }
+  #r { margin-bottom: calc(var(--u) * 14); }
+  #s { font-size: calc(var(--u) * 47); white-space: nowrap; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="pagina">
+  <div class="cartao" id="c"><div class="meta" id="k">Em números</div><div class="titulo" id="v"></div><div class="fio" id="r"></div><div class="dek" id="s"></div></div>
+</div></div>
+<script>
+ED.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const valor = PX.t("valor", ""), v = $("v"), s = $("s");
+  v.textContent = valor;
+  s.textContent = PX.t("rotulo", "");
+  const larg = W * (V ? 0.82 : 0.5);
+  v.style.fontSize = PX.u(V ? 200 : 190) + "px";
+  PX.caber(v, larg, H * (V ? 0.14 : 0.24));
+  PX.caber(s, larg, PX.u(80), PX.u(18));
+
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo("#c", { filter: `blur(${PX.u(12)}px)`, opacity: 0 }, { filter: "blur(0px)", opacity: 1, duration: 0.6, ease: "sine.inOut" }, 0.05);
+  tl.fromTo(v, { y: PX.u(50), opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power2.out" }, 0.15);
+  PX.contar(tl, v, valor, 0.15, 1.5, "expo.out");
+  ED.fio(tl, "#r", 0.5, 0.6);
+  tl.fromTo(s, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power1.out" }, 0.7);
+  tl.fromTo("#c", { x: 0 }, { x: PX.u(14), duration: PX.dur - 0.5, ease: "power3.inOut" }, 0);
+  ED.fim(tl, "#c");
+});
+</script></body></html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.organic/assets/organico.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.organic/assets/organico.js"></script>
+<style>
+  #texto { position: absolute; inset: 0; }
+  #t { position: absolute; left: 0; right: 0; margin: 0 auto; text-align: center; font-size: calc(var(--u) * 64); }
+  .lado { position: absolute; text-align: center; }
+  .lado .val { display: block; font-size: calc(var(--u) * 124); white-space: nowrap; line-height: 1.05; }
+  .lado .nom { display: block; letter-spacing: .06em; font-size: calc(var(--u) * 47); margin-top: calc(var(--u) * 16); }
+  #x { position: absolute; font-family: "Lora", serif; font-style: italic; color: var(--extra2); font-size: calc(var(--u) * 54); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="papel"></div><div id="grao"></div>
+  <div id="texto">
+    <div class="titulo" id="t"></div>
+    <div class="lado" id="la"><span class="titulo val"></span><span class="legenda nom"></span></div>
+    <div class="lado" id="lb"><span class="titulo val"></span><span class="legenda nom"></span></div>
+    <div id="x">×</div>
+  </div>
+</div>
+<script>
+  PX.cores();
+  G.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const t = document.getElementById("t");
+    t.style.width = W * 0.8 + "px";
+    const em = G.palavras(t, G.caixa(PX.t("titulo", "")));
+    PX.caber(t, W * 0.8, H * (V ? 0.07 : 0.1), 18);
+    t.style.top = H * (V ? 0.06 : 0.09) + "px";
+    const va = PX.t("valor_a", "0"), vb = PX.t("valor_b", "0"), na = PX.numero(va), nb = PX.numero(vb);
+    const A = na ? Math.abs(na.n) : 1, B = nb ? Math.abs(nb.n) : 1, M = Math.max(A, B, 1e-9);
+    const centros = V ? [[W / 2, H * 0.27], [W / 2, H * 0.5]] : [[W * 0.3, H * 0.5], [W * 0.7, H * 0.5]];
+    const Rmax = V ? H * 0.105 : H * 0.25;
+    const svg = G.svg(), root = document.getElementById("root"), formas = [], celulas = [];
+    root.insertBefore(svg, document.getElementById("texto"));
+    // duas células: o raio segue a raiz do valor (a área compara), a maior em verde mais denso; respiram fora de fase
+    [["#la", va, PX.t("a", ""), A], ["#lb", vb, PX.t("b", ""), B]].forEach(([sel, val, nome, x], i) => {
+      const L = document.querySelector(sel), [cx, cy] = centros[i], R = Rmax * Math.max(0.35, Math.sqrt(x / M)), maior = x === M;
+      const sx = V ? 1.9 : 1.1;
+      const cel = [G.blob(svg, { cx, cy, r: R, fill: G.cor("acento"), opac: maior ? 0.2 : 0.1, amp: 0.13, semente: 51 + i * 7, fase: i * 1.7, sx }),
+                   G.blob(svg, { cx, cy, r: R * 1.16, stroke: G.cor("acento"), sop: 0.28, sw: Math.max(1, PX.u(1.5)), amp: 0.13, semente: 51 + i * 7, fase: i * 1.7 + 0.4, sx }),
+                   G.blob(svg, { cx, cy, r: R * 1.3, stroke: G.cor("acento"), sop: 0.12, sw: 1, amp: 0.13, semente: 51 + i * 7, fase: i * 1.7 + 0.8, sx })];
+      formas.push(...cel); celulas.push(cel);
+      L.querySelector(".val").textContent = val;
+      L.querySelector(".nom").textContent = nome;
+      const larg = V ? W * 0.8 : W * 0.36;
+      PX.caber(L.querySelector(".val"), larg, H * (V ? 0.07 : 0.14), 20);
+      PX.caber(L.querySelector(".nom"), larg, H * 0.08, 11);
+      L.style.width = larg + "px";
+      L.style.left = cx - larg / 2 + "px";
+      L.style.top = cy - L.offsetHeight / 2 + "px";
+    });
+    const x = document.getElementById("x");
+    x.style.left = (centros[0][0] + centros[1][0]) / 2 - x.offsetWidth / 2 + "px";
+    x.style.top = (centros[0][1] + centros[1][1]) / 2 - x.offsetHeight / 2 + "px";
+
+    const tl = gsap.timeline({ paused: true });
+    G.luz(tl, 0.4, -0.25);
+    celulas.forEach((cel, i) => cel.forEach((f, k) => {
+      tl.fromTo(f, { cresce: 0 }, { cresce: 1, duration: 1.8, ease: "power3.out" }, 0.3 + i * 0.35 + k * 0.1);   // abre como flor
+    }));
+    G.mover(tl, formas);
+    G.entrar(tl, t.querySelectorAll(".palavra"), 0.1, 0.08);
+    G.sublinhado(tl, em, 0.8);
+    ["#la", "#lb"].forEach((sel, i) => {
+      const L = document.querySelector(sel), val = i ? vb : va;
+      G.entrar(tl, [L.querySelector(".val")], 0.6 + i * 0.35);
+      PX.contar(tl, L.querySelector(".val"), val, 0.6 + i * 0.35, 1.8, "power2.out");
+      tl.fromTo(L.querySelector(".nom"), { opacity: 0, x: -PX.u(6) }, { opacity: 1, x: 0, duration: 0.5, ease: "power2.out" }, 1.0 + i * 0.35);
+    });
+    G.entrar(tl, [x], 1.3, 0, 10);
+    G.sair(tl, "#texto, svg.org");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

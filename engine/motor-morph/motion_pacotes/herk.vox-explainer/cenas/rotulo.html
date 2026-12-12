@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* rótulo sobre a filmagem (t2-label / t2-lower-third): termo em marca-texto torto, tira de papel com o complemento,
+     seta vermelha à mão apontando para o assunto; sai em degraus */
+  #bloco { position: absolute; left: 7%; top: 52%; }
+  #t { font-size: calc(var(--u) * 96); }
+  #s { margin-top: calc(var(--u) * 20); font-size: calc(var(--u) * 47); background: var(--fundo1); padding: 0.35em 0.6em;
+    display: inline-block; box-shadow: calc(var(--u) * 6) calc(var(--u) * 6) 0 rgba(23, 19, 14, 0.22); white-space: nowrap; }
+  html.vertical #bloco { left: 7%; top: 44%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco">
+    <div id="bloco"><div class="manchete"><span class="marca ferv" id="t"></span></div><div><span class="etiqueta ferv" id="s"></span></div></div>
+  </div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root), t = document.getElementById("t"), s = document.getElementById("s");
+  t.textContent = PX.t("titulo", ""); s.textContent = PX.t("subtitulo", "");
+  if (!s.textContent) s.style.display = "none";
+  PX.caber(t, PX.W * (PX.vertical ? 0.84 : 0.56), PX.H * 0.12, 20);
+  PX.caber(s, PX.W * (PX.vertical ? 0.8 : 0.5), PX.H * 0.08, 12);
+  // a base do bloco fica acima da faixa da legenda (16:9 ≤ 75%; 9:16 ≤ 62%)
+  const b = document.getElementById("bloco"), rb = b.getBoundingClientRect(), base = PX.H * (PX.vertical ? 0.6 : 0.73);
+  if (rb.bottom > base) b.style.top = (base - rb.height) + "px";
+  gsap.set(t, { skewX: -1.4, rotation: -1 }); gsap.set(s, { rotation: 0.8 });
+  const svg = VOX.tinta(palco), rt = VOX.rel(t, palco);
+  // seta da ponta direita do termo subindo em direção ao centro do quadro
+  const a = [rt.r + PX.u(24), rt.y + rt.h * 0.3], z = PX.vertical ? [PX.W * 0.62, rt.y - PX.H * 0.09] : [Math.min(PX.W * 0.62, rt.r + PX.W * 0.14), rt.y - PX.H * 0.12];
+  const seta = VOX.seta(svg, PX.vertical ? [rt.x + rt.w * 0.6, rt.y - PX.u(16)] : a, z, { curva: 0.25, semente: 6 });
+
+  const tl = gsap.timeline({ paused: true });
+  tl.from(t, { autoAlpha: 0, scaleX: 0, transformOrigin: "left center", duration: 0.34, ease: "power3.out" }, 0.05);
+  tl.from(s, { autoAlpha: 0, y: PX.u(16), duration: 0.32, ease: "steps(4)" }, 0.3);
+  tl.from(seta[0], { drawSVG: "0%", duration: 0.4, ease: "power1.inOut" }, 0.55);
+  tl.from(seta[1], { drawSVG: "0%", duration: 0.14 }, 0.95);
+  tl.to(t, { scale: 1.04, duration: 0.2, ease: "steps(2)", yoyo: true, repeat: 1 }, 1.8);
+  tl.to({}, { duration: Math.max(0, PX.dur - 0.45 - tl.duration()) });
+  // saída: tudo se recolhe em degraus, rápido
+  tl.to(seta, { drawSVG: "100% 100%", duration: 0.2, ease: "steps(3)" }, PX.dur - 0.45);
+  tl.to(s, { autoAlpha: 0, y: PX.u(12), duration: 0.2, ease: "steps(3)" }, PX.dur - 0.4);
+  tl.to(t, { scaleX: 0, transformOrigin: "right center", duration: 0.25, ease: "steps(4)" }, PX.dur - 0.32);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  VOX.filme(tl, VOX.camera(palco, { escala: 1.015, x: -6, origem: "20% 70%" }));
+});
+</script></body></html>

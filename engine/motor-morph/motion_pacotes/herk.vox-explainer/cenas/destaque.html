@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* destaque sobre a filmagem: o número em caixa de tinta colada torta, círculo vermelho de caneta, nota à mão
+     com seta (a "margem do editor" por cima do vídeo) */
+  #caixa { position: absolute; left: 9%; top: 30%; font-size: calc(var(--u) * 170); letter-spacing: -0.045em; }
+  #nota { position: absolute; font-size: calc(var(--u) * 66); color: var(--fundo1); background: var(--extra1); padding: 0.02em 0.35em 0.1em;
+    box-shadow: calc(var(--u) * 6) calc(var(--u) * 6) 0 rgba(23, 19, 14, 0.25); white-space: nowrap; }
+  html.vertical #caixa { left: 8%; top: 30%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco">
+    <div id="caixa" class="manchete"><span class="marca tinta-cheia ferv" id="v"></span></div>
+    <div id="nota" class="mao ferv"></div>
+  </div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root), v = document.getElementById("v"), nota = document.getElementById("nota");
+  const valor = PX.t("valor", "100%");
+  v.textContent = valor; nota.textContent = PX.t("rotulo", "");
+  if (!nota.textContent) nota.style.display = "none";
+  PX.caber(v, PX.W * (PX.vertical ? 0.8 : 0.5), PX.H * (PX.vertical ? 0.12 : 0.22), 30);
+  PX.caber(nota, PX.W * (PX.vertical ? 0.78 : 0.42), PX.H * 0.08, 16);
+  gsap.set(v, { rotation: -2.2, skewX: -1 });
+  const rv = VOX.rel(v, palco);
+  // nota abaixo, deslocada para a direita, e a base acima da faixa da legenda
+  const rn0 = nota.getBoundingClientRect();
+  nota.style.left = Math.min(PX.W * 0.93 - rn0.width, rv.x + rv.w * 0.35) + "px";
+  nota.style.top = Math.min(PX.H * (PX.vertical ? 0.6 : 0.73) - rn0.height, rv.b + PX.u(110)) + "px";
+  gsap.set(nota, { rotation: 2.4 });
+  const svg = VOX.tinta(palco), rn = VOX.rel(nota, palco);
+  const circ = VOX.circulo(svg, rv.cx, rv.cy, rv.w * 0.58 + PX.u(10), rv.h * 0.7, { semente: 41, larg: PX.u(9) });
+  const seta = VOX.seta(svg, [rn.x - PX.u(16), rn.cy], [rv.x + rv.w * 0.25, rv.b + PX.u(34)], { curva: -0.35, semente: 2, larg: PX.u(6) });
+
+  const tl = gsap.timeline({ paused: true });
+  tl.from(v, { autoAlpha: 0, scale: 0.6, rotation: -12, transformOrigin: "40% 50%", duration: 0.42, ease: "back.out(2.2)" }, 0.05);
+  PX.contar(tl, v, valor, 0.05, 0.8, "power3.out");
+  tl.from(circ, { drawSVG: "0%", duration: 0.55, ease: "power1.inOut" }, 0.7);
+  tl.from(nota, { autoAlpha: 0, scaleX: 0, transformOrigin: "left center", duration: 0.3, ease: "power3.out" }, 1.0);
+  tl.from(seta[0], { drawSVG: "0%", duration: 0.35, ease: "power1.inOut" }, 1.25);
+  tl.from(seta[1], { drawSVG: "0%", duration: 0.12 }, 1.6);
+  tl.to(v, { scale: 1.05, duration: 0.2, ease: "steps(2)", yoyo: true, repeat: 3 }, 2.2);
+  tl.to({}, { duration: Math.max(0, PX.dur - 0.45 - tl.duration()) });
+  tl.to([circ, ...seta], { drawSVG: "100% 100%", duration: 0.2, ease: "steps(3)" }, PX.dur - 0.45);
+  tl.to(nota, { scaleX: 0, transformOrigin: "right center", duration: 0.2, ease: "steps(3)" }, PX.dur - 0.4);
+  tl.to(v, { autoAlpha: 0, scale: 0.7, x: PX.u(-60), duration: 0.25, ease: "steps(3)" }, PX.dur - 0.3);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  VOX.filme(tl, VOX.camera(palco, { escala: 1.02, x: 6, origem: "30% 40%" }));
+});
+</script></body></html>

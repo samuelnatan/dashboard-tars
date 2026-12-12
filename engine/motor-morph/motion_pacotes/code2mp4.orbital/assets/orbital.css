@@ -1,0 +1,33 @@
+/* Space / Orbital (code2mp4 · motion-systems/orbital): preto puro com gradiente radial de luz distante, branco espectral
+   (#F0F0FA, nunca branco puro), aço frio para dados, laranja só uma vez (indicador SOP). Caixa alta com espaçamento
+   positivo, zero sombra, zero cartão, zero brilho: só conteúdo, órbitas fantasmas e espaço. */
+@font-face { font-family: "BSC"; src: url("/code2mp4.orbital/assets/BarlowSemiCondensed-700.ttf"); font-weight: 700; }
+@font-face { font-family: "BSC"; src: url("/code2mp4.orbital/assets/BarlowSemiCondensed-500.ttf"); font-weight: 500; }
+@font-face { font-family: "Barlow"; src: url("/code2mp4.orbital/assets/Barlow-300.ttf"); font-weight: 300; }
+@font-face { font-family: "Barlow"; src: url("/code2mp4.orbital/assets/Barlow-400.ttf"); font-weight: 400; }
+:root { --fundo1: #000000; --fundo2: #0D0D1A; --acento: #FF6B35; --texto: #F0F0FA; --extra1: #B8C4D8; --extra2: #6B7280; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); color: var(--texto);
+  font-family: "Barlow", "Segoe UI", sans-serif; font-weight: 300; }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; overflow: hidden; }
+/* luz distante: radial-gradient(ellipse at 30% 40%, #0D0D1A, #000 80%) do guia */
+#espaco { position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 40%, var(--fundo2) 0%, var(--fundo1) 80%); }
+html.alpha #espaco { display: none; }
+.camada { position: absolute; left: -15%; top: -15%; width: 130%; height: 130%; }
+svg.orb { position: absolute; left: 0; top: 0; overflow: visible; }
+.orbita { fill: none; stroke: var(--texto); stroke-opacity: 0.15; }
+.orbita.fina { stroke-opacity: 0.09; }
+/* tipografia aeroespacial */
+.titulo { font-family: "BSC", "Bahnschrift", sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  line-height: 0.95; color: var(--texto); opacity: 0.9; text-wrap: balance; }
+.sub { font-family: "BSC", "Bahnschrift", sans-serif; font-weight: 500; text-transform: uppercase; letter-spacing: 0.22em; color: var(--extra1); }
+.corpo { font-family: "Barlow", sans-serif; font-weight: 300; letter-spacing: 0.04em; line-height: 1.45; color: var(--texto); }
+.tele { font-family: "BSC", "Bahnschrift", sans-serif; font-weight: 500; text-transform: uppercase; letter-spacing: 0.28em;
+  color: var(--extra2); font-size: calc(var(--u) * 20); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.valor { text-transform: none; }  /* números com unidade: "m" não vira "M" */
+.tele b { color: var(--extra1); font-weight: 500; }
+.sop { color: var(--acento); }
+.fio { position: absolute; height: 1px; background: var(--texto); opacity: 0.15; }
+/* sobre a filmagem: sem cartão (regra do estilo); um véu de "espaço" em gradiente dá leitura sem virar caixa */
+.veu { position: absolute; background: radial-gradient(ellipse 60% 50% at 28% 50%, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.26) 50%, rgba(0,0,0,0) 100%); }

@@ -1,0 +1,198 @@
+/* Reinado Motor MORPH (tela da cidade). Classes com prefixo ci-; o plugin do build cerca tudo em @scope (.e-cidade).
+   Estado nunca só por cor: cada estado tem sinal (forma), palavra e um tipo de borda próprio. */
+/* a Cidade ocupa a janela inteira (o body ganha cidade-cheia, ver base-v2.css): o mapa leva a janela toda e a barra fina fica por cima */
+.conteudo.ci-tela { position: relative; isolation: isolate; min-width: 0; max-width: none; margin: 0; height: 100%; overflow: hidden; padding: 0; } /* isolate: a barra e as faixas (z-index altos) ficam abaixo das janelas mesmo sem a animação de entrada */
+.ci-tela .ci-so-leitor, .ci-titulo-fino { margin: 0; }
+/* a barra fina de uma linha por cima do mapa: o mapa ocupa a janela toda (a altura dela é TOPO em Mapa.jsx) */
+.ci-barra-fina { position: absolute; top: 0; left: 0; right: 0; z-index: 30000; box-sizing: border-box; height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; background: rgba(20, 17, 15, .92); border-bottom: 1px solid var(--borda); scrollbar-width: thin; }
+.ci-barra-fina > * { flex: none; }
+.ci-barra-fina button { display: inline-flex; align-items: center; gap: 6px; }
+.ci-titulo-fino { font-size: 15px; font-weight: 600; padding: 0 6px; color: var(--texto); }
+.ci-zoom { display: inline-flex; gap: 4px; flex-wrap: nowrap; }
+.ci-zoom-slot { display: contents; }
+.ci-curto { display: none; }
+@media (max-width: 1500px) { .ci-txt-b { display: none; } .ci-longo { display: none; } .ci-curto { display: inline; } }
+@media (max-width: 1150px) {
+  .ci-txt { display: none; }
+  .ci-titulo-fino { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+}
+.ci-mais { position: absolute; top: 50px; right: 8px; z-index: 30001; box-sizing: border-box; width: min(480px, calc(100% - 16px)); max-height: calc(100% - 60px); overflow-y: auto; display: flex; flex-direction: column; gap: var(--e2); padding: var(--e2) var(--e3); background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--r-medio); box-shadow: 0 8px 28px rgba(0, 0, 0, .55); }
+.ci-faixas { position: absolute; top: 50px; left: 8px; right: 8px; z-index: 29000; display: flex; flex-direction: column; gap: 4px; max-height: 40%; overflow-y: auto; pointer-events: none; }
+.ci-faixas > *, .ci-faixas .ci-faixa { pointer-events: auto; background: rgba(20, 17, 15, .95); }
+.ci-faixas:empty { display: none; }
+.ci-slot { display: contents; } /* os avisos do mapa entram nas faixas como se fossem filhos diretos */
+.ci-painel { min-width: 0; }
+.ci-painel-mapa { position: absolute; inset: 0; }
+.ci-painel-rolagem { position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 56px var(--e3) 112px; /* folga embaixo: o cartão do aviso do Windows fica por cima do rodapé */ display: flex; flex-direction: column; gap: var(--e1); }
+.ci-h2 { font-size: 18px; font-weight: 600; margin-bottom: var(--e2); }
+.ci-tela h3 { font-size: 15px; font-weight: 600; margin: var(--e3) 0 var(--e1); }
+.ci-tela h4 { font-size: 15px; font-weight: 600; }
+
+/* barra do topo */
+.ci-topo { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
+.ci-selos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.ci-selo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--borda); border-radius: var(--r-pilula); background: var(--vidro); font-size: 13px; }
+button.ci-selo { font: inherit; font-size: 13px; color: var(--texto); cursor: pointer; text-align: left; }
+.ci-selo-erro { border-style: double; border-width: 3px; border-color: var(--coral); }
+.ci-selo-ok { border-color: var(--verde); }
+.ci-chave { display: flex; flex-direction: column; gap: 2px; }
+.ci-interruptor { display: inline-flex; align-items: center; gap: var(--e1); min-height: 32px; padding: 4px 12px; border: 1px solid var(--borda); border-radius: var(--r-pilula); background: var(--vidro); color: var(--texto); cursor: pointer; font-size: 13px; }
+.ci-interruptor:disabled { opacity: .5; cursor: not-allowed; }
+.ci-bolinha { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--texto-2); background: transparent; flex: none; }
+.ci-interruptor[aria-checked="true"] { border-color: var(--verde); }
+.ci-interruptor[aria-checked="true"] .ci-bolinha { background: var(--verde); border-color: var(--verde); }
+.ci-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); padding: var(--e1) var(--e2); border: 1px solid var(--borda); border-left-width: 4px; border-radius: var(--r-medio); background: var(--vidro); font-size: 13px; }
+.ci-faixa-aviso { border-left-color: var(--ambar); }
+.ci-faixa-ok { border-left-color: var(--verde); background: rgba(80, 200, 120, .16); color: var(--texto); font-weight: 600; font-size: 14px; }
+.ci-nota-botao { font-size: 12px; }
+.ci-faixa-mapa { border-left-style: dashed; }
+details.ci-faixa { display: block; }
+.ci-faixa ul { margin: var(--e1) 0 0 var(--e3); }
+.ci-ruas .ci-faixa > ul { margin: 0; padding: 0; flex: 1 1 14rem; } /* aviso da janela Ruas: sem recuo vazio; o botão fica à direita da frase quando cabe */
+.ci-saiba { flex-basis: 100%; font-size: 12px; }
+.ci-saiba summary { cursor: pointer; color: var(--texto-2); }
+
+/* ações e abas */
+.ci-acoes { display: flex; flex-wrap: wrap; gap: var(--e1); }
+.ci-abas { display: flex; flex-wrap: nowrap; gap: 2px; }
+.ci-aba { padding: 6px 10px; border: 1px solid transparent; border-bottom: 3px solid transparent; background: transparent; color: var(--texto-2); font-size: 13px; cursor: pointer; border-radius: var(--r-pequeno) var(--r-pequeno) 0 0; }
+.ci-aba:hover { color: var(--texto); background: rgba(255, 255, 255, .05); }
+.ci-aba-ativa { color: var(--texto); border-bottom-color: var(--lilas); font-weight: 600; }
+.ci-obras { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e1); padding: var(--e4); border: 1px dashed var(--borda); border-radius: var(--r-medio); }
+
+/* lista */
+.ci-lista { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.ci-lista > .ci-h2 { margin-bottom: 0; }
+.ci-bairro > h3:first-child { margin-top: 0; }
+.ci-rua { padding: var(--e2) var(--e3); border: 1px solid var(--borda); border-radius: var(--r-medio); background: var(--vidro); min-width: 0; }
+.ci-etiquetas { display: flex; flex-wrap: wrap; gap: var(--e1); }
+.ci-etiquetas:empty { display: none; }
+.ci-etiqueta { display: inline-block; padding: 2px 8px; border: 1px solid var(--borda); border-radius: var(--r-pilula); font-size: 12px; color: var(--texto-2); }
+.ci-novo { margin-left: var(--e1); border-style: double; border-width: 3px; color: var(--ambar); border-color: var(--ambar); font-weight: 600; }
+.ci-placa-texto { margin: var(--e1) 0; font-size: 13px; color: var(--texto-2); }
+.ci-link { display: inline-flex; align-items: center; gap: 4px; color: var(--lilas); }
+.ci-casas { list-style: none; padding: 0; margin: var(--e1) 0; display: flex; flex-direction: column; gap: var(--e1); }
+.ci-casa { display: flex; align-items: center; gap: var(--e2); padding: 6px var(--e2); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: var(--r-pequeno); min-width: 0; }
+.ci-casa-texto { flex: 1; min-width: 0; }
+.ci-palavra { font-weight: 600; }
+.ci-est-trabalhando { border-left-style: solid; border-left-color: #2f9bff; }
+.ci-est-esperando { border-left-style: dashed; border-left-color: #ff7a1a; }
+.ci-est-concluida { border-left-style: solid; border-left-color: #ffd23f; }
+.ci-est-erro { border-left-style: double; border-left-width: 6px; border-left-color: #ff3b4e; }
+.ci-est-pendencia { border-left-style: dotted; border-left-width: 6px; border-left-color: #9aa0a6; }
+.ci-est-parada { border-left-style: solid; }
+.ci-sinal { display: inline-grid; place-items: center; flex: none; width: 45px; height: 33px; image-rendering: pixelated; }
+img.ci-sinal { object-fit: contain; }
+.ci-videos, .ci-esquecidos { margin-top: var(--e1); font-size: 13px; }
+.ci-videos ul, .ci-avulsos { margin: var(--e1) 0 0 var(--e3); }
+
+/* chamados */
+.ci-chamados { min-width: 0; }
+.ci-lista-chamados { list-style: none; padding: 0; margin: var(--e1) 0; display: flex; flex-direction: column; gap: var(--e1); }
+.ci-chamado { padding: var(--e2); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: var(--r-pequeno); }
+.ci-grave-alta { border-left-style: double; border-left-width: 6px; border-left-color: #ff3b4e; }
+.ci-grave-media { border-left-style: dashed; border-left-color: #ff7a1a; }
+.ci-grave-baixa { border-left-style: dotted; }
+.ci-chamado-topo, .ci-chamado-pe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1); justify-content: space-between; }
+.ci-chamado-topo { justify-content: flex-start; }
+
+.ci-tela button:focus-visible, .ci-tela a:focus-visible, .ci-tela summary:focus-visible { outline: 2px solid var(--lilas); outline-offset: 2px; }
+
+/* painel das moradoras */
+.ci-filtro { display: inline-flex; align-items: center; gap: var(--e1); font-size: 13px; margin-bottom: var(--e2); }
+.ci-tabela-rolagem { overflow-x: auto; max-width: 100%; border: 1px solid var(--borda); border-radius: var(--r-medio); }
+.ci-tabela { border-collapse: collapse; width: 100%; font-size: 13px; }
+.ci-tabela th, .ci-tabela td { padding: 6px var(--e2); border: 1px solid var(--borda); text-align: left; vertical-align: top; min-width: 150px; }
+.ci-tabela th, .ci-tabela td, .ci-plc { overflow-wrap: anywhere; }
+.ci-tabela tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--fundo); }
+.ci-tabela th[scope="row"] { min-width: 160px; font-weight: 600; }
+.ci-tabela td { border-left-width: 4px; }
+.ci-cel { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 4px; border: 0; background: transparent; color: var(--texto); text-align: left; cursor: pointer; font-size: 13px; }
+.ci-cel:hover { background: rgba(255, 255, 255, .05); }
+
+/* janelas: ficha, ruas, diário */
+.ci-ficha, .ci-ruas { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
+.ci-ficha ul, .ci-ruas ul { margin: 0 0 0 var(--e3); }
+.ci-ruas ul.ci-lista-ruas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e1); }
+.ci-form { display: flex; flex-direction: column; gap: var(--e1); }
+.ci-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1); }
+.ci-linha-estado { display: flex; align-items: center; gap: var(--e1); }
+.ci-item-rua, .ci-post { padding: var(--e2); border: 1px solid var(--borda); border-radius: var(--r-pequeno); display: flex; flex-direction: column; gap: var(--e1); }
+
+/* z-index do mapa: as áreas clicáveis das casas usam o pé da casa (0 a ~3000); as moradoras usam o pé delas na mesma conta; placas e balões ficam acima (10000 em diante) */
+/* mapa: tudo em pixels do desenho vezes --z (1, 2 ou 3); as placas ficam em tamanho fixo para ler em qualquer zoom */
+.ci-mapa { position: absolute; inset: 0; min-width: 0; }
+.ci-mapa-vazio { padding: 60px var(--e3) var(--e3); overflow: auto; display: flex; flex-direction: column; justify-content: safe center; gap: var(--e1); } /* no meio: a faixa "Desenhar o mapa" fica no topo e cobriria o título */
+.ci-mapa-rolagem { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #14110f; cursor: grab; scrollbar-width: none; }
+.ci-mapa-rolagem::-webkit-scrollbar { display: none; }
+/* sem barra de rolagem à vista: o mapa anda por arrasto, roda (zoom) e setas do teclado */
+.ci-mapa-rolagem.ci-arrastando { cursor: grabbing; user-select: none; }
+.ci-cena { position: relative; isolation: isolate; } /* os z-index altos das moradoras e balões ficam dentro da cena: a ficha e as janelas passam por cima */
+.ci-mapa-img { display: block; width: 100%; height: 100%; image-rendering: pixelated; user-select: none; -webkit-user-drag: none; }
+.ci-cena > section { position: absolute; inset: 0; pointer-events: none; }
+.ci-poli { position: absolute; display: block; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
+.ci-poli:hover { background: rgba(255, 255, 255, .16); outline: none; }
+/* a casa usa clip-path (contorno comum seria cortado): no foco do teclado o véu fica forte, com a borda clara por dentro */
+.ci-poli:focus-visible { background: rgba(255, 255, 255, .38); outline: none; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .9); }
+.ci-lote:hover, .ci-lote:focus-visible { background: rgba(255, 210, 63, .22); }
+.ci-plaquinha { position: absolute; transform: translate(-50%, -50%); padding: 0; background: transparent; border: 1px solid transparent; cursor: pointer; pointer-events: auto; z-index: 10002; }
+.ci-plaquinha:hover, .ci-plaquinha:focus-visible { border-color: #fff; outline: 2px solid var(--lilas); outline-offset: 1px; }
+.ci-plaquinha.ci-est-trabalhando { border: 1px solid #2f9bff; }
+.ci-plaquinha.ci-est-esperando { border: 1px dashed #ff7a1a; }
+.ci-plaquinha.ci-est-concluida { border: 2px solid #ffd23f; }
+.ci-plaquinha.ci-est-erro { border: 3px double #ff3b4e; }
+.ci-plaquinha.ci-est-pendencia { border: 2px dotted #9aa0a6; }
+/* --ox e --oy (em pixels do desenho) são postos por andar.js: a moradora anda sem o React redesenhar. O z-index dela é o pé (--pe + --oy), como o das casas:
+   quem está mais perto de quem olha fica na frente, e o clique vai para a casa ou a moradora que está na frente */
+.ci-moradora { position: absolute; pointer-events: none; image-rendering: pixelated; z-index: calc(var(--pe, 0) + var(--oy, 0)); translate: calc(var(--ox, 0) * var(--z) * 1px) calc(var(--oy, 0) * var(--z) * 1px); }
+.ci-mor-clique { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
+.ci-mor-clique:hover { background: rgba(255, 255, 255, .12); }
+@media (prefers-reduced-motion: reduce) { .ci-mor-erro, .ci-mor-concluida { animation: none; } }
+.ci-mor-quadro { width: 100%; height: 100%; image-rendering: pixelated; background-repeat: no-repeat; }
+.ci-mor-erro { animation: ci-tremer .25s linear infinite; }
+.ci-mor-concluida { animation: ci-pulo 1.6s ease-in-out infinite; }
+@keyframes ci-tremer { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(1px); } }
+@keyframes ci-pulo { 0%, 80%, 100% { transform: translateY(0); } 90% { transform: translateY(-2px); } }
+.ci-halo { position: absolute; width: calc(26 * var(--z) * 1px); height: calc(26 * var(--z) * 1px); transform: translate(-50%, -60%); border-radius: 50%; mix-blend-mode: screen; pointer-events: none; display: none; }
+.ci-halo-trabalhando, .ci-halo-esperando, .ci-halo-concluida, .ci-halo-erro, .ci-halo-pendencia { display: block; }
+.ci-halo-trabalhando { background: radial-gradient(circle, rgba(47, 155, 255, .55), transparent 70%); }
+.ci-halo-esperando { background: radial-gradient(circle, rgba(255, 122, 26, .6), transparent 70%); }
+.ci-halo-concluida { background: radial-gradient(circle, rgba(255, 210, 63, .5), transparent 70%); }
+.ci-halo-erro { background: radial-gradient(circle, rgba(255, 59, 78, .6), transparent 70%); }
+.ci-halo-pendencia { background: radial-gradient(circle, rgba(154, 160, 166, .5), transparent 70%); }
+.ci-fumaca { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 10001; }
+.ci-fumaca i { position: absolute; left: 0; bottom: 0; width: calc(4 * var(--z) * 1px); height: calc(4 * var(--z) * 1px); border-radius: 50%; background: rgba(230, 230, 230, .7); animation: ci-sobe 2.4s ease-out infinite; }
+.ci-fumaca i:nth-child(2) { animation-delay: .8s; }
+.ci-fumaca i:nth-child(3) { animation-delay: 1.6s; }
+@keyframes ci-sobe { 0% { transform: translate(0, 0) scale(.6); opacity: .8; } 100% { transform: translate(6px, -28px) scale(1.4); opacity: 0; } }
+.ci-sobre { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 10003; }
+.ci-sobre-chamado { pointer-events: auto; z-index: 10004; margin-top: -22px; } /* o balão fica acima do nome da casa (a etiqueta tem ~18 px) */
+.ci-sobre-pe { transform: translate(-50%, 0); z-index: 10003; }
+.ci-cena .ci-sinal svg { width: 100%; height: 100%; }
+.ci-cena .ci-sinal { width: calc(15 * var(--z) * 1px); height: calc(11 * var(--z) * 1px); }
+.ci-contorno { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ci-contorno polygon { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 10 6; vector-effect: non-scaling-stroke; }
+.ci-flutua { position: absolute; z-index: 10009; pointer-events: none; transform: translate(-50%, 14px); }
+.ci-flutua-rua { transform: translate(calc(-100% - 14px), 12px); z-index: 10005; pointer-events: auto; max-width: 330px; }
+.ci-lote-bt, .ci-praca-bt { pointer-events: auto; transform: translate(-50%, -50%); z-index: 10005; white-space: nowrap; }
+.ci-plc { display: flex; flex-direction: column; gap: 2px; width: max-content; max-width: 260px; padding: 6px 10px; border: 2px solid #6b4a2b; border-radius: 4px; background: #20160e; color: #f3e7d3; font-size: 12px; line-height: 1.35; }
+.ci-plc-nome { font-size: 13px; }
+.ci-plc-rua { max-width: 330px; }
+.ci-flutua-rua .ci-plc-cont { display: none; }
+.ci-flutua-rua .ci-plc-rua:hover .ci-plc-cont, .ci-flutua-rua .ci-plc-rua:focus-within .ci-plc-cont { display: inline; }
+.ci-flutua-rua:hover, .ci-flutua-rua:focus-within { z-index: 10007; }
+/* o que encosta na borda visível do mapa é empurrado para dentro (o componente Mapa põe --dx e --dy) */
+.ci-sobre-chamado, .ci-sobre-pe, .ci-flutua, .ci-nome-casa, .ci-lote-bt, .ci-praca-bt { translate: var(--dx, 0px) var(--dy, 0px); }
+.ci-plc-mais { display: flex; flex-direction: column; gap: 2px; }
+/* fechada, a parte de baixo sai do tamanho da placa mas continua para quem usa leitor de tela */
+.ci-plc-rua:not(:hover):not(:focus-within) .ci-plc-mais { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ci-balao { display: block; max-width: 170px; padding: 3px 7px; border: 2px solid #fff; border-radius: 6px; background: rgba(32, 22, 14, .95); color: #fff; font-size: 11px; line-height: 1.25; text-align: center; text-decoration: none; }
+.ci-nome-casa { position: absolute; transform: translate(-50%, -100%); padding: 0 4px; border-radius: 3px; background: rgba(20, 13, 8, .92); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; text-shadow: 0 1px 0 #000; pointer-events: none; z-index: 10006; }
+.ci-cena .ci-bt-mapa { display: inline-flex; align-items: center; gap: 4px; background: #20160e; color: #f3e7d3; border: 2px solid #c9a15a; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); font-weight: 600; }
+.ci-forja { display: inline-block; padding: 2px 6px; border: 1px dashed #6b4a2b; border-radius: 4px; background: rgba(32, 22, 14, .9); color: #f3e7d3; font-size: 11px; white-space: nowrap; }
+.ci-forja-ocupada { border-style: solid; border-color: #2f9bff; }
+.ci-legenda-lista { list-style: none; margin: 0 0 var(--e1); padding: 0; display: flex; flex-wrap: wrap; gap: var(--e2); }
+.ci-legenda-lista li { display: inline-flex; align-items: center; gap: var(--e1); padding: 2px 8px; border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: var(--r-pequeno); font-size: 13px; }
+.ci-legenda { border: 1px solid var(--borda); border-radius: var(--r-medio); padding: var(--e1) var(--e2); background: var(--vidro); }
+.ci-legenda summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.ci-legenda h3 { margin-top: var(--e1); }

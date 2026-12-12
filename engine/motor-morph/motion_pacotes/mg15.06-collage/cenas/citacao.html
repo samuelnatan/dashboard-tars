@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Citação: o peixe-lanterna recortado "fala" (cabeça balança em 3 poses a cada palavra, como a mandíbula de
+// fantoche do original), um balão de papel creme cortado à tesoura com a cauda mirando a boca recebe a frase em
+// Instrument Serif, palavra por palavra em degraus de 12 qps; aspas de bilhete de resgate e o autor na faixa preta.
+import * as C from '/mg15.06-collage/assets/colagem.js';
+const { W, H, V, S } = C;
+const X = await C.iniciar();
+const frase = PX.t('texto', ''), autor = PX.t('autor', '');
+const peixe = C.peixeLanterna();
+const L = V ? { peixe: [0.32, 0.56, 0.75], bal: [0.5, 0.27, 0.88, 0.3], fx: [0.55, 0.62, -4], asp: [0.14, 0.11] }
+              : { peixe: [0.17, 0.66, 0.9], bal: [0.6, 0.35, 0.66, 0.46], fx: [0.58, 0.69, -4], asp: [0.29, 0.13] };
+const BW = L.bal[2] * W, BH = L.bal[3] * H;
+// frase: quebra em linhas e acha o maior corpo que cabe no balão
+const pal = frase.split(/\s+/); let fs = (V ? 110 : 140) * S, linhas = [];
+for (; fs > 20 * S; fs *= 0.94) { linhas = []; let cur = ''; for (const p of pal) { const tt = cur ? cur + ' ' + p : p; if (cur && C.medir(tt, `italic 400 ${fs}px "Instrument"`) > BW * 0.84) { linhas.push(cur); cur = p; } else cur = tt; } if (cur) linhas.push(cur); if (linhas.length * fs * 1.08 <= BH * 0.78) break; }
+const words = []; linhas.forEach((l, li) => l.split(' ').forEach((w) => words.push({ w, li })));
+const tF = 0.9, passo = C.q12(Math.max(1 / 12, Math.min(2 / 12, 1.8 / Math.max(1, words.length)))); words.forEach((w, i) => (w.t0 = tF + i * passo));
+const tA = C.q12(tF + words.length * passo + 0.25);
+const afs = C.caberFonte(autor.toUpperCase(), 'Bebas', 400, (V ? 60 : 64) * S, (V ? 0.8 : 0.5) * W, 3);
+const ASP = C.ransom('““', { x: L.asp[0] * W, y: L.asp[1] * H, w: 260 * S, h: 200 * S }, { max: 170, fundos: ['red', 'ink'], semente: 3 });
+ASP.chips.forEach((q, i) => { q.t0 = 0.6 + i / 12; q.ch = '“'; q.f = { f: 'Instrument', w: 400, dy: 0.32 }; });
+C.rodar((c, t) => {
+  c.save(); C.rostrum(c, t, { socos: [0.4], zoom: 0.03 });
+  C.pagina(c);
+  const sn = C.slap(t, 0.15, 2); if (sn) C.piece(c, C.I.news_a, V ? W * 0.82 : W * 0.86, V ? H * 0.82 : H * 0.84, { rot: 4 * C.DEG, s: sn.s * S * 0.8, lift: sn.lift, id: 6, t, ...C.boil(sn.k < 2) });
+  // balão recortado (borda branca + creme), cauda mirando a boca do peixe
+  const sb = C.slap(t, 0.4, 3);
+  const mx = L.peixe[0] * W - 140 * S * L.peixe[2], my = L.peixe[1] * H - 10 * S;
+  if (sb) {
+    const [jx, jy, jr] = C.jit(81, t, sb.k < 2 ? 2 : 1.1, sb.k < 2 ? 12 : 6), cx = L.bal[0] * W + jx + 34 * S * sb.lift, cy = L.bal[1] * H + jy - 40 * S * sb.lift;
+    c.save(); c.translate(cx, cy); c.rotate(-1.5 * C.DEG + jr); c.scale(sb.s, sb.s);
+    const vx = mx - cx, vy = my - cy, vl = Math.hypot(vx, vy), ux = vx / vl, uy = vy / vl, tb = Math.min((BW / 2 - 30 * S) / Math.abs(ux || 1e-6), (BH / 2 - 30 * S) / Math.abs(uy || 1e-6));
+    const bx0 = ux * tb, by0 = uy * tb, TL = Math.min(vl - tb - 60 * S, 200 * S);
+    const tail = (g) => { c.beginPath(); c.moveTo(bx0 - uy * (40 * S - g), by0 + ux * (40 * S - g)); c.lineTo(bx0 + ux * (TL - g * 0.6), by0 + uy * (TL - g * 0.6)); c.lineTo(bx0 + uy * (40 * S - g), by0 - ux * (40 * S - g)); c.closePath(); };
+    tail(0); c.lineJoin = 'miter'; c.lineWidth = 12 * S; c.strokeStyle = '#F2ECDF'; C.shadow(c, sb.lift); c.stroke(); C.noShadow(c); c.fillStyle = '#EFE8DA'; c.fill();
+    C.cutQuad(c, BW + 12 * S, BH + 12 * S, 81, 6); c.fillStyle = '#F2ECDF'; C.shadow(c, sb.lift); c.fill(); C.noShadow(c);
+    C.cutQuad(c, BW, BH, 90, 5); c.fillStyle = '#EFE8DA'; c.fill();
+    tail(6 * S); c.fillStyle = '#EFE8DA'; c.fill();
+    c.fillStyle = '#16130F'; c.font = `italic 400 ${fs}px "Instrument"`; c.textBaseline = 'middle'; c.textAlign = 'left';
+    const y0 = -(linhas.length - 1) * fs * 1.08 / 2;
+    linhas.forEach((l, li) => {
+      let x = -C.medir(l, c.font) / 2;
+      for (const w of words.filter((q) => q.li === li)) { const k = C.ks(t, w.t0); if (k >= 0) { c.save(); if (k === 0) { c.translate(x, y0 + li * fs * 1.08 - 6 * S); c.scale(1.06, 1.06); c.fillText(w.w, 0, 0); } else c.fillText(w.w, x, y0 + li * fs * 1.08); c.restore(); } x += C.medir(w.w + ' ', c.font); }
+    });
+    c.restore(); C.noShadow(c);
+  }
+  // o peixe fala: 3 poses (fechado / meio / aberto) a cada palavra nova
+  let pose = 0; for (const w of words) { const k = C.ks(t, w.t0); if (k >= 0 && k < 2) pose = Math.max(pose, k === 0 ? 2 : 1); }
+  const sp = C.slap(t, 0.3, 3);
+  if (sp) C.piece(c, peixe, L.peixe[0] * W, L.peixe[1] * H - pose * 5 * S, { s: sp.s * L.peixe[2] * S, rot: [0, -0.04, -0.09][pose], sx: pose === 2 ? 1.03 : 1, lift: sp.lift, id: 31, t, ...C.boil(sp.k < 2 || pose > 0) });
+  for (const q of ASP.chips) { const s = C.slap(t, q.t0, 2); if (s) C.chip(c, q, t, s); }
+  C.faixa(c, t, tA, { x: L.fx[0] * W, y: L.fx[1] * H, rot: L.fx[2], w: (V ? 1.2 : 0.8) * W, h: afs * 1.5, fs: afs, fonte: 'Bebas', ls: 4, texto: '— ' + autor.toUpperCase(), tx: -(V ? W * 0.4 : W * 0.3), seed: 22 });
+  const ks2 = C.ks(t, tA + 0.3); if (ks2 >= 0 && ks2 < 8) C.scissors(c, L.fx[0] * W + (V ? 0.36 : 0.36) * W + Math.min(ks2, 3) * 20 * S, L.fx[1] * H - afs * 0.9, -0.3, ks2 % 2 ? 0.4 : 0.03, 0.7);
+  c.restore();
+});
+</script></body></html>

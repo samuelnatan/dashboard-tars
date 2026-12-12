@@ -1,1 +1,7 @@
 * text=auto eol=lf
+
+# Avisos legais do Motor MORPH ficam byte a byte como na origem (OCE-46)
+engine/motor-morph/LICENSE.md -text
+engine/motor-morph/LICENCAS.md -text
+engine/motor-morph/licencas/** -text
+engine/motor-morph/**/LICENSE* -text

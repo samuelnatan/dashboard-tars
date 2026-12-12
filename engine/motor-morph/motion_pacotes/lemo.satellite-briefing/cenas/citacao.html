@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Citação: o mapa contra a fotografia. A frase é a promessa: chega impressa num mapa de papel (mar em meio-tom azul,
+// linhas d'água, graticulado, serifa); depois uma barra de varredura arranca o papel e embaixo está o chão de verdade
+// em cinza — a frase continua, agora em branco sobre a imagem ("o nome sobrevive à página").
+// Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { W, H, V, DUR, C, F, g } = S;
+
+const texto = S.t('texto', ' '), autor = S.t('autor');
+const mx = V ? 70 : 130, larg = V ? W - 2 * mx - 40 : W - 2 * mx - 260;
+const q = S.bloco('“' + texto + '”', F.serif, larg, S.zE(V ? 66 : 70), S.zE(46), 5, 0);
+const za = S.zM(30), capQ = S.capR('SE', 600) * q.z, lh = q.z * 1.22;
+const hB = capQ + (q.L.length - 1) * lh + (autor ? 40 + za * 1.4 : 0);
+const cy = V ? H * .36 : H * .40, y0 = cy - hB / 2 + capQ, xq = V ? mx + 20 : mx + 110;
+const R = V ? [40, H * .12, W - 40, H * .60] : [70, 70, W - 70, H * .74];
+const TA = 3.1, TB = 4.2;
+const cam0 = { x: -6, y: 4, span: V ? 52 : 74, rot: .01 };
+const NAVY = '#13325a';
+// cartucho de papel atrás da frase: o azul do lago do mapa não pode passar por trás das letras azul-marinho
+const pw = Math.max(...q.L.map(l => S.tw(l, F.serif(q.z))), autor ? S.tw('— ' + autor, F.mono(za)) + 4 : 0) + 72, ph = hB + 48 + (autor ? 0 : q.z * .25);
+function cartucho(a) {
+  g.save(); g.globalAlpha = a; g.fillStyle = 'rgb(238,233,220)'; g.fillRect(xq - 36, y0 - capQ - 30, pw, ph);
+  g.strokeStyle = NAVY; g.globalAlpha = a * .55; g.lineWidth = 1.4; g.strokeRect(xq - 36 + 7, y0 - capQ - 30 + 7, pw - 14, ph - 14); g.restore();
+}
+
+function frase(cor, halo, a) {
+  q.L.forEach((l, i) => S.texto(l, xq, y0 + i * lh, F.serif(q.z), { cor, halo, a }));
+  if (autor) S.texto('— ' + autor, xq + 4, y0 + (q.L.length - 1) * lh + 40 + za * 1.1, F.mono(za), { cor, halo, a: a * S.ss(S.seg(tt0, .9, 1.3)) });
+}
+let tt0 = 0;
+await S.cena(tt => {
+  tt0 = tt;
+  const cam = { ...cam0, span: cam0.span * (1 - .04 * tt / DUR), rot: cam0.rot + tt * .006 };
+  // o papel entra de cima para baixo no começo (impressão) e é arrancado por uma varredura da esquerda para a direita
+  const imp = S.eo(S.seg(tt, 0, .5)), arr = S.eio(S.seg(tt, TA, TB));
+  const mapa = [R[0], R[1], R[2], R[1] + (R[3] - R[1]) * imp];
+  const mapaX = arr > 0 ? S.lerp(R[0] - 20, R[2] + 30, arr) : 0;
+  S.chao(tt, { ...cam, mapa, mapaX });
+  S.instrumentos(cam);
+  // borda da varredura: um brilho branco suave (nunca uma linha dura)
+  if (arr > 0 && arr < 1) { const gx = g.createLinearGradient(mapaX - 60, 0, mapaX + 6, 0); gx.addColorStop(0, 'rgba(255,255,255,0)'); gx.addColorStop(1, 'rgba(255,255,255,.35)'); g.fillStyle = gx; g.fillRect(mapaX - 60, R[1], 66, R[3] - R[1]); }
+  // moldura tracejada do mapa (a promessa é tracejada)
+  if (arr < 1) S.fio(() => { g.rect(Math.max(R[0], mapaX), R[1], R[2] - Math.max(R[0], mapaX), (R[3] - R[1]) * imp); }, { w: 1.4, tr: [12, 9], a: .9, cor: NAVY, halo: 0 });
+  const a = S.ss(S.seg(tt, .35, .75));
+  // parte do texto ainda no papel: tinta azul-marinho; parte já no chão: branco com halo
+  g.save(); g.beginPath(); g.rect(Math.max(0, mapaX), 0, W, H); g.clip(); cartucho(a); frase(NAVY, 0, a); g.restore();
+  if (mapaX > 0) { g.save(); g.beginPath(); g.rect(0, 0, mapaX, H); g.clip(); S.veu(xq - 60, y0 - capQ - 50, Math.min(mapaX, xq + larg + 200), y0 + hB, .35); frase(C.ink, 16, a); g.restore(); }
+});
+</script></body></html>

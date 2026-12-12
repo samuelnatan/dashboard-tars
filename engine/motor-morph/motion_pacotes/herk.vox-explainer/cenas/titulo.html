@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* abertura "markerbox": o título em caixas de marca-texto empilhadas, coladas tortas; nota da caneta do editor */
+  #bloco { position: absolute; left: 8.5%; top: 22%; font-size: calc(var(--u) * 150); }
+  #bloco .marca { display: table; margin-bottom: 0.16em; }
+  #recorte { left: 63%; top: 15%; width: 25%; height: 58%; }
+  #nota { position: absolute; font-size: calc(var(--u) * 64); color: var(--texto); max-width: 40%; }
+  html.vertical #bloco { left: 8%; top: 20%; }
+  html.vertical #recorte { left: 46%; top: 7%; width: 46%; height: 30%; }
+  html.vertical #nota { max-width: 78%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco">
+    <div class="recorte ferv" id="recorte"><div class="fita" style="left:34%;top:-2%;transform:rotate(-4deg)"></div></div>
+    <div id="bloco" class="manchete"></div>
+    <div id="nota" class="mao ferv"></div>
+  </div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root), bloco = document.getElementById("bloco"), nota = document.getElementById("nota");
+  const titulo = PX.t("titulo", "Título"), sub = PX.t("subtitulo", "");
+  const ls = VOX.linhas(titulo, titulo.length > 22 ? 3 : titulo.length > 9 ? 2 : 1);
+  const giros = [[-1.6, -0.6], [1.2, 0.5], [-0.8, -0.3]];
+  ls.forEach((l, i) => { const d = document.createElement("div"); d.className = "marca ferv" + (i % 2 ? " tinta-cheia" : ""); d.textContent = l; bloco.appendChild(d); });
+  // cabe na largura e na altura livres (16:9 até 75% da altura; 9:16 acima da faixa da legenda)
+  const larg = PX.W * (PX.vertical ? 0.84 : 0.52), alt = PX.H * (PX.vertical ? 0.26 : 0.5);
+  let tam = PX.u(PX.vertical ? 200 : 175); bloco.style.fontSize = tam + "px";
+  const mede = () => { const r = bloco.getBoundingClientRect(); return Math.max(...[...bloco.children].map(c => c.getBoundingClientRect().width)) <= larg && r.height <= alt; };
+  for (let i = 0; i < 60 && !mede(); i++) { tam *= 0.95; bloco.style.fontSize = tam + "px"; }
+  // nota da caneta embaixo, deslocada, com seta subindo até a última caixa
+  nota.textContent = sub;
+  // centra título + nota na área livre (16:9: 8%–75%; 9:16: 8%–60%)
+  { const hb = bloco.getBoundingClientRect().height, hn = sub ? PX.u(PX.vertical ? 200 : 170) : 0, a0 = PX.H * 0.08, a1 = PX.H * (PX.vertical ? 0.6 : 0.75);
+    bloco.style.top = Math.max(a0, a0 + (a1 - a0 - hb - hn) / 2) + "px"; }
+  const rb = VOX.rel(bloco, palco);
+  nota.style.left = (PX.vertical ? PX.W * 0.2 : rb.x + rb.w * 0.42) + "px";
+  nota.style.top = (rb.b + PX.u(PX.vertical ? 120 : 90)) + "px";
+  PX.caber(nota, PX.W * (PX.vertical ? 0.74 : 0.4), PX.H * (PX.vertical ? 0.1 : 0.16), 20);
+  const svg = VOX.tinta(palco), ult = VOX.rel(bloco.lastElementChild, palco), rn = VOX.rel(nota, palco);
+  const seta = sub ? VOX.seta(svg, [rn.x - PX.u(20), rn.cy], [Math.min(ult.r - PX.u(40), rn.x + PX.u(120)), ult.b + PX.u(16)], { curva: -0.3, semente: 11 }) : [];
+  const marcas = [...bloco.children];
+  marcas.forEach((m, i) => gsap.set(m, { skewX: giros[i % 3][0], rotation: giros[i % 3][1] }));
+
+  const tl = gsap.timeline({ paused: true });
+  VOX.grao(tl);
+  tl.from("#recorte", { autoAlpha: 0, x: PX.u(80), rotation: 10, duration: 0.5, ease: "back.out(1.8)" }, 0.1);
+  marcas.forEach((m, i) => tl.from(m, { autoAlpha: 0, scaleX: 0, transformOrigin: "left center", duration: 0.36, ease: "power3.out" }, 0.4 + i * 0.18));
+  // foco seletivo: o recorte do fundo desfoca quando o título chega
+  tl.to("#recorte", { filter: "blur(" + PX.u(6) + "px)", scale: 0.97, duration: 0.4, ease: "power2.out" }, 0.75 + ls.length * 0.18);
+  tl.from(nota, { autoAlpha: 0, y: PX.u(14), duration: 0.3, ease: "steps(4)" }, 1.15);
+  if (seta.length) { tl.from(seta[0], { drawSVG: "0%", duration: 0.45, ease: "power1.inOut" }, 1.3); tl.from(seta[1], { drawSVG: "0%", duration: 0.16 }, 1.75); }
+  // segura: a última caixa leva um "carimbo" de leve (pisca de escala em degraus)
+  tl.to(marcas[marcas.length - 1], { scale: 1.03, duration: 0.3, ease: "steps(3)", yoyo: true, repeat: 1 }, 2.4);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  VOX.filme(tl, VOX.camera(palco, { escala: 1.06, x: -14 }));
+});
+</script></body></html>

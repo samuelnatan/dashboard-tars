@@ -1,0 +1,4 @@
+{"tela": "estilos_extras",
+ "rotas": {"/estilos/kit": "src/telas/estilos_extras/KitEstilo.jsx", "/estilos/importar": "src/telas/estilos_extras/Importar.jsx"},
+ "arquivos": ["src/telas/estilos_extras/dados.js", "src/telas/estilos_extras/Topo.jsx", "src/telas/estilos_extras/KitEstilo.jsx", "src/telas/estilos_extras/Importar.jsx", "src/telas/estilos_extras/CriarEstilo.jsx", "src/telas/estilos_extras/ImportarCorpo.jsx", "src/telas/estilos_extras/importacao.js", "src/telas/estilos_extras/PersonagensAba.jsx", "src/telas/estilos_extras/PersonagensLista.jsx", "src/estilo/estilos-extras.css"],
+ "funcoes": {"turbo_kit_estilo": "em_breve", "es_estilo_novo_soltando_a_pasta": "feito", "turbo_personagens_3d": "em_breve"}}

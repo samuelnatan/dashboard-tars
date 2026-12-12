@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Rótulo sobre a filmagem: a mira estala com sobra sobre um ponto, a cruz se fecha, uma linha-guia fina cresce até o
+// rótulo (nome em sans, complemento em mono), tudo em branco de analista com halo escuro, sem caixa.
+// Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { W, H, V, DUR, C, F, g } = S;
+
+const titulo = S.t('titulo', ' '), sub = S.t('subtitulo');
+const P0 = V ? [W * .2, H * .40] : [W * .14, H * .56];
+const lx = V ? 90 : P0[0] + 150, base = V ? H * .615 : H * .745;
+const larg = W - lx - (V ? 80 : 200);
+const zt = S.bloco(titulo, F.sans6, larg, S.zS6(V ? 54 : 54), S.zS6(42), 2);
+const zs = sub ? S.bloco(sub.toUpperCase(), F.mono, larg, S.zM(32), S.zM(30), 2) : { z: 0, L: [] };
+const capT = S.capR('SA', 600) * zt.z, capS = S.capR('PM', 500) * zs.z;
+const hB = capT + (zt.L.length - 1) * zt.z * 1.12 + (zs.L.length ? 26 + capS + (zs.L.length - 1) * zs.z * 1.3 : 0);
+const yB = base - hB + capT;
+
+await S.cena(tt => {
+  const sai = 1 - S.ss(S.seg(tt, DUR - .4, DUR - .05));
+  const tr = S.back(S.seg(tt, .05, .38), 2.4), r = S.lerp(110, 44, tr) * (1 + .03 * Math.sin(tt * 2.2));
+  // anel tracejado que gira devagar: a marca nunca fica parada
+  S.fio(() => { g.arc(P0[0], P0[1], r * 1.6, 0, Math.PI * 2); }, { w: 1.2, a: .55 * S.seg(tt, .3, .6) * sai, tr: [6, 10], off: -tt * 14, halo: 2 });
+  S.mira(P0[0], P0[1], r, r, { a: S.seg(tt, .05, .15) * sai, len: 18 });
+  S.cruz(P0[0], P0[1], 16, S.seg(tt, .2, .4) * sai);
+  S.anel(P0[0], P0[1], 30, S.eo(S.seg(tt, .3, .7)), { w: 1.8, a: sai });
+  const u = S.eo(S.seg(tt, .45, .8)), a = S.ss(S.seg(tt, .6, .9)) * sai;
+  const fim = V ? [lx - 10, yB - capT - 30] : [lx - 18, yB - capT / 2];
+  S.fio(() => { g.moveTo(P0[0] + (V ? 0 : 30), P0[1] + (V ? 30 : 0)); g.lineTo(S.lerp(P0[0] + (V ? 0 : 30), fim[0], u), S.lerp(P0[1] + (V ? 30 : 0), fim[1], u)); }, { w: 1.4, a: sai });
+  zt.L.forEach((l, i) => S.texto(l, lx, yB + i * zt.z * 1.12, F.sans6(zt.z), { a, halo: 14 }));
+  const ys = yB + (zt.L.length - 1) * zt.z * 1.12 + 26 + capS;
+  zs.L.forEach((l, i) => S.texto(l, lx + 2, ys + i * zs.z * 1.3, F.mono(zs.z), { a: a * S.ss(S.seg(tt, .75, 1.0)), halo: 10, ls: 1 }));
+  S.fio(() => { g.moveTo(lx, ys + (zs.L.length - 1) * zs.z * 1.3 + 18); g.lineTo(lx + (larg * .5) * u, ys + (zs.L.length - 1) * zs.z * 1.3 + 18); }, { w: 1, a: a * .6, halo: 0 });
+});
+</script></body></html>

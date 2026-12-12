@@ -1,0 +1,10 @@
+requests==2.34.2
+pillow==13.0.0
+numpy==2.5.4
+imageio-ffmpeg==0.6.0
+yt-dlp[default]>=2026.10.26
+psutil==7.2.2
+soundfile==0.14.0
+pyloudnorm==0.2.0
+num2words==0.5.14
+pywebview==6.2.1

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Comparação: uma linha só desenha o horizonte e duas torres de régua (arquitetura não treme) com altura na proporção
+// dos valores; o topo de cada torre tem o arco do original. A caneta desacelera nos cantos; a câmera segue a ponta e
+// recua. A torre maior vira ouro (linha → superfície) com clarão; valores e nomes entram espaçados sobre as torres.
+import * as L from '/mg15.02-line-art/assets/linha.js';
+const { W, H, V, U, ctx, clamp, lerp, smooth } = L;
+
+L.iniciar(() => {
+  const tit = PX.t('titulo', ''), A = { nome: PX.t('a', ''), val: PX.t('valor_a', '') }, B = { nome: PX.t('b', ''), val: PX.t('valor_b', '') };
+  const nA = PX.numero(A.val), nB = PX.numero(B.val), mx = Math.max(nA ? nA.n : 1, nB ? nB.n : 1) || 1;
+  const hy = H * (V ? 0.6 : 0.76), alto = H * (V ? 0.27 : 0.36), bw = W * (V ? 0.26 : 0.13);
+  const cols = [{ ...A, f: nA ? Math.max(0.15, nA.n / mx) : 1, x: W * (V ? 0.27 : 0.3) }, { ...B, f: nB ? Math.max(0.15, nB.n / mx) : 1, x: W * (V ? 0.73 : 0.7) }];
+  const torre = (c) => { const xl = c.x - bw / 2, xr = c.x + bw / 2, top = hy - alto * c.f, ar = bw * 0.22;
+    return `L${xl},${hy} L${xl},${top} L${c.x - ar},${top} A${ar},${ar} 0 0 1 ${c.x + ar},${top} L${xr},${top} L${xr},${hy}`; };
+  cols.forEach((c) => { c.top = hy - alto * c.f; });
+  const pen = L.caneta([
+    { n: 'entra', a: 0.14, d: `M${-60 * U},${hy} L${cols[0].x - bw / 2 - 90 * U},${hy}` },
+    { n: 'ta', a: 0.03, d: torre(cols[0]) },
+    { n: 'meio', a: 0.14, d: `L${cols[1].x - bw / 2},${hy}` },
+    { n: 'tb', a: 0.03, d: torre(cols[1]).replace(/^L[^L]*/, '') },
+    { n: 'sai', a: 0.14, d: `L${W + 60 * U},${hy}` },
+  ], { chaves: [[0, 0], [1.25, 'ta>'], [1.4, 'ta>'], [2.55, 'tb>'], [2.9, 1]] });
+  const tA = pen.tempoDe(pen.fim.ta), tB = pen.tempoDe(pen.fim.tb);
+  const maior = cols[0].f >= cols[1].f ? 0 : 1, tOuro = Math.max(tA, tB) + 0.2;
+  cols.forEach((c, i) => {
+    c.fv = L.caber(c.val, { peso: 600, size: (V ? 110 : 140) * U, maxW: W * (V ? 0.44 : 0.32), linhas: 1 });
+    c.fn = L.caber(c.nome.toUpperCase(), { peso: 600, size: (V ? 52 : 44) * U, maxW: W * (V ? 0.44 : 0.3), linhas: 2, track: 0.2, lh: 1.35 });
+    c.t = i ? tB : tA;
+    c.poly = [[c.x - bw / 2, hy], [c.x - bw / 2, c.top], ...Array.from({ length: 17 }, (_, k) => { const a = Math.PI + (k / 16) * Math.PI, ar = bw * 0.22; return [c.x + Math.cos(a) * ar, c.top + Math.sin(a) * ar]; }), [c.x + bw / 2, c.top], [c.x + bw / 2, hy]];
+  });
+  const ftt = tit ? L.caber(tit.toUpperCase(), { peso: 600, size: (V ? 52 : 48) * U, maxW: W * 0.84, linhas: 2, track: 0.28, lh: 1.35 }) : null;
+
+  return (t) => {
+    const c = L.seguir(pen, Math.min(t, 2.9), { z0: 1.35, tSolta: [1.9, 3.0], lead: 0.12, sigma: 0.3 });
+    L.fundo(c, t);
+    { const cm = cols[maior], a = smooth(tOuro, tOuro + 0.5, t); L.ouro(c, cm.poly, 0.88 * a, { flash: 0.55 * Math.exp(-(((t - tOuro - 0.12) / 0.14) ** 2)) }); }
+    const lg = L.linhaInicio(); L.aplicar(lg, c); pen.desenhar(lg, t, c); L.linhaCompor();
+    L.ponta(c, pen.ponta(t), pen.ponta(t - 1 / 120), { vis: 1 - smooth(2.9, 3.3, t), t });
+    ctx.save(); L.aplicar(ctx, c);
+    cols.forEach((col) => { const ynome = col.top - bw * 0.22 - (V ? 0.03 : 0.035) * H - (col.fn.linhas.length - 1) * col.fn.lh, yval = ynome - col.fn.s * 1.35;
+      L.letreiro(ctx, col.fv, { x: col.x, y: yval, t0: col.t - 0.1, t, stag: 0.03, dur: 0.9 });
+      L.letreiro(ctx, col.fn, { x: col.x, y: ynome, t0: col.t + 0.1, t, stag: 0.015, dur: 0.9, cor: L.GOLD, alpha: 0.75 }); });
+    if (ftt) { const yt = H * (V ? 0.09 : 0.11); L.letreiro(ctx, ftt, { x: W / 2, y: yt, t0: 0.2, t, stag: 0.02, dur: 1 });
+      L.fios(ctx, c, { cx: W / 2, y: yt - ftt.s * 0.33, meio: ftt.larg / 2 + ftt.s, comp: 46 * U, t0: 0.9, t1: 1.5, t }); }
+    ctx.restore();
+    L.acabamento(t);
+  };
+});
+</script></body></html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.cinematic/assets/cine.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.cinematic/assets/cine.js"></script>
+<style>
+  /* linha do tempo em profundidade de campo: os marcos ficam desfocados e a lente "puxa o foco" de um para o outro
+     (power3.inOut) enquanto um ponto de luz dourado corre pelo fio e a câmera faz um travelling lento */
+  #k { font-size: calc(var(--u) * 47); }
+  #trilho { position: absolute; inset: 0; }
+  #fio { position: absolute; background: #3a3a3a; }
+  .marco { position: absolute; text-align: center; }
+  .marco .ano { font-size: 1em; font-variant-numeric: lining-nums; white-space: nowrap; }
+  .marco .tx { font-size: calc(var(--u) * 47); margin-top: .9em; letter-spacing: .02em; line-height: 1.4; }
+  html.vertical .marco { text-align: left; }
+  #luz { position: absolute; width: calc(var(--u) * 120); height: calc(var(--u) * 120); margin: calc(var(--u) * -60) 0 0 calc(var(--u) * -60); border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 246, 220, 1) 0 6%, rgba(212, 168, 83, .55) 14%, transparent 62%); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="cam">
+  <div class="centro credito" id="k"></div>
+  <div id="trilho"><div id="fio"></div><div id="luz"></div></div>
+</div></div>
+<script>
+CN.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const raiz = getComputedStyle(document.documentElement), C = n => raiz.getPropertyValue(n).trim();
+  const k = $("k"), tr = $("trilho"), fio = $("fio");
+  k.textContent = PX.t("titulo", "");
+  PX.caber(k, W * 0.86, PX.u(90), PX.u(16));
+  k.style.top = H * (V ? 0.1 : 0.17) + "px";
+  const itens = PX.lista("itens").slice(0, 4).map(x => typeof x === "object" ? x : { data: String(x), texto: "" }), n = itens.length;
+  const els = itens.map(it => {
+    const d = document.createElement("div"); d.className = "marco";
+    d.innerHTML = '<div class="serifa ano"></div><div class="corpo tx"></div>';
+    d.querySelector(".ano").textContent = it.data; d.querySelector(".tx").textContent = it.texto;
+    tr.appendChild(d); return d;
+  });
+  const pos = [];
+  if (!V) {
+    const y = H * 0.47, col = W * 0.82 / n;
+    Object.assign(fio.style, { left: W * 0.06 + "px", width: W * 0.88 + "px", top: y + "px", height: "1px" });
+    els.forEach((d, i) => {
+      const cx = W * 0.09 + col * (i + 0.5);
+      d.style.width = (col - PX.u(30)) + "px"; d.style.fontSize = PX.u(130) + "px";
+      PX.caber(d.querySelector(".ano"), col - PX.u(30), H * 0.2);
+      d.style.left = (cx - (col - PX.u(30)) / 2) + "px";
+      const ano = d.querySelector(".ano");
+      d.style.top = (y - ano.offsetHeight - PX.u(18)) + "px";
+      d.querySelector(".tx").style.marginTop = PX.u(46) + "px";
+      pos.push({ x: cx, y });
+    });
+  } else {
+    const x = W * 0.12, y0 = H * 0.17, passo = (H * 0.6 - y0) / n;
+    Object.assign(fio.style, { left: x + "px", width: "1px", top: y0 - PX.u(30) + "px", height: (passo * n) + "px" });
+    els.forEach((d, i) => {
+      d.style.width = W * 0.78 + "px"; d.style.fontSize = PX.u(100) + "px";
+      PX.caber(d.querySelector(".ano"), W * 0.74, passo * 0.5);
+      Object.assign(d.style, { left: (x + PX.u(50)) + "px", top: (y0 + i * passo) + "px" });
+      pos.push({ x, y: y0 + i * passo + d.querySelector(".ano").offsetHeight * 0.55 });
+    });
+  }
+  const luz = $("luz");
+  gsap.set(luz, { left: pos[0].x, top: pos[0].y, opacity: 0 });
+  const borra = PX.u(7);
+  gsap.set(els, { opacity: 0.32, filter: `blur(${borra}px)` });
+
+  const tl = gsap.timeline({ paused: true });
+  CN.atmosfera(tl, { halo: false });
+  tl.fromTo(k, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power3.out" }, 0.1);
+  tl.fromTo(fio, V ? { scaleY: 0, transformOrigin: "50% 0" } : { scaleX: 0, transformOrigin: "0 50%" }, V ? { scaleY: 1, duration: 1.4, ease: "power3.inOut" } : { scaleX: 1, duration: 1.4, ease: "power3.inOut" }, 0.05);
+  tl.fromTo(els, { opacity: 0 }, { opacity: 0.32, duration: 0.8, ease: "power2.out", stagger: 0.08 }, 0.2);
+  tl.to(luz, { opacity: 1, duration: 0.5, ease: "power2.out" }, 0.35);
+  // puxada de foco: cada marco fica nítido e claro; o anterior volta ao desfoque
+  const ini = 0.45, passo = (PX.dur - 0.8 - ini) / n;
+  els.forEach((d, i) => {
+    const t0 = ini + i * passo;
+    tl.to(d, { opacity: 1, filter: "blur(0px)", duration: 0.6, ease: "power3.inOut" }, t0);
+    tl.to(d.querySelector(".ano"), { color: C("--acento"), duration: 0.6, ease: "power3.inOut" }, t0);
+    tl.to(luz, { left: pos[i].x, top: pos[i].y, duration: 0.6, ease: "power3.inOut" }, t0);
+    if (i < n - 1) {
+      tl.to(d, { opacity: 0.45, filter: `blur(${borra * 0.45}px)`, duration: 0.6, ease: "power3.inOut" }, t0 + passo);
+      tl.to(d.querySelector(".ano"), { color: C("--texto"), duration: 0.6, ease: "power3.inOut" }, t0 + passo);
+    }
+  });
+  tl.fromTo(tr, V ? { y: PX.u(30) } : { x: PX.u(50) }, V ? { y: -PX.u(30), duration: PX.dur, ease: "power3.inOut" } : { x: -PX.u(50), duration: PX.dur, ease: "power3.inOut" }, 0);
+  CN.fim(tl);
+});
+</script></body></html>

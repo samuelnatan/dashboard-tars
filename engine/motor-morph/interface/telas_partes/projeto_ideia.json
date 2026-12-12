@@ -1,0 +1,39 @@
+{
+ "tela": "projeto_ideia",
+ "rotas": {
+  "/novo/longo": "src/telas/projeto/NovoLongo.jsx",
+  "/p/:id/ideia": "src/telas/projeto/Ideia.jsx",
+  "/p/:id": "src/telas/projeto/Abrir.jsx"
+ },
+ "arquivos": [
+  "src/casco/Projeto.jsx",
+  "src/casco/ProjetoMenu.jsx",
+  "src/casco/JanelaIaParou.jsx",
+  "src/estilo/projeto.css",
+  "src/telas/projeto/Abrir.jsx",
+  "src/telas/projeto/CamposIdeia.jsx",
+  "src/telas/projeto/FormatoJeito.jsx",
+  "src/telas/projeto/Ideia.jsx",
+  "src/telas/projeto/NovoLongo.jsx",
+  "src/telas/projeto/ResumoPlano.jsx",
+  "src/telas/projeto/Segmentos.jsx",
+  "src/telas/projeto/comum.js",
+  "src/telas/projeto/dados.js"
+ ],
+ "funcoes": {
+  "nv_tema": "feito",
+  "nv_angulo_publico_tom": "feito",
+  "nv_idioma": "feito",
+  "nv_texto_capa": "feito",
+  "nv_tipo_video": "feito",
+  "nv_canal": "feito",
+  "etapas_longo": "feito",
+  "aviso_sem_musica": "feito",
+  "aviso_sem_login_imagens": "feito",
+  "pr_abas_projeto": "feito",
+  "pr_avisos_dobrados": "feito",
+  "aviso_antes_de_produzir_sem_ia": "feito",
+  "erro_botao_continuar": "feito",
+  "pr_janela_ia_parou": "feito"
+ }
+}

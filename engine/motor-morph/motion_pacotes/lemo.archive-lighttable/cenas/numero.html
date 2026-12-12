@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.archive-lighttable/assets/fonts.css">
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#0d0e10}html.alpha,html.alpha body{background:transparent}</style>
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+<script src="/_comum/motor_morph.js"></script>
+</head><body>
+<script type="module">
+// Número: "a linha acende". A lupa pousa numa folha datilografada do acervo; dentro da lente a câmera percorre a linha,
+// o papel em volta escurece e só a linha do valor clareia da esquerda para a direita; um sublinhado laranja corre embaixo
+// do número, um anel o marca e o número sai da folha numa placa de leitura (rótulo em cima, valor em mono laranja que
+// conta, fonte embaixo). Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
+import { caixa, ov, W, H, V, K, LIM, DUR, t, ORANGE, INK, objeto, camera, mergulho, cena, w2s, int2s, anel, ponto, linha, placa, texto, caberFonte, quebrar, wipe, F, seg, eio, eo, ss, lerp, lerp2 } from '/lemo.archive-lighttable/assets/mesa.js';
+
+const valor = t('valor'), rotulo = t('rotulo'), num = PX.numero(valor);
+const D = [1800, 1200], DW = 1400, DH = 1000;
+let DOC = null, LINHAS = [], iv = 0, pw, vs, ls, ph, px, py;   // medidas feitas depois que as fontes carregam
+const cam = camera(V ? [[0, [2050, 1500], .7, -1.5], [1.0, [1720, 1260], .82, .5], [DUR, [1700, 1250], .86, .8]]
+  : [[0, [2300, 1450], .5, -1.2], [1.0, [1820, 1180], .6, .4], [DUR, [1800, 1170], .63, .8]]);
+let dv = null;
+const T0 = 1.6, T1 = 2.4;
+function preparar() {
+  const assunto = quebrar('ASSUNTO: ' + rotulo.toUpperCase(), '500 34px PM', DW * .82);
+  LINHAS = ['REF. AR-0412 · CAIXA 7 · FOLHA 14', ...assunto.slice(0, 2), '', 'VALOR ANOTADO ....... ' + valor, '', 'CONFERIDO COM O ORIGINAL.'];
+  iv = LINHAS.indexOf('VALOR ANOTADO ....... ' + valor);
+  pw = V ? W * .84 : W * .36; vs = caberFonte(valor, F.mono, 118 * K, pw - 56 * K); ls = quebrar(rotulo, F.sans(42 * K), pw - 56 * K).slice(0, 2);
+  ph = 60 * K + ls.length * 52 * K + vs * 1.1 + 50 * K; px = V ? (W - pw) / 2 : W - pw - W * .05; py = V ? H * .14 : H * .1;
+  DOC = objeto({ tipo: 'folha', c: D, r: 0, w: DW, h: DH, linhas: LINHAS, tam: 34, id: 'AR-0412', sem: 31, cabecalho: 'REGISTRO DE MEDIÇÕES', lapis: 'conferido — 2ª via' });
+  objeto({ tipo: 'ficha', c: [700, 900], r: -9, w: 720, h: 440, linhas: ['AR-0411', 'MEDIÇÕES, 1ª VIA'], sem: 5 });
+  objeto({ tipo: 'placa', c: [2950, 1750], r: 7, w: 900, h: 650, id: 'AR-0413', sem: 8 });
+  const b = DOC.linhasW[iv];
+  const ini = [b[0] + 140, (b[1] + b[3]) / 2], fim = [b[2] - 60, (b[1] + b[3]) / 2];
+  dv = mergulho(cam, ini, 1.0, DUR + 1, [[1.5, 1.45], [T1, 1.55], [DUR, 1.6]], [[1.5, ini], [T1, fim], [DUR, [fim[0] + 10, fim[1]]]]);
+  CENA.mergulho = dv;
+}
+const CENA = {
+  cam, mergulho: null, mesa: preparar,
+  banda: q => DOC ? { box: DOC.linhasW[iv], p: eio(seg(q, T0, T1)), dim: ss(seg(q, 1.3, 1.9)), doc: caixa(DOC) } : null,
+  marcas: (q, st) => {
+    if (!DOC || !st.on) return;
+    const b = DOC.linhasW[iv], y = b[3] + 8;
+    // sublinhado e anel no valor (dentro da lente)
+    const xv = b[0] + (b[2] - b[0]) * ((LINHAS[iv].length - valor.length) / LINHAS[iv].length);
+    const u = eio(seg(q, T1 - .1, T1 + .4));
+    if (u > 0) linha(int2s([xv, y], st), int2s([lerp(xv, b[2], u), y], st), 1, ORANGE, 3);
+    const pv = int2s([(xv + b[2]) / 2, (b[1] + b[3]) / 2], st), rr = (b[2] - xv) * st.S * .62;
+    const kr = eo(seg(q, T1 + .2, T1 + .65));
+    if (kr > 0) anel(pv, rr, kr, 3);
+    // a leitura sai para a placa
+    const k = eo(seg(q, T1 + .45, T1 + 1.0));
+    if (k > 0) {
+      const alvo = [V ? px + pw / 2 : px - 8 * K, V ? py + ph + 8 * K : py + ph * .55];
+      const de = [pv[0] + rr * .7, pv[1] - rr * .7];
+      linha(de, alvo, k, ORANGE, 2);
+      if (k > .3) {
+        ov.save(); wipe(px - 4 * K, py - 4 * K, pw + 8 * K, ph + 8 * K, eo(seg(k, .3, 1)));
+        placa(px, py, pw, ph, 1.15);
+        ls.forEach((l, i) => texto(l, px + 28 * K, py + 52 * K + i * 52 * K, F.sans(42 * K), 'rgba(250,250,247,0.95)'));
+        const c = eo(seg(q, T1 + .6, T1 + 1.6));
+        texto(num && c < 1 ? PX.formatar(num.n * c, num) : valor, px + 24 * K, py + 52 * K + ls.length * 52 * K + vs * .95, F.mono(vs), ORANGE);
+        texto('AR-0412 · FOLHA 14 · LINHA ' + (iv + 1), px + 28 * K, py + ph - 20 * K, F.mono4(18 * K), 'rgba(250,250,247,0.6)');
+        ov.restore();
+      }
+    }
+  },
+};
+await cena(CENA);
+</script></body></html>

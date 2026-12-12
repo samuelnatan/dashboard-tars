@@ -1,0 +1,88 @@
+{
+ "_sobre": "Nome e descrição de exibição dos estilos de motion (o que o cliente vê). O id interno não muda. Sem marca, pessoa nem canal (achado T003 do beta tester, 10/11).",
+ "familias": {
+  "lemo": "Coleção Narrativa",
+  "mg15": "Coleção Motion Design",
+  "code2mp4": "Coleção Visual",
+  "hyperframes": "Coleção Gráficos",
+  "herk": "Coleção Editorial",
+  "mimico": "Mímico",
+  "motor_morph": "MOTOR MORPH",
+  "pessoal": "Pessoal",
+  "minhas": "Minhas versões"
+ },
+ "estilos": {
+  "mg15.02-line-art": [
+   "Desenho em linha",
+   "Traços contínuos com poucos tons e bastante espaço vazio."
+  ],
+  "mg15.06-collage": [
+   "Colagem e recortes",
+   "Fotos recortadas, papel e composição editorial em camadas."
+  ],
+  "mg15.12-aurora-glass": [
+   "Aurora e Glassmorfismo",
+   "Luzes difusas em movimento lento, com painéis de vidro translúcido."
+  ],
+  "code2mp4.brutalist": [
+   "Brutalista",
+   "Contraste forte, blocos grandes, tipografia marcante e movimento direto."
+  ],
+  "code2mp4.cinematic": [
+   "Cinematográfico",
+   "Atmosfera escura, profundidade, luz e entradas com construção dramática."
+  ],
+  "code2mp4.editorial": [
+   "Editorial",
+   "Hierarquia de texto, alinhamento e composição de publicação editorial."
+  ],
+  "code2mp4.orbital": [
+   "Orbital",
+   "Organização circular e movimentos coordenados em torno de um foco."
+  ],
+  "code2mp4.organic": [
+   "Orgânico",
+   "Formas e movimentos fluidos com composição natural."
+  ],
+  "code2mp4.tech": [
+   "Tecnológico",
+   "Grade, informação e aparência técnica com leitura clara."
+  ],
+  "code2mp4.warm-soft": [
+   "Quente e suave",
+   "Tons acolhedores, cartões suaves e movimento calmo."
+  ],
+  "lemo.archive-lighttable": [
+   "Mesa de luz de arquivo",
+   "Negativos antigos e documentos sob a lupa, numa mesa de luz de arquivo."
+  ],
+  "lemo.kino-montage": [
+   "Montagem construtivista",
+   "Recortes de foto e texto em diagonal, como cartaz soviético antigo."
+  ],
+  "lemo.satellite-briefing": [
+   "Briefing por satélite",
+   "Mapa e imagem de satélite que mostram a mudança de um lugar."
+  ],
+  "hyperframes.vignelli": [
+   "Tipografia com vermelho",
+   "Letras grandes e fortes com detalhes em vermelho."
+  ],
+  "hyperframes.warm-grain": [
+   "Creme com grão",
+   "Fundo creme quente com textura de filme."
+  ],
+  "herk.vox-explainer": [
+   "Explicativo de papel",
+   "Papel, recortes, tipografia editorial e marca-texto; cartões que se adaptam ao conteúdo."
+  ],
+  "motor_morph.arquivo": [
+   "Dossiê de Mesa",
+   "Folhas, etiquetas e fotos que pousam sobre a mesa, texto de máquina de escrever, carimbo e número em serifa dourada."
+  ],
+  "motor_morph.webdoc": [
+   "Documentário Noir",
+   "Fundo carvão com grão de projetor, texto datilografado, tarjas que levantam e número circulado à caneta."
+  ]
+ }
+}

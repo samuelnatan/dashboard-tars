@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<script>window.MOTOR MORPH = Object.assign(window.MOTOR MORPH || {}, { dur: 2.0, alpha: true }); document.documentElement.classList.add("alpha");</script>
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent}</style>
+</head><body>
+<script type="module">
+// Moldura da edição (laço de 2 s, tudo "em dois": a mão muda a cada 2 quadros = 15 por segundo): a foto vira UM RECORTE colado
+// na mesa do editor. O cartão põe a imagem (meio-tom, contorno de adesivo laranja) sobre papel #EFE9DC; esta moldura desenha
+// a mesa nas margens: grade de construção, grão de papel que ferve, etiqueta laranja de recorte "ARQUIVO", caixa de marca-texto azul,
+// e a CANETA DO EDITOR em vermelho (seta, círculo e bilhete em Caveat) tremida a cada passo. O meio fica vazio.
+// Técnica: herk-edit-kit · style-library/01-vox-explainer (MIT, nateherkai). Fontes Archivo e Caveat (SIL OFL).
+const P = window.MOTOR MORPH, W = P.largura || 1920, H = P.altura || 1080, V = H > W, k = V ? 1.12 : 1;
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh'; document.body.appendChild(cv);
+const g = cv.getContext('2d');
+for (const [n, f] of [['ArchivoV', 'Archivo-700.ttf'], ['CaveatV', 'Caveat-700.ttf']]) { const ff = new FontFace(n, `url(/herk.vox-explainer/assets/${f})`); await ff.load(); document.fonts.add(ff); }
+const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+const INK = '#17130E', RED = '#E23B2E', AZ = '#37BDF8';
+// caixa que o cartão ocupa (com a inclinação): nada é desenhado aí, só nas margens
+const bx = V ? 0.745 : 0.735, by = V ? 0.7 : 0.82, cx0 = W * (1 - bx) / 2, cy0 = H * (1 - by) / 2;
+window.DUR = 2.0;
+window.render = async tt => {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  const q = Math.floor(tt * 15) % 30, R = mulberry(900 + q), j = (a = 1) => (R() - .5) * 2 * a * k;
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(cx0 + W * bx, cy0, -W * bx, H * by); g.clip('evenodd');
+  // grade de construção
+  g.strokeStyle = 'rgba(23,19,14,.075)'; g.lineWidth = 1.2; const e = 64 * k; g.beginPath();
+  for (let x = e / 2; x < W; x += e) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = e / 2; y < H; y += e) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+  // grão de papel que ferve a cada passo
+  g.fillStyle = 'rgba(23,19,14,.34)'; for (let i = 0; i < 420; i++) g.fillRect(R() * W, R() * H, 1 + R() * 2, 1 + R() * 1.6);
+  g.fillStyle = 'rgba(255,255,255,.3)'; for (let i = 0; i < 200; i++) g.fillRect(R() * W, R() * H, 1 + R() * 2.4, 1 + R() * 1.4);
+  g.restore();
+  // linha à mão: pontos com tremor novo a cada passo
+  const mao = (pts, w, cor, fecha) => { g.strokeStyle = cor; g.lineWidth = w * k; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + j(2.2), y + j(2.2)) : g.moveTo(x + j(2.2), y + j(2.2))); if (fecha) g.closePath(); g.stroke(); };
+  const bez = (a, b, c2, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c2[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c2[1]]; });
+  // etiqueta laranja de recorte "ARQUIVO" (levemente torta, com a mesma inclinação do recorte)
+  const tx = V ? 56 : 62, ty = V ? 120 : 96;
+  g.save(); g.translate(tx + j(1.2), ty + j(1.2)); g.rotate(-.035); g.fillStyle = '#F26A1B'; g.fillRect(0, 0, 214 * k, 52 * k); g.strokeStyle = INK; g.lineWidth = 3 * k; g.strokeRect(0, 0, 214 * k, 52 * k);
+  g.fillStyle = INK; g.font = `700 ${25 * k}px ArchivoV`; g.letterSpacing = `${4 * k}px`; g.textBaseline = 'middle'; g.fillText('ARQUIVO', 22 * k, 28 * k); g.restore();
+  // caixa de marca-texto azul (a cor-assinatura) com a ficha da figura
+  const fx = V ? W - 236 * k : W - 258 * k, fy = V ? H - 142 * k : H - 112 * k;
+  g.save(); g.translate(fx + j(1.2), fy + j(1.2)); g.rotate(.03); g.fillStyle = AZ; g.fillRect(0, 0, 190 * k, 50 * k);
+  g.fillStyle = INK; g.font = `700 ${23 * k}px ArchivoV`; g.letterSpacing = `${3.5 * k}px`; g.textBaseline = 'middle'; g.fillText('FIG. 01', 22 * k, 27 * k); g.restore();
+  // caneta vermelha: seta curva apontando para o recorte, bilhete em Caveat e um círculo
+  const ax = V ? [[72, H - 150], [74, H - 228], [190, H - 292]] : [[78, H * .84], [64, H * .72], [200, H * .66]];
+  mao(bez(ax[0], ax[1], ax[2]), 6, RED); const [hx, hy] = ax[2], ang = Math.atan2(ax[2][1] - ax[1][1], ax[2][0] - ax[1][0]);
+  mao([[hx - Math.cos(ang - .5) * 34 * k, hy - Math.sin(ang - .5) * 34 * k], [hx, hy], [hx - Math.cos(ang + .5) * 34 * k, hy - Math.sin(ang + .5) * 34 * k]], 6, RED);
+  g.save(); g.translate((V ? 64 : 40) + j(1), (V ? H - 98 : H * .895) + j(1)); g.rotate(-.1); g.fillStyle = RED; g.font = `700 ${54 * k}px CaveatV`; g.textBaseline = 'middle'; g.fillText('olha isso', 0, 0); g.restore();
+  // círculo de caneta no canto de cima à direita do recorte (o canto muda ~25 px com a inclinação, o círculo cobre os dois)
+  const bwv = Math.floor(W * .022), ox = W / 2 + (W * .66 + 2 * bwv) / 2, oy = H / 2 - (H * .66 + 2 * bwv) / 2, rr = 64 * k;
+  mao(Array.from({ length: 36 }, (_, i) => { const a = -1.4 + i / 35 * 7.4, r = rr * (1 + .035 * Math.sin(i * .7) + (i / 35) * .12); return [ox + Math.cos(a) * r * 1.1, oy + Math.sin(a) * r * .92]; }), 5.5, RED);
+};
+await window.render(0); window.READY = true;
+</script></body></html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.warm-soft/assets/quente.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.warm-soft/assets/quente.js"></script>
+<style>
+  #c { display: flex; align-items: center; gap: calc(var(--u) * 56); padding: calc(var(--u) * 56) calc(var(--u) * 72); }
+  html.vertical #c { flex-direction: column; text-align: center; gap: calc(var(--u) * 34); }
+  #anel { flex: none; overflow: visible; }
+  #v { font-size: calc(var(--u) * 170); white-space: nowrap; line-height: 1; color: var(--acento); display: inline-block; transform-origin: 0% 60%; }
+  html.vertical #v { transform-origin: 50% 60%; }
+  #r { font-size: calc(var(--u) * 47); margin-top: calc(var(--u) * 18); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="cena">
+    <div class="cartao" id="c">
+      <svg id="anel"></svg>
+      <div id="col"><div class="titulo" id="v"></div><div class="corpo fraco" id="r"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  Q.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const c = document.getElementById("c"), v = document.getElementById("v"), r = document.getElementById("r"), col = document.getElementById("col");
+    const valor = String(PX.t("valor", "0"));
+    v.textContent = valor;
+    r.textContent = PX.t("rotulo", "");
+    const D = PX.u(V ? 250 : 270), larT = V ? W * 0.74 : W * 0.66 - D - PX.u(200);
+    col.style.maxWidth = larT + "px";
+    PX.caber(v, larT, H * (V ? 0.1 : 0.2), 24);
+    PX.caber(r, larT, H * (V ? 0.1 : 0.14), 12);
+    v.style.minWidth = v.offsetWidth + "px";
+    // anel de progresso: trilha clara e arco sálvia de ponta redonda; % fecha no valor, outros números fecham o anel
+    const NS = "http://www.w3.org/2000/svg", s = document.getElementById("anel"), mk = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); s.appendChild(e); return e; };
+    s.setAttribute("width", D); s.setAttribute("height", D);
+    const R = D / 2 - PX.u(16), sw = PX.u(26);
+    mk("circle", { cx: D / 2, cy: D / 2, r: R, fill: "none", stroke: Q.cor("fundo2"), "stroke-width": sw });
+    const arco = mk("circle", { cx: D / 2, cy: D / 2, r: R, fill: "none", stroke: Q.cor("extra1"), "stroke-width": sw, "stroke-linecap": "round", transform: `rotate(-90 ${D / 2} ${D / 2})` });
+    const miolo = mk("circle", { cx: D / 2, cy: D / 2, r: PX.u(34), fill: Q.cor("acento") });
+    const pct = valor.match(/(\d+(?:[.,]\d+)?)\s*%/), fim = pct ? Math.min(100, parseFloat(pct[1].replace(",", "."))) : 100;
+    c.style.left = W / 2 - c.offsetWidth / 2 + "px";
+    c.style.top = H * (V ? 0.35 : 0.45) - c.offsetHeight / 2 + "px";
+
+    const tl = gsap.timeline({ paused: true });
+    Q.fundo(tl, 11);
+    Q.varrer(tl, 0);
+    Q.chegar(tl, "#cena", 0);
+    Q.cartoes(tl, [c], 0.1);
+    tl.fromTo(arco, { drawSVG: "0%" }, { drawSVG: fim * 0.999 + "%", duration: 1.5, ease: "power2.out" }, 0.4);
+    gsap.set(miolo, { transformOrigin: "50% 50%" });
+    Q.estalo(tl, [miolo], 0.5);
+    Q.subir(tl, [v], 0.35, 0);
+    PX.contar(tl, v, valor, 0.4, 1.5, "power2.out");
+    Q.subir(tl, [r], 0.6, 0, 20, 0.5);
+    Q.enfase(tl, v, 1.95);
+    // respiração do miolo e leve deriva do cartão
+    tl.to(miolo, { scale: 0.86, duration: Math.max(0.4, (PX.dur - 2.0) / 2), ease: "sine.inOut", yoyo: true, repeat: 1 }, 1.5);
+    tl.to(c, { y: -PX.u(8), duration: PX.dur - 1.0, ease: "sine.inOut" }, 0.6);
+    Q.sair(tl, "#cena");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

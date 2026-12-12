@@ -1,0 +1,16 @@
+# Python da placa (runtime/venv_gpu). O PyTorch fica no Python base (um só para os dois ambientes).
+# Versões iguais às que rodam no MOTOR MORPH de referência (RX 7600).
+transformers==4.57.3
+tokenizers==0.22.2
+accelerate==1.15.0
+huggingface_hub==0.36.2
+hf_xet  # download mais rápido dos modelos do Hugging Face
+safetensors==0.8.0
+sentencepiece==0.2.2
+protobuf==7.36.2
+easyocr==1.7.2
+opencv-python==5.0.0.93
+scikit-image
+scipy
+pillow
+# facenet-pytorch==2.6.0 vai à parte com --no-deps (ele pede um torch antigo; o código só usa as redes do MTCNN)

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.vignelli/assets/vignelli.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.vignelli/assets/vignelli.js"></script>
+<style>
+  /* a assinatura do fim do original: palavra pesada com espaçamento largo e o sublinhado vermelho que corre da esquerda */
+  #bloco { position: absolute; display: flex; flex-direction: column; align-items: center; }
+  #t { font-weight: 900; text-transform: uppercase; letter-spacing: 0.16em; font-size: calc(var(--u) * 110); white-space: nowrap; line-height: 1; padding-left: 0.16em; }
+  #sub { height: calc(var(--u) * 14); background: var(--acento); transform-origin: 0% 50%; margin-top: calc(var(--u) * 22); align-self: stretch; }
+  #s { font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; font-size: calc(var(--u) * 42); margin-top: calc(var(--u) * 34); white-space: nowrap; padding-left: 0.2em; }
+  html.vertical #s { font-size: calc(var(--u) * 48); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="coluna-vermelha" id="cv"></div>
+  <div id="bloco"><div id="t"></div><div id="sub"></div><div id="s"></div></div>
+</div>
+<script>
+  PX.cores();
+  VG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical, col = VG.col, m = VG.m;
+    const t = document.getElementById("t"), s = document.getElementById("s"), b = document.getElementById("bloco");
+    t.textContent = PX.t("titulo", "");
+    s.textContent = PX.t("subtitulo", "");
+    if (!s.textContent) s.style.display = "none";
+    PX.caber(t, W - m * 2, H * 0.14);
+    PX.caber(s, W - m * 2, H * 0.05);
+    const r = b.getBoundingClientRect();
+    gsap.set(b, { x: (W - r.width) / 2, y: (V ? H * 0.34 : H * 0.42) - r.height / 2 });
+    // coluna vermelha de uma coluna no lado esquerdo, encostada na borda
+    VG.pos(document.getElementById("cv"), 0, 0, u(16));
+
+    const tl = gsap.timeline({ paused: true });
+    VG.cortina(tl, 0, true);
+    tl.from(t, { y: u(30), opacity: 0, duration: 0.6, ease: "expo.out" }, 0.3);
+    tl.from("#sub", { scaleX: 0, duration: 0.8, ease: "expo.out" }, 0.5);
+    tl.from(s, { y: u(20), opacity: 0, duration: 0.6, ease: "expo.out" }, 0.7);
+    tl.from("#cv", { scaleY: 0, transformOrigin: "50% 0%", duration: 0.8, ease: "expo.out" }, 0.2);
+    // o espaçamento das letras abre devagar (deriva linear)
+    tl.to(t, { letterSpacing: "0.18em", duration: PX.dur - 1.5, ease: "none" }, 1.0);
+    VG.cortina(tl, PX.dur - 0.42, false, 0.22);
+    tl.set([b, "#cv"], { autoAlpha: 0 }, PX.dur - 0.22);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

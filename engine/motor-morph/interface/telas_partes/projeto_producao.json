@@ -1,0 +1,15 @@
+{"tela": "projeto_producao",
+ "rotas": {"/p/:id/producao": "src/telas/projeto/Producao.jsx", "/p/:id/previa": "src/telas/projeto/Previa.jsx"},
+ "arquivos": ["src/telas/projeto/Producao.jsx", "src/telas/projeto/Previa.jsx", "src/telas/projeto/dadosProducao.js", "src/telas/projeto/PdPecas.jsx",
+  "src/telas/projeto/PdPlayer.jsx", "src/telas/projeto/PdEtapas.jsx", "src/telas/projeto/PdBloco.jsx", "src/telas/projeto/PdLado.jsx",
+  "src/telas/projeto/PdLinha.jsx", "src/telas/projeto/PdJanelas.jsx", "src/estilo/projeto-producao.css"],
+ "funcoes": {
+  "pr_previa_10s": "feito", "pr_andamento_do_bloco": "feito", "pr_aprovar_bloco": "feito", "pr_storyboard": "feito", "pr_refazer_trecho": "feito", "pr_corrigir_bloco": "feito",
+  "pr_trocar_cena": "feito", "pd_pedido_cena": "feito","pr_pausar": "feito", "pr_zoom": "feito", "pr_conferir": "feito", "pr_revisao_auto": "feito", "pr_mapa": "feito", "atraso_por_tipo_de_etapa": "feito",
+  "pr_legendas": "feito", "pr_revisor_visual": "feito", "pr_revisor_sem_resposta_nao_aprova": "feito","pr_linha_atalho": "feito", "conferencia_antes_produzir": "feito", "pr_criar_video_completo": "feito",
+  "pr_flow_prompts": "ponte", "pr_modo_apos_revisao": "ponte", "pr_comentario_trecho": "ponte", "pr_buscar_materiais": "ponte", "pr_modo_busca": "ponte",
+  "pr_criterios_cena": "ponte", "pr_previa_cena": "ponte", "pr_estimar_creditos": "ponte",
+  "pr_storyboard_tela": "ponte", "pr_legendas_tela": "ponte", "prod_conferencia_automatica": "em_breve", "auto_licoes_da_producao": "em_breve",
+  "auto_importar_ensinado": "em_breve", "prod_diretor_de_troca": "em_breve", "pr_busca_antes_montagem": "em_breve", "pr_ordem_da_reserva_de_midia": "em_breve",
+  "pr_marca_dagua_versao_flow": "em_breve", "pr_trocar_uma_peca_do_video": "em_breve", "pr_teto_de_banco_vira_flow": "em_breve"
+ }}

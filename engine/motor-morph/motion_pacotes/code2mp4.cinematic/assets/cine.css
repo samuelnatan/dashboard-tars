@@ -1,0 +1,44 @@
+/* code2mp4 · Cinematic / Dramatic (motion-systems/cinematic/MOTION.md): quase-preto, ouro quente + azul frio, serifa
+   Cormorant com respiro (0.04em), corpo Inter 300, créditos em mono; vinheta, halo de luz, flare anamórfico, poeira no
+   facho do projetor, grão de filme, tarja de cinema (2.39:1). Sem cartões, sem cantos arredondados, sem sombra dura. */
+@font-face { font-family: "Cormorant"; font-weight: 600; src: url(Cormorant-600.ttf); }
+@font-face { font-family: "Cormorant"; font-weight: 400; src: url(Cormorant-400.ttf); }
+@font-face { font-family: "Cormorant"; font-weight: 400; font-style: italic; src: url(Cormorant-400i.ttf); }
+@font-face { font-family: "Inter C"; font-weight: 300; src: url(Inter-300.ttf); }
+@font-face { font-family: "JB Mono"; font-weight: 400; src: url(JetBrainsMono-400.ttf); }
+:root { --fundo1: #0A0A0A; --fundo2: #141414; --acento: #D4A853; --texto: #EBEBEB; --extra1: #4A90D9; --extra2: #666666;
+  --ouro-a: rgba(212, 168, 83, .3); --ouro-b: rgba(212, 168, 83, .15); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); color: var(--texto); font-family: "Inter C", sans-serif; }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; overflow: hidden; }
+#cam { position: absolute; inset: 0; transform-origin: 50% 46%; }
+.serifa { font-family: "Cormorant", "Bodoni Moda", Georgia, serif; font-weight: 600; letter-spacing: .04em; line-height: 1; }
+.italica { font-family: "Cormorant", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: .01em; line-height: 1.12; }
+.corpo { font-family: "Inter C", sans-serif; font-weight: 300; letter-spacing: .22em; line-height: 1.6; text-transform: uppercase; }
+.credito { font-family: "JB Mono", monospace; font-weight: 400; letter-spacing: .32em; text-transform: uppercase; color: var(--extra2); }
+.brilha { text-shadow: 0 0 calc(var(--u) * 40) var(--ouro-a), 0 0 calc(var(--u) * 80) var(--ouro-b); }
+.ouro { color: var(--acento); }
+.fio { height: 1px; background: var(--acento); transform-origin: 50% 50%; }
+.centro { position: absolute; left: 0; right: 0; text-align: center; }
+/* camadas de atmosfera (criadas por cine.js) */
+.vinheta { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 70% at 50% 46%, var(--fundo2) 0%, var(--fundo1) 58%, #000 100%); }
+.halo { position: absolute; left: 50%; top: 46%; width: calc(var(--u) * 1400); height: calc(var(--u) * 900); margin: calc(var(--u) * -450) 0 0 calc(var(--u) * -700);
+  background: radial-gradient(ellipse at center, rgba(212, 168, 83, .16) 0%, rgba(212, 168, 83, .05) 35%, transparent 68%); pointer-events: none; }
+.flare { position: absolute; left: -40%; width: 180%; pointer-events: none; mix-blend-mode: screen; }
+.flare i { position: absolute; left: 0; right: 0; top: 50%; }
+.flare .nucleo { height: calc(var(--u) * 3); margin-top: calc(var(--u) * -1.5);
+  background: linear-gradient(90deg, transparent 0%, var(--c1) 30%, #fff 50%, var(--c1) 70%, transparent 100%); filter: blur(1px); }
+.flare .veu { height: calc(var(--u) * 70); margin-top: calc(var(--u) * -35); opacity: .45;
+  background: linear-gradient(90deg, transparent 10%, var(--c1) 50%, transparent 90%); filter: blur(calc(var(--u) * 22)); }
+.flare .ponto { left: 50%; right: auto; width: calc(var(--u) * 220); height: calc(var(--u) * 220); margin: calc(var(--u) * -110) 0 0 calc(var(--u) * -110);
+  background: radial-gradient(circle, rgba(255, 250, 235, .9) 0%, var(--c1) 12%, transparent 60%); opacity: .7; }
+.po { position: absolute; border-radius: 50%; background: #f4ead2; pointer-events: none; }
+.grao { position: absolute; inset: 0; pointer-events: none; opacity: .55; mix-blend-mode: screen; }
+.tarja { position: absolute; left: 0; right: 0; background: #000; z-index: 30; }
+.preto { position: absolute; inset: 0; background: #000; z-index: 40; opacity: 0; pointer-events: none; }
+html.alpha .vinheta, html.alpha .grao, html.alpha .tarja, html.alpha .preto { display: none; }
+/* brilho que passa pela letra (sheen): cópia com degradê recortado no texto */
+.sheen { position: absolute; left: 0; top: 0; color: transparent !important; text-shadow: none !important; pointer-events: none;
+  background: linear-gradient(100deg, transparent 42%, rgba(255, 244, 214, .95) 50%, transparent 58%); background-size: 320% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; }

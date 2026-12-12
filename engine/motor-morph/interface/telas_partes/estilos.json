@@ -1,0 +1,31 @@
+{
+ "tela": "estilos",
+ "rotas": {
+  "/estilos": "src/telas/Estilos.jsx",
+  "/bibliotecas/motion": "src/telas/Estilos.jsx"
+ },
+ "arquivos": [
+  "src/telas/Estilos.jsx",
+  "src/telas/estilos/Galeria.jsx",
+  "src/telas/estilos/Cartao.jsx",
+  "src/telas/estilos/Ficha.jsx",
+  "src/telas/estilos/dados.js",
+  "src/estilo/estilos.css"
+ ],
+ "funcoes": {
+  "es_galeria": "feito",
+  "es_favoritos": "feito",
+  "es_buscar": "feito",
+  "es_filtro_formato": "feito",
+  "es_guia": "feito",
+  "es_repositorios": "feito",
+  "es_aplicar": "feito",
+  "es_visualizador": "feito",
+  "es_mimico": "feito",
+  "es_pessoais": "ponte",
+  "es_3d_educativo_lowpoly": "em_breve",
+  "es_galeria_animada": "feito",
+  "es_estilo_novo_soltando_a_pasta": "ponte",
+  "es_uso_inteiro_overlay": "feito"
+ }
+}

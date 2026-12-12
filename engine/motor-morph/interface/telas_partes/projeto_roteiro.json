@@ -1,0 +1,10 @@
+{"tela": "projeto_roteiro",
+ "rotas": {"/p/:id/roteiro": "src/telas/projeto/Roteiro.jsx"},
+ "arquivos": ["src/telas/projeto/Roteiro.jsx", "src/telas/projeto/dadosRoteiro.js", "src/telas/projeto/RoteiroSem.jsx", "src/telas/projeto/RoteiroAcoes.jsx",
+  "src/telas/projeto/RoteiroCab.jsx", "src/telas/projeto/RoteiroBloco.jsx", "src/telas/projeto/RoteiroInstrucoes.jsx", "src/telas/projeto/RoteiroVoz.jsx",
+  "src/telas/projeto/RoteiroTexto.jsx", "src/telas/projeto/RoteiroComparar.jsx", "src/telas/projeto/RoteiroLado.jsx", "src/estilo/projeto-roteiro.css",
+  "src/telas/projeto/RoteiroCapricho.jsx", "src/telas/projeto/RoteiroNerd.jsx", "src/telas/projeto/RoteiroSkills.jsx", "src/telas/projeto/RoteiroSkillFicha.jsx"],
+ "funcoes": {"rv_escrever": "feito", "rv_escrever_de_novo": "feito", "nv_ja_tenho_texto": "feito", "rv_editar": "feito", "rv_pedir_mudanca": "feito",
+  "rv_aplicar_sugestoes": "feito", "rv_comparar_versoes": "feito", "nv_seguir": "feito", "rv_narrar": "ponte", "nv_quem_narra": "ponte",
+  "nv_voz_ouvir_usar": "ponte", "nv_voz_edge": "ponte", "nv_voz_enviar_audio": "ponte", "nv_voz_clonar": "ponte",
+  "capricho": "feito", "motor_morph_nerd": "feito", "ro_instrucoes_roteirista": "feito", "ro_configurar_skills": "feito", "ro_minhas_skills": "feito"}}

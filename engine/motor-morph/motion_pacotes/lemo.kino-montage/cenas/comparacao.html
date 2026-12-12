@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Comparação: o gráfico do documento. Duas colunas de tinta ficam de pé numa só linha de chão, na escala dos valores, com cotas
+// vermelhas; cada uma sobe por golpes e para seco. Os números batem em Oswald, os nomes em etiquetas de tinta; a comparação
+// segura para ser lida e só então o veredito pinta de vermelho a vencedora. Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, V, MX, BASE, k, TH, RED, INK, PAPER, BEAT, txtc, slam, HITS, band, txt, medir, caber, quebrar, etiqueta,
+  seg, eo, back, lerp, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+
+const titulo = txtc('titulo').toUpperCase(), nomes = [txtc('a').toUpperCase(), txtc('b').toUpperCase()], vals = [txtc('valor_a'), txtc('valor_b')];
+const num = s => { const m = (String(s).match(/[\d][\d.,\s]*/) || ['0'])[0].replace(/\s/g, ''); const x = parseFloat(/,\d{1,2}$/.test(m) ? m.replace(/\./g, '').replace(',', '.') : m.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')); return isFinite(x) ? x : 1; };
+const n2 = vals.map(num), mx = Math.max(...n2, 1e-9), vence = n2[1] > n2[0] ? 1 : 0;
+const chao = V ? H * .55 : H * .64, alt = V ? H * .25 : H * .4, bw = V ? W * .22 : W * .12;
+const xs = V ? [W * .28, W * .72] : [W * .34, W * .62];
+const hs = n2.map(v => Math.max(.06, v / mx) * alt);
+const vTam = Math.min(...vals.map(v => caber(v, 'Osw', 700, (V ? 96 : 110) * k, V ? W * .42 : W * .2, 0, 30)));
+const T0 = [.3, .8]; T0.forEach(t => HITS.push([t + .3, 8]));
+const vere = quebrar('MAIOR: ' + nomes[vence], 'Osw', 700, (V ? 60 : 60) * k, V ? W * .86 : W * .22, V ? 1 : 3, 0, 50 * k);
+const nq = nomes.map(s => quebrar(s, 'Osw', 700, 54 * k, V ? W * .4 : W * .26, 2, .02, 50 * k));
+const VER = 3.0; HITS.push([VER, 12]);
+
+await cena(t => {
+  cx.fillStyle = PAPER; cx.fillRect(-60, -60, W + 120, H + 120);
+  const bo = slam(t, 0, .2) * 2600 * k;
+  band(W * .5 - bo * Math.cos(TH), chao - alt * .55 - bo * Math.sin(TH), 4000 * k, 80 * k, TH, 'rgba(20,18,16,.08)');
+  // chão
+  cx.fillStyle = INK; cx.fillRect(MX, chao, (W - 2 * MX) * eo(seg(t, 0, .3)), 8 * k);
+  [0, 1].forEach(i => {
+    const sobe = Math.min(1, Math.floor(seg(t, T0[i], T0[i] + .3) * 4 + .999) / 4) * back(seg(t, T0[i], T0[i] + .35), 1.2);   // sobe em golpes
+    if (sobe <= 0) return;
+    const h = hs[i] * Math.min(1.02, sobe), x = xs[i] - bw / 2;
+    cx.fillStyle = t >= VER && i === vence ? RED : INK; cx.fillRect(x, chao - h, bw, h);
+    // cota vermelha
+    const kc = seg(t, T0[i] + .4, T0[i] + .7);
+    if (kc > 0) {
+      const xc = i ? x + bw + 26 * k : x - 26 * k;
+      cx.strokeStyle = RED; cx.lineWidth = 4 * k; cx.beginPath(); cx.moveTo(xc, chao); cx.lineTo(xc, chao - hs[i] * kc); cx.stroke();
+      cx.beginPath(); cx.moveTo(xc - 14 * k, chao - hs[i] * kc); cx.lineTo(xc + 14 * k, chao - hs[i] * kc); cx.stroke();
+    }
+    // número que bate e nome em etiqueta
+    const tn = T0[i] + .5;
+    if (t >= tn) { const o = slam(t, tn, .1); txt(vals[i], xs[i], chao - hs[i] - 24 * k - o * 600 * k, { size: vTam, fill: INK, align: 'center' }); }
+    if (t >= T0[i] + .2) nq[i].linhas.forEach((l, j) => txt(l, xs[i], chao + nq[i].size * (1.3 + j * 1.25), { size: nq[i].size, fill: PAPER, bg: INK, pad: 8 * k, align: 'center', ls: nq[i].size * .02 }));
+  });
+  if (titulo) { const qt = quebrar(titulo, 'Osw', 700, 100 * k, W * .86, 1, .02, 70 * k); txt(qt.linhas[0], MX, V ? H * .07 : H * .12, { size: qt.size, fill: PAPER, bg: INK, pad: 12 * k, ls: qt.size * .04 }); }
+  // veredito: depois da leitura, a vencedora vira vermelha e ganha o bloco
+  if (t >= VER) { const o = slam(t, VER, .12) * 900 * k; const xv = V ? W - MX : W - MX; vere.linhas.forEach((l, j) => txt(l, xv + o, (V ? H * .14 : H * .36) + j * vere.size * 1.2, { size: vere.size, fill: PAPER, bg: RED, pad: 10 * k, align: 'right' })); }
+});
+</script></body></html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Transição do Cinematográfico (0,7 s): o FLARE ANAMÓRFICO. A cena escurece quase até o preto enquanto um facho azul frio
+// de lente, comprido e fino, com núcleo branco-dourado, atravessa a tela da esquerda para a direita; o corte acontece
+// escondido no escuro, e a luz volta devagar. Sem borda nem cartão. Origem: code2mp4 · motion-systems/cinematic (flare, power2.inOut).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const cl = x => Math.max(0, Math.min(1, x));
+const io = x => { x = cl(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const p = t / D, bell = Math.pow(Math.sin(Math.PI * cl(p)), 1.6);
+  g.fillStyle = `rgba(3,3,5,${0.94 * bell})`; g.fillRect(0, 0, W, H);   // mergulho no escuro
+  const x = W * (-0.2 + 1.4 * io(p)), y = H * 0.5, I = 0.35 + 0.65 * bell;
+  g.save(); g.globalCompositeOperation = "lighter"; g.translate(x, y);
+  for (const [sy, c0, c1, a] of [[0.1, "255,246,226", "212,168,83", 0.35], [0.014, "255,250,240", "92,150,255", 1], [0.004, "255,255,255", "170,205,255", 1]]) {
+    g.save(); g.scale(1, sy);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.55);
+    gr.addColorStop(0, `rgba(${c0},${a * I})`); gr.addColorStop(0.12, `rgba(${c1},${a * I * 0.8})`); gr.addColorStop(1, `rgba(${c1},0)`);
+    g.fillStyle = gr; g.fillRect(-W * 0.55, -W * 0.55, W * 1.1, W * 1.1); g.restore();
+  }
+  g.restore();
+};
+window.__ready = true;
+</script></body></html>

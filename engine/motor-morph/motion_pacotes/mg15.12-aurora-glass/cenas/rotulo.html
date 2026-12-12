@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden;width:100vw;height:100vh}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Rótulo sobre a filmagem: uma placa de vidro com a aurora dentro (orbe vivo + forma de onda + nome), que chega do
+// fundo inclinada, com o conteúdo desfocado→nítido e a luz correndo pelo chanfro. Fundo transparente.
+import * as A from '/mg15.12-aurora-glass/assets/aurora.js';
+const { U, W, H, DUR } = A, V = PX.vertical;
+const tit = PX.t('titulo', ''), sub = PX.t('subtitulo', '');
+const mc = document.createElement('canvas').getContext('2d');
+const maxW = V ? W * 0.86 : W * 0.5, P0 = 34 * U, esq = 120 * U;
+const fT = A.caber(mc, tit, 600, 46 * U, maxW - esq - P0 - 150 * U, 1);
+const fS = A.caber(mc, sub, 400, 28 * U, maxW - esq - P0 - 150 * U, 1);
+A.font(mc, 600, fT.tam); const wt = mc.measureText(fT.linhas[0]).width; A.font(mc, 400, fS.tam); const ws = sub ? mc.measureText(fS.linhas[0]).width : 0;
+const cw = Math.max(420 * U, esq + Math.max(wt, ws) + P0 + 150 * U), ch = (sub ? 150 : 118) * U;
+const cx = V ? W / 2 : W * 0.06 + cw / 2, cy = V ? H * 0.60 - ch / 2 : H * 0.74 - ch / 2;
+A.cena.particulas = 0; A.cena.bloom = 0.35;
+A.cartao({ w: cw, h: ch, r: 40 * U, pos: [cx, cy, 0], rot: [2, V ? 3 : 7], tin: 0, catch: true, tint: 0.3,
+  drift: [V ? 0 : -W * 0.3, 40 * U, -400 * U], prot: [4, 16], onda: 2.2,
+  desenhar(g, t, c) {
+    const on = A.seg(t, 0.4, 1.1);
+    A.orbVivo(g, 62 * U, c.h / 2, 18 * U, on, A.envAt(t));
+    g.textBaseline = 'alphabetic';
+    const r1 = A.riseA(t, 0.45, 0.8), r2 = A.riseA(t, 0.65, 0.8);
+    const y1 = sub ? c.h / 2 - 4 * U : c.h / 2 + fT.tam * 0.36;
+    g.globalAlpha = r1.a; A.font(g, 600, fT.tam); g.fillStyle = A.WHITE(0.98); g.fillText(fT.linhas[0], esq, y1 + r1.dy);
+    if (sub) { g.globalAlpha = r2.a; A.font(g, 400, fS.tam); g.fillStyle = A.WHITE(0.7); g.fillText(fS.linhas[0], esq, y1 + fS.tam * 1.35 + r2.dy); }
+    g.globalAlpha = A.riseA(t, 0.8, 0.8).a * 0.9;
+    A.ondas(g, c.w - 150 * U, c.w - 26 * U, c.w - 170 * U, c.h / 2, 46 * U, t, on, 5 * U, 10 * U);
+    g.globalAlpha = 1;
+  } });
+A.cena.cam = (t) => ({ x: 0, y: 0, z: A.lerp(0, 40, A.eSine(t / DUR)) * U });
+await A.iniciar();
+</script></body></html>

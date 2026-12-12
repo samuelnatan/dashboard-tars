@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden;width:100vw;height:100vh}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Comparação: dois cartões de vidro em profundidades diferentes (A atrás, B à frente), cada um com nome, valor em
+// Sora fina contando e a barra degradê do original cheia na proporção do valor. Título em Sora sobre a aurora.
+import * as A from '/mg15.12-aurora-glass/assets/aurora.js';
+const { U, W, H, DUR } = A, V = PX.vertical;
+const tit = PX.t('titulo', ''), nomes = [PX.t('a', ''), PX.t('b', '')], vals = [PX.t('valor_a', ''), PX.t('valor_b', '')];
+const nums = vals.map((v) => PX.numero(v)), max = Math.max(...nums.map((x) => (x ? x.n : 0)), 1e-9);
+const cw = V ? Math.min(860 * U, W * 0.84) : Math.min(720 * U, W * 0.40), ch = 360 * U, P0 = 44 * U;
+const mc = document.createElement('canvas').getContext('2d');
+const fitV = Math.min(...vals.map((v) => A.caber(mc, v, 200, 150 * U, cw - 2 * P0, 1, A.FONT_WORD).tam));
+const topo = V ? H * 0.2 : H * 0.24;
+const pos = V ? [[W * 0.5, H * 0.34, 160 * U], [W * 0.5, H * 0.34 + ch + 30 * U, 0]] : [[W * 0.29, H * 0.52, 140 * U], [W * 0.71, H * 0.52, 0]];
+[0, 1].forEach((i) => {
+  A.cartao({ w: cw, h: ch, r: 40 * U, pos: pos[i], rot: V ? [i ? -2 : 3, i ? -5 : 6] : [2, i ? -7 : 8], tin: 0.1 + i * 0.25, catch: i === 1, ph: i * 2.3,
+    drift: [(i ? 1 : -1) * W * 0.5, (i ? 60 : -60) * U, -480 * U], prot: [i ? -6 : 6, i ? 16 : -16], onda: 2.4 + i * 0.2, tint: i ? 0.4 : 0,
+    desenhar(g, t, c) {
+      const t0 = c.tin + 0.35, hr = A.riseA(t, t0, 0.9);
+      g.globalAlpha = hr.a; g.textBaseline = 'alphabetic';
+      i ? A.orbVivo(g, P0 + 14 * U, P0 + 14 * U + hr.dy, 9 * U, 1, A.envAt(t)) : A.orb(g, P0 + 14 * U, P0 + 14 * U + hr.dy, 14 * U);
+      const fn = A.caber(g, nomes[i], 500, 30 * U, cw - 2 * P0 - 44 * U, 1);
+      A.font(g, 500, fn.tam); g.fillStyle = A.WHITE(0.93); g.fillText(fn.linhas[0], P0 + 42 * U, P0 + 24 * U + hr.dy);
+      const vr = A.riseA(t, t0 + 0.2, 0.8), k = A.eOutCubic(A.inv(t0 + 0.2, t0 + 1.7, t));
+      A.font(g, 200, fitV, A.FONT_WORD); g.letterSpacing = `${-0.02 * fitV}px`; g.globalAlpha = vr.a; g.fillStyle = '#fff';
+      g.fillText(nums[i] ? PX.formatar(nums[i].n * k, nums[i]) : vals[i], P0 - fitV * 0.03, c.h * 0.66 + vr.dy); g.letterSpacing = '0px';
+      const sr = A.riseA(t, t0 + 0.4, 0.75); g.globalAlpha = sr.a;
+      A.slider(g, P0, c.w - P0, c.h - P0 - 6 * U + sr.dy, (nums[i] ? nums[i].n / max : 1) * A.eInOutCubic(A.inv(t0 + 0.4, t0 + 2.0, t)), 5 * U);
+      g.globalAlpha = 1;
+    } });
+});
+A.cena.sobre = (g, t) => {
+  if (!tit) return;
+  const f = A.caber(g, tit, 300, (V ? 64 : 60) * U, W * 0.84, 2, A.FONT_WORD);
+  A.font(g, 300, f.tam, A.FONT_WORD); g.letterSpacing = `${0.01 * f.tam}px`; g.textBaseline = 'alphabetic';
+  f.linhas.forEach((l, j) => { const r = A.riseA(t, 0.2 + j * 0.1, 0.9); g.globalAlpha = r.a; g.fillStyle = '#fff';
+    const w = g.measureText(l).width; g.fillText(l, W / 2 - w / 2, topo - (f.linhas.length - 1 - j) * f.tam * 1.15 + r.dy); });
+  g.globalAlpha = 1;
+};
+await A.iniciar();
+</script></body></html>

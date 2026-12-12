@@ -1,0 +1,7 @@
+{"tela": "conversa", "rotas": {"/p/:id/conversa": "src/telas/conversa/ConversaProjeto.jsx"},
+ "arquivos": ["src/casco/Conversa.jsx", "src/casco/Procurar.jsx", "src/casco/conversa/dados.js", "src/casco/conversa/BotaoConversa.jsx",
+  "src/casco/conversa/useConversa.js", "src/telas/conversa/ConversaProjeto.jsx",
+  "src/casco/conversa/Mensagens.jsx", "src/casco/conversa/AcoesDaMensagem.jsx", "src/casco/conversa/CampoConversa.jsx",
+  "src/casco/procurar/JanelaProcurar.jsx", "src/casco/procurar/GrupoProcura.jsx", "src/estilo/conversa-nova.css"],
+ "funcoes": {"conversa_projeto": "feito", "conversa_anexo": "feito", "conversa_acoes": "feito", "conversa_desfazer_regra": "feito",
+  "conversa_aprendi": "feito", "barra_procurar": "feito", "barra_procurar_acoes": "feito", "pr_aba_conversa": "feito"}}

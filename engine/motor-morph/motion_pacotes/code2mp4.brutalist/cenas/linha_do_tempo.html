@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.brutalist/assets/brut.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.brutalist/assets/brut.js"></script>
+<style>
+  /* trilho preto grosso de borda a borda, anos em grotesca 900 batidos em sequência, fatos em mono digitados;
+     um cabeçote vermelho salta de marco em marco em cortes secos e o ano da vez vira laje preta */
+  #t { position: absolute; left: 5%; top: 9%; white-space: nowrap; transform-origin: 0 50%; }
+  #trilho { position: absolute; background: var(--extra2); }
+  .no { position: absolute; width: calc(var(--u) * 30); height: calc(var(--u) * 30); background: var(--extra2); margin: calc(var(--u) * -15) 0 0 calc(var(--u) * -15); }
+  #cab { position: absolute; width: calc(var(--u) * 62); height: calc(var(--u) * 62); margin: calc(var(--u) * -31) 0 0 calc(var(--u) * -31); }
+  .ano { position: absolute; white-space: nowrap; padding: 0 .06em; margin-left: -.06em; letter-spacing: -0.05em; }
+  .fato { position: absolute; font-size: calc(var(--u) * 50); text-transform: uppercase; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="palco">
+  <div class="letreiro vert" id="let"></div>
+  <div class="grot" id="t"></div>
+  <div id="trilho"></div>
+  <div id="marcos"></div>
+  <div class="vermelho" id="cab"></div>
+</div><div class="estrobo" id="estrobo"></div></div>
+<script>
+BR.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const titulo = PX.t("titulo", "");
+  const itens = PX.lista("itens").slice(0, 4).map(x => typeof x === "object" ? x : { data: String(x), texto: "" });
+  const t = $("t"), box = $("marcos"), tr = $("trilho"), n = itens.length;
+  t.textContent = titulo;
+  t.style.fontSize = PX.u(96) + "px";
+  PX.caber(t, W * (V ? 0.8 : 0.66), H * (V ? 0.05 : 0.09));
+  if (!titulo) t.style.display = "none";
+  const els = itens.map(it => {
+    const a = document.createElement("div"), f = document.createElement("div"), no = document.createElement("i");
+    a.className = "grot ano"; f.className = "mono fato"; no.className = "no";
+    a.textContent = it.data; f.textContent = it.texto;
+    box.append(a, f, no);
+    return { a, f, no };
+  });
+  const pos = [];
+  if (!V) {  // trilho horizontal a 50% da altura, sangrando nas duas bordas
+    const yT = H * 0.5, col = W * 0.88 / n;
+    Object.assign(tr.style, { left: 0, top: (yT - PX.u(5)) + "px", width: W + "px", height: PX.u(10) + "px" });
+    let tamAno = PX.u(170);
+    els.forEach(e => { e.a.style.fontSize = tamAno + "px"; tamAno = Math.min(tamAno, PX.caber(e.a, col - PX.u(40), H * 0.16)); });
+    els.forEach((e, i) => {
+      const x = W * 0.05 + i * col;
+      e.a.style.fontSize = tamAno + "px";
+      e.a.style.left = x + "px"; e.a.style.top = (yT - PX.u(30) - e.a.offsetHeight) + "px";
+      Object.assign(e.f.style, { left: x + "px", top: (yT + PX.u(44)) + "px", width: (col - PX.u(40)) + "px" });
+      PX.caber(e.f, col - PX.u(40), H * 0.2, PX.u(18));
+      Object.assign(e.no.style, { left: (x + PX.u(15)) + "px", top: yT + "px" });
+      pos.push({ x: x + PX.u(15), y: yT });
+    });
+  } else {  // trilho vertical à esquerda, do topo até a faixa da legenda
+    const xT = W * 0.09, y0 = H * 0.16, passo = (H * 0.6 - y0) / n;
+    Object.assign(tr.style, { left: (xT - PX.u(5)) + "px", top: 0, width: PX.u(10) + "px", height: (H * 0.62) + "px" });
+    let tamAno = PX.u(120);
+    els.forEach(e => { e.a.style.fontSize = tamAno + "px"; tamAno = Math.min(tamAno, PX.caber(e.a, W * 0.7, passo * 0.5)); });
+    els.forEach((e, i) => {
+      const y = y0 + i * passo;
+      e.a.style.fontSize = tamAno + "px";
+      Object.assign(e.a.style, { left: (xT + PX.u(54)) + "px", top: y + "px" });
+      Object.assign(e.f.style, { left: (xT + PX.u(54)) + "px", top: (y + e.a.offsetHeight + PX.u(10)) + "px", width: (W * 0.78) + "px" });
+      PX.caber(e.f, W * 0.78, passo - e.a.offsetHeight - PX.u(20), PX.u(18));
+      const yc = y + e.a.offsetHeight * 0.5;
+      Object.assign(e.no.style, { left: xT + "px", top: yc + "px" });
+      pos.push({ x: xT, y: yc });
+    });
+  }
+  const cab = $("cab");
+  gsap.set(cab, { left: pos[0].x, top: pos[0].y, autoAlpha: 0 });
+  gsap.set(els.map(e => e.f), { autoAlpha: 0 });
+
+  const raiz = getComputedStyle(document.documentElement), C = k => raiz.getPropertyValue(k).trim();
+  const tl = gsap.timeline({ paused: true });
+  BR.estrobo(tl, 0);
+  BR.letreiro(tl, $("let"), itens.map(i => i.data + " " + i.texto).join("  ■  "), true);
+  BR.pancada(tl, t, 0.05, { duration: 0.26 });
+  tl.fromTo(tr, V ? { scaleY: 0, transformOrigin: "50% 0" } : { scaleX: 0, transformOrigin: "0 50%" }, V ? { scaleY: 1, duration: 0.26, ease: "steps(8)" } : { scaleX: 1, duration: 0.26, ease: "steps(8)" }, 0.18);
+  tl.fromTo(els.map(e => e.no), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01, stagger: 0.07 }, 0.3);
+  BR.pancada(tl, els.map(e => e.a), 0.34, { transformOrigin: "0% 100%" });
+  els.forEach((e, i) => { const t0 = 0.72 + i * 0.12; tl.set(e.f, { autoAlpha: 1 }, t0); BR.digitar(tl, e.f, t0, 0.008); });
+  // cabeçote: corte seco de marco em marco; o ano da vez em laje preta
+  const ini = 1.2, passo = (PX.dur - 0.45 - ini) / n;
+  tl.set(cab, { autoAlpha: 1 }, ini);
+  els.forEach((e, i) => {
+    const t0 = ini + i * passo;
+    tl.set(cab, { left: pos[i].x, top: pos[i].y }, t0);
+    tl.set(e.a, { backgroundColor: C("--extra2"), color: C("--fundo1") }, t0);
+    if (i < n - 1) tl.set(e.a, { backgroundColor: "rgba(0,0,0,0)", color: C("--texto") }, t0 + passo);
+  });
+  tl.to("#marcos", { x: V ? 0 : -PX.u(18), y: V ? -PX.u(14) : 0, duration: PX.dur - 1.3, ease: "none" }, 1.0);
+  BR.fim(tl);
+});
+</script></body></html>

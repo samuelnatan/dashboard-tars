@@ -1,0 +1,188 @@
+/* ---- Estúdio · Guia do usuário: o que o <style> do protótipo 55 tem e o base-v2.css não tem ---- */
+.gu-guia { container-type: inline-size; min-width: 0; }
+
+/* topo: título + busca */
+.gu-topo .titulo-cursivo { margin-bottom: 4px; }
+.gu-titulo-linha { display: flex; align-items: center; gap: var(--e1); min-width: 0; }
+.gu-busca-area { flex: 0 1 520px; display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
+.gu-busca {
+  display: flex; align-items: center; gap: 12px; height: 48px; min-width: 0;
+  padding: 0 var(--e1) 0 var(--e2); border-radius: var(--r-medio);
+  border: 1px solid var(--borda-forte);
+  background: linear-gradient(180deg, rgba(203, 163, 255, .05), transparent 60%), var(--vidro);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--brilho-topo), 0 0 32px rgba(124, 77, 189, .12);
+  transition: border-color .2s, box-shadow .2s;
+}
+.gu-busca:focus-within { border-color: var(--borda-ativa); box-shadow: var(--brilho-topo), 0 0 40px rgba(124, 77, 189, .25); }
+.gu-busca > .ico { color: var(--texto-2); }
+.gu-busca input { flex: 1 1 auto; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; font-size: 15px; }
+.gu-busca input::placeholder { color: var(--texto-3); }
+.gu-sugestoes { display: flex; align-items: center; gap: var(--e1); min-width: 0; }
+.gu-sugestoes .rotulo { flex: none; }
+.gu-sugestoes .chip { height: 28px; font-size: 12px; }
+.gu-busca-pe { display: flex; align-items: center; justify-content: space-between; gap: var(--e1); min-width: 0; }
+.gu-busca-info { min-width: 0; min-height: 18px; font-size: 12px; color: var(--lilas); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gu-guia kbd {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 6px; flex: none;
+  border-radius: 6px; border: 1px solid var(--borda-forte); background: rgba(255, 255, 255, .05);
+  font: 600 11px/1 "Plus Jakarta Sans", sans-serif; color: var(--texto-2);
+}
+
+/* faixa "O que esta tela faz" (a caixa de fora anima a altura) */
+.gu-faixa-caixa { overflow: hidden; }
+.gu-faixa {
+  display: flex; align-items: flex-start; gap: 12px; min-width: 0; margin-bottom: var(--e3);
+  padding: 12px var(--e1) 12px var(--e2); border-radius: var(--r-medio);
+  border: 1px solid rgba(203, 163, 255, .28); background: rgba(203, 163, 255, .07);
+}
+.gu-faixa > .ico { color: var(--lilas); margin-top: 6px; }
+.gu-faixa p { flex: 1 1 auto; min-width: 0; padding-top: 4px; font-size: 13px; color: var(--texto-2); }
+.gu-faixa p strong { color: var(--texto); font-weight: 600; }
+
+/* grade: capítulos | texto | lado */
+.gu-grade { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: var(--e4); align-items: start; min-width: 0; }
+@container (min-width: 1280px) { .gu-grade { grid-template-columns: 224px minmax(0, 1fr) 272px; } }
+
+/* capítulos à esquerda */
+.gu-nav {
+  position: sticky; top: 0; min-width: 0;
+  max-height: calc(100vh - 64px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--e1);
+}
+.gu-capitulos { display: flex; flex-direction: column; gap: 2px; }
+.gu-capitulos .gu-grupo { padding: var(--e1) 12px 4px; }
+.gu-capitulos .gu-grupo:first-child { padding-top: 0; }
+.gu-nav .menu-item { position: relative; height: 36px; font-size: 13px; }
+.gu-capitulos .menu-item > :not(.pilula) { position: relative; }
+.gu-capitulos .menu-item.gu-ativo { color: var(--texto); }
+.gu-capitulos .menu-item.gu-ativo .ico { color: var(--lilas); }
+.gu-capitulos li.gu-sem > .menu-item { opacity: .35; }
+.gu-versao { margin-top: var(--e1); padding: 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--vidro-escuro); font-size: 12px; color: var(--texto-2); }
+
+/* texto dos capítulos */
+.gu-artigo { display: flex; flex-direction: column; gap: var(--e3); min-width: 0; }
+.gu-cap { padding: var(--e4); scroll-margin-top: var(--e2); }
+.gu-cap-cab { display: flex; align-items: center; gap: var(--e2); margin-bottom: var(--e2); min-width: 0; }
+.gu-cap-cab > .reticencias { flex: 1 1 auto; }
+.gu-cap-ico { width: 48px; height: 48px; border-radius: var(--r-medio); flex: none; display: grid; place-items: center; color: var(--lilas); background: var(--roxo-ativo); border: 1px solid var(--borda-ativa); box-shadow: 0 0 20px rgba(124, 77, 189, .3); }
+.gu-cap h2 { font-size: 24px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; }
+.gu-cap h2:focus { outline: 0; }
+.gu-cap h3 { font-size: 16px; font-weight: 600; margin: var(--e4) 0 var(--e1); scroll-margin-top: var(--e3); }
+.gu-cap p { color: var(--texto-2); max-width: 72ch; }
+.gu-cap p + p { margin-top: var(--e1); }
+.gu-cap p strong { color: var(--texto); font-weight: 600; }
+
+/* o que faz | quando usar */
+.gu-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--e2); min-width: 0; }
+.gu-resumo > div { min-width: 0; padding: var(--e2); border-radius: var(--r-medio); border: 1px solid var(--borda); background: var(--vidro-escuro); }
+.gu-resumo .rotulo { display: block; margin-bottom: 4px; }
+.gu-resumo p { font-size: 13px; }
+
+/* passos numerados */
+.gu-passos { counter-reset: passo; display: flex; flex-direction: column; gap: 12px; margin-top: var(--e2); }
+.gu-passos li { counter-increment: passo; display: flex; gap: 12px; align-items: flex-start; color: var(--texto-2); max-width: 72ch; }
+.gu-passos li::before {
+  content: counter(passo); flex: none; width: 28px; height: 28px; margin-top: -3px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--lilas);
+  background: var(--roxo-ativo); border: 1px solid var(--borda-ativa);
+}
+.gu-passos li strong { color: var(--texto); font-weight: 600; }
+
+/* botões de cada tela, em cartões pequenos que respondem ao mouse */
+.gu-funcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: var(--e1); margin-top: var(--e2); min-width: 0; }
+.gu-funcao {
+  min-width: 0; display: flex; flex-direction: column; gap: 2px;
+  padding: 12px; border-radius: 12px;
+  border: 1px solid rgba(160, 120, 220, .14); background: rgba(18, 12, 28, .35);
+  transition: border-color .2s, transform .2s, background-color .2s;
+}
+.gu-funcao:hover { border-color: var(--borda-ativa); background: rgba(40, 26, 60, .45); transform: translateY(-1px); }
+.gu-funcao b { font-size: 13px; font-weight: 600; color: var(--texto); overflow-wrap: anywhere; }
+.gu-funcao small { font-size: 12px; line-height: 1.45; color: var(--texto-2); overflow-wrap: anywhere; }
+.gu-funcao .selo { align-self: flex-start; margin-top: 4px; }
+.gu-ir { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--lilas); border-radius: 6px; }
+.gu-ir:hover { color: var(--texto); }
+
+/* dicas destacadas */
+.gu-nota {
+  display: flex; gap: 12px; align-items: flex-start; min-width: 0; margin: var(--e2) 0;
+  padding: var(--e2); border-radius: var(--r-medio);
+  border: 1px solid rgba(203, 163, 255, .28); background: rgba(203, 163, 255, .07);
+}
+.gu-nota > .ico { color: var(--lilas); margin-top: 1px; }
+.gu-nota div { min-width: 0; color: var(--texto-2); font-size: 13px; }
+.gu-nota strong { color: var(--texto); font-weight: 600; }
+.gu-nota div > strong:first-child { display: block; margin-bottom: 2px; font-size: 14px; }
+.gu-nota.gu-atencao { border-color: rgba(255, 143, 107, .32); background: rgba(255, 143, 107, .07); }
+.gu-nota.gu-atencao > .ico { color: var(--coral); }
+.gu-nota.gu-turbo { border-color: rgba(239, 170, 69, .35); background: rgba(239, 170, 69, .08); }
+.gu-nota.gu-turbo > .ico { color: var(--ambar); }
+.gu-nota .selo { margin-top: var(--e1); }
+
+/* imagens (degradês) */
+.gu-figura { margin: var(--e3) 0; min-width: 0; }
+.gu-figura figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1); margin-top: var(--e1); font-size: 12px; color: var(--texto-3); }
+.gu-figs-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e2); }
+.gu-figs-916 { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 144px)); gap: var(--e2); }
+.gu-figura .mini-169.gu-grande { max-width: 760px; }
+.gu-esboco { position: absolute; z-index: 1; inset: 18% 16% 26%; display: flex; flex-direction: column; gap: 8px; }
+.gu-esboco span { display: block; border-radius: 6px; background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .10); }
+.gu-esboco .gu-e-titulo { width: 44%; height: 14px; align-self: center; background: rgba(255, 202, 133, .35); }
+.gu-esboco .gu-e-caixa { flex: 1; border-radius: 10px; }
+.gu-esboco .gu-e-chips { display: flex; gap: 6px; background: none; border: 0; }
+.gu-esboco .gu-e-chips i { width: 16%; height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .12); }
+.gu-esboco .gu-e-linha { height: 6px; }
+.gu-onda { position: absolute; z-index: 1; inset: 28% 10% 30%; display: flex; align-items: center; gap: 4px; }
+.gu-onda i { flex: 1; height: var(--h); border-radius: 3px; background: linear-gradient(180deg, #e6d0ff, #8d5ae0); opacity: .8; }
+
+/* tabela de tamanhos */
+.gu-tabela-box { margin: var(--e2) 0; padding: 4px var(--e1); border-radius: var(--r-medio); border: 1px solid var(--borda); background: var(--vidro-escuro); max-width: 760px; }
+
+/* perguntas comuns */
+.gu-perguntas { display: flex; flex-direction: column; gap: var(--e1); margin-top: var(--e2); }
+.gu-pergunta { border-radius: var(--r-medio); border: 1px solid var(--borda); background: var(--vidro-escuro); transition: border-color .2s; }
+.gu-pergunta[open] { border-color: var(--borda-ativa); }
+.gu-pergunta summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 var(--e2); cursor: pointer; list-style: none; font-weight: 600; border-radius: var(--r-medio); }
+.gu-pergunta summary::-webkit-details-marker { display: none; }
+.gu-pergunta summary .ico { color: var(--coral); }
+.gu-pergunta summary span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gu-pergunta summary::after { content: ""; flex: none; width: 7px; height: 7px; border-right: 1.6px solid var(--texto-2); border-bottom: 1.6px solid var(--texto-2); transform: rotate(-45deg); transition: transform .25s; }
+.gu-pergunta[open] summary::after { transform: rotate(45deg); }
+.gu-pergunta > div { padding: 0 var(--e2) var(--e2) 48px; }
+
+/* estado vazio da busca */
+.gu-centro { justify-content: center; }
+
+/* coluna do lado */
+.gu-lado { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+@container (max-width: 1279px) {
+  .gu-lado { grid-column: 2; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; }
+}
+.gu-cab-curta { margin-bottom: var(--e1); }
+.gu-kv { display: flex; flex-direction: column; gap: 12px; }
+.gu-kv div { min-width: 0; }
+.gu-kv dt { font-size: 12px; color: var(--texto-3); }
+.gu-kv dd { font-size: 13px; color: var(--texto); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gu-kv dd.gu-pendente { color: var(--texto-3); font-weight: 400; font-style: italic; }
+.gu-largo { width: 100%; margin-top: var(--e2); }
+.gu-dica { margin-top: var(--e1); }
+.gu-atalho { display: flex; align-items: center; justify-content: space-between; gap: var(--e1); min-width: 0; padding: var(--e1) 0; font-size: 13px; color: var(--texto-2); }
+.gu-atalho + .gu-atalho { border-top: 1px solid rgba(160, 120, 220, .10); }
+.gu-atalho span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gu-atalho span:last-child { display: flex; gap: 4px; flex: none; }
+.gu-duvida p { color: var(--texto-2); font-size: 13px; margin-bottom: var(--e2); }
+.gu-duvida .bt { width: 100%; }
+.gu-duvida .bt + .bt { margin-top: var(--e1); }
+
+/* Procurar tudo */
+.gu-procurar { display: flex; flex-direction: column; gap: var(--e2); }
+.gu-procurar kbd {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 6px; flex: none;
+  border-radius: 6px; border: 1px solid var(--borda-forte); background: rgba(255, 255, 255, .05);
+  font: 600 11px/1 "Plus Jakarta Sans", sans-serif; color: var(--texto-2);
+}
+.gu-p-grupo .rotulo { display: block; margin-bottom: 4px; padding: 0 var(--e2); }
+.gu-p-item { width: 100%; text-align: left; cursor: pointer; }
+.gu-p-item > .ico { color: var(--lilas); }
+.gu-p-item:disabled { opacity: .5; cursor: not-allowed; }

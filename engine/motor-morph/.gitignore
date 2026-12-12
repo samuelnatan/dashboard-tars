@@ -1,0 +1,55 @@
+# dados e chaves de quem usa o programa: nunca vão para o repositório
+# (com a barra na frente vale só para a raiz: interface/src/telas/vozes e .../projetos são código e entram)
+/config.json
+/projetos/
+/cache/
+/vozes/
+/biblioteca_audio/
+/runtime/
+/.venv/
+/pessoal/
+/Logs/
+/RELATORIO_DO_PC.txt
+/oraculo_dados/
+/reinado_dados/
+/biblioteca/
+/conversas/
+/memoria_canal/
+motion_pacotes/*/_teste/
+motion_pacotes/*/variacoes_uso.json
+__pycache__/
+*.pyc
+node_modules/
+# GSAP: componente separado, com licença própria. Ver licencas/GSAP.md
+motion_pacotes/_vendor/*.min.js
+# chaves e registros que alguém pode criar na pasta: nunca vão num envio (o .env.production da interface não tem segredo)
+.env
+.env.*
+!interface/.env.production
+*.log
+Senha*
+
+# --- Bloco do dashboard-tars (OCE-46): nada binário, modelo, chave ou dado de uso entra no git ---
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
+*.png
+*.jpg
+*.jpeg
+*.ttf
+*.woff
+*.woff2
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.zip
+node_modules/
+.env
+.env.*
+**/gsap*.js
+motion_pacotes/_vendor/gsap/
+# Exceção estreita: só a variável de build da interface (VITE_SO_NOVA=1), sem segredo.
+!interface/.env.production

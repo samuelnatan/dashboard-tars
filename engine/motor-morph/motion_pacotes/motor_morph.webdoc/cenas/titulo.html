@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/motor_morph.webdoc/assets/webdoc.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/motor_morph.webdoc/assets/webdoc.js"></script>
+<style>
+  #c { position: absolute; left: 9%; right: 9%; top: 30%; }
+  html.vertical #c { left: 8%; right: 8%; top: 26%; }
+  #ficha { font-size: calc(var(--u) * 24); color: var(--extra1); margin-bottom: calc(var(--u) * 26); }
+  #t { font-size: calc(var(--u) * 150); line-height: 1.02; text-transform: uppercase; letter-spacing: -.01em; }
+  #s { font-size: calc(var(--u) * 50); color: var(--texto); opacity: .75; margin-top: calc(var(--u) * 54); }
+  svg.traco { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="c">
+    <div class="cond" id="ficha">ARQUIVO · Nº 001</div>
+    <div class="forte" id="t"></div>
+    <div class="cond" id="s"></div>
+  </div>
+  <svg class="traco" id="tr"></svg>
+</div>
+<script>
+  PX.cores(); WD.fundo();
+  const titulo = PX.t("titulo", "TÍTULO"), sub = PX.t("subtitulo", ""), t = document.getElementById("t"), s = document.getElementById("s");
+  t.textContent = titulo; s.textContent = sub;
+  const larg = document.getElementById("c").clientWidth;
+  PX.caber(t, larg, PX.H * (PX.vertical ? 0.3 : 0.36));
+  PX.caber(s, larg, PX.H * 0.08);
+  // sublinhado à mão em âmbar sob a última linha do título (medido com o texto inteiro)
+  const rg = document.createRange(); rg.selectNodeContents(t); const linhas = rg.getClientRects(), ult = linhas[linhas.length - 1];
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"), y = ult.bottom + PX.u(14);
+  p.setAttribute("d", `M${ult.left} ${y + PX.u(6)} C ${ult.left + ult.width * .3} ${y - PX.u(8)}, ${ult.left + ult.width * .7} ${y + PX.u(12)}, ${ult.right + PX.u(18)} ${y - PX.u(4)}`);
+  p.setAttribute("stroke-width", PX.u(9)); document.getElementById("tr").appendChild(p);
+
+  const tl = gsap.timeline({ paused: true });
+  WD.cintilar(tl);
+  WD.varrer(tl, 0.05, 0.9);
+  tl.from("#ficha", { opacity: 0, x: -PX.u(30), duration: 0.35, ease: "power3.out" }, 0.1);
+  const fim = WD.datilografar(tl, t, titulo, 0.25, Math.max(14, titulo.length / 0.9));
+  WD.tracar(tl, p, fim + 0.05, 0.55);
+  if (sub) WD.datilografar(tl, s, sub, fim + 0.3, 40, false);
+  tl.fromTo("#c", { scale: 1 }, { scale: 1.035, transformOrigin: "0% 50%", duration: PX.dur, ease: "none" }, 0);
+  tl.to(["#c", "#tr"], { opacity: 0, duration: 0.35, ease: "power2.in" }, PX.dur - 0.38);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  PX.registrar(tl);
+</script></body></html>

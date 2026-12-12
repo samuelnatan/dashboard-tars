@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.editorial/assets/ed.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/SplitText.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.editorial/assets/ed.js"></script>
+<style>
+  /* abertura de matéria: cabeçalho corrido, manchete em Playfair subindo linha a linha, última palavra em itálico
+     ferrugem, fio de acento curto e linha fina (dek) em itálico; fio de coluna à direita; empurrão lento da página */
+  #t { position: absolute; left: 9%; top: 20%; }
+  html.vertical #t { left: 8%; top: 15%; }
+  #t em { font-family: "Playfair", serif; font-style: italic; font-weight: 400; color: var(--acento); }
+  #r { position: absolute; left: 9%; width: calc(var(--u) * 110); }
+  html.vertical #r { left: 8%; }
+  #s { position: absolute; left: 9%; font-size: calc(var(--u) * 47); color: var(--texto); }
+  html.vertical #s { left: 8%; }
+  #vc { position: absolute; right: 9%; top: 20%; height: 54%; }
+  html.vertical #vc { display: none; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="pagina">
+  <div class="titulo" id="t"></div>
+  <div class="fio acento" id="r"></div>
+  <div class="dek" id="s"></div>
+  <div class="vfio" id="vc"></div>
+</div></div>
+<script>
+ED.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const t = $("t"), s = $("s"), r = $("r");
+  const ws = PX.t("titulo", "").trim().split(/\s+/);
+  const ult = ws.length > 1 ? ws.pop() : null;
+  t.textContent = ws.join(" ") + (ult ? " " : "");
+  if (ult) { const em = document.createElement("em"); em.textContent = ult; t.appendChild(em); }
+  s.textContent = PX.t("subtitulo", "");
+  const larg = W * (V ? 0.84 : 0.78);
+  t.style.width = larg + "px";
+  t.style.fontSize = PX.u(V ? 190 : 230) + "px";
+  PX.caber(t, larg, H * (V ? 0.32 : 0.44));
+  s.style.width = W * (V ? 0.84 : 0.56) + "px";
+  PX.caber(s, W * (V ? 0.84 : 0.56), PX.u(140), PX.u(20));
+  const base = t.offsetTop + t.offsetHeight;
+  r.style.top = (base + PX.u(46)) + "px";
+  s.style.top = (base + PX.u(80)) + "px";
+  const linhas = ED.linhas(t), ls = ED.linhas(s);
+
+  const tl = gsap.timeline({ paused: true });
+  ED.cabeca(tl, "Especial", "Nº 01");
+  ED.camera(tl);
+  ED.vfio(tl, "#vc", 0.2, 1.0);
+  ED.manchete(tl, linhas, 0.1);
+  ED.fio(tl, r, 0.1 + 0.12 * linhas.length + 0.3, 0.6, "expo.out");
+  ED.corpo(tl, ls, 0.1 + 0.12 * linhas.length + 0.45);
+  ED.fim(tl);
+});
+</script></body></html>

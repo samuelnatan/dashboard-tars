@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.organic/assets/organico.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.organic/assets/organico.js"></script>
+<style>
+  #texto { position: absolute; inset: 0; }
+  #bloco { position: absolute; left: 0; right: 0; margin: 0 auto; }
+  #aspas { position: absolute; font-family: "Lora", serif; font-style: italic; font-weight: 600; color: var(--extra1); font-size: calc(var(--u) * 260); line-height: 1;
+    text-shadow: 0 2px 8px rgba(212,168,83,0.15); }
+  #q { font-size: calc(var(--u) * 78); line-height: 1.32; text-wrap: balance; }
+  #a { margin-top: calc(var(--u) * 40); font-size: calc(var(--u) * 47); letter-spacing: .04em; display: flex; align-items: center; gap: calc(var(--u) * 18); }
+  #a i { display: block; width: calc(var(--u) * 60); height: 1px; background: var(--extra2); opacity: 0.6; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="papel"></div><div id="grao"></div>
+  <div id="texto"><div id="bloco"><div id="aspas">“</div><div class="corpo" id="q"></div><div class="legenda" id="a"><i></i><span id="an"></span></div></div></div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  G.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H, cy = H * (V ? 0.34 : 0.44);
+    const q = document.getElementById("q"), an = document.getElementById("an"), bloco = document.getElementById("bloco"), aspas = document.getElementById("aspas");
+    const larg = W * (V ? 0.8 : 0.66);
+    bloco.style.width = larg + "px";
+    q.textContent = PX.t("texto", "");
+    an.textContent = PX.t("autor", "");
+    if (!an.textContent) document.getElementById("a").style.display = "none";
+    PX.caber(q, larg, H * (V ? 0.3 : 0.42), 20);
+    PX.caber(an, larg * 0.85, H * 0.08, 12);
+    G.palavras(q, q.textContent, 9999);
+    bloco.style.top = cy - bloco.offsetHeight / 2 + "px";
+    aspas.style.left = -PX.u(V ? 30 : 120) + "px";
+    aspas.style.top = -PX.u(V ? 150 : 110) + "px";
+
+    const svg = G.svg(), root = document.getElementById("root");
+    root.insertBefore(svg, document.getElementById("texto"));
+    const R = V ? W * 0.46 : H * 0.46;
+    const formas = [G.blob(svg, { cx: W * (V ? 0.3 : 0.3), cy: cy + R * 0.2, r: R, fill: G.cor("acento"), opac: 0.08, amp: 0.2, semente: 44, sx: V ? 1 : 1.25 }),
+                    G.blob(svg, { cx: W * (V ? 0.66 : 0.68), cy: cy - R * 0.1, r: R * 0.85, stroke: G.cor("acento"), sop: 0.2, sw: Math.max(1, PX.u(1.4)), amp: 0.18, semente: 45, fase: 1, sx: V ? 1 : 1.25 }),
+                    G.blob(svg, { cx: W * (V ? 0.66 : 0.68), cy: cy - R * 0.1, r: R * 1.0, stroke: G.cor("acento"), sop: 0.1, sw: 1, amp: 0.18, semente: 45, fase: 1.4, sx: V ? 1 : 1.25 })];
+    // raminho que pende do canto de cima
+    const ini = V ? [W * 0.92, H * 0.04] : [W * 0.94, H * 0.04], fim = V ? [W * 0.76, H * 0.16] : [W * 0.82, H * 0.24];
+    const pts = [ini, [ini[0] - PX.u(10), (ini[1] + fim[1]) / 2], fim];
+    const caule = G.el("path", { d: G.curva(pts), fill: "none", stroke: G.cor("acento"), "stroke-width": Math.max(1.5, PX.u(2.6)), "stroke-linecap": "round", "stroke-opacity": 0.7 }, svg);
+    const folhas = [0.3, 0.55, 0.8].map((f, k) => G.folha(svg, ini[0] + (fim[0] - ini[0]) * f, ini[1] + (fim[1] - ini[1]) * f, PX.u(54 - k * 6), k % 2 ? 20 : 150));
+
+    const tl = gsap.timeline({ paused: true });
+    G.luz(tl, 0.6, -0.2);
+    G.mover(tl, formas);
+    tl.fromTo(formas.map(f => f.el), { opacity: 0 }, { opacity: 1, duration: 1.2, stagger: 0.2, ease: "sine.inOut" }, 0);
+    tl.fromTo(caule, { drawSVG: "0%" }, { drawSVG: "100%", duration: 1.4, ease: "sine.inOut" }, 0.3);
+    G.abrirFolhas(tl, folhas, 0.7, 0.25);
+    tl.fromTo(aspas, { opacity: 0, y: PX.u(20), filter: "blur(4px)" }, { opacity: 0.9, y: 0, filter: "blur(0px)", duration: 1.0, ease: "power3.out" }, 0.1);
+    G.entrar(tl, q.querySelectorAll(".palavra"), 0.35, Math.min(0.07, 1.3 / q.children.length), 12);
+    G.entrar(tl, ["#a"], 1.4, 0, 0);
+    tl.fromTo("#a", { x: -PX.u(6) }, { x: 0, duration: 0.5, ease: "power2.out" }, 1.4);
+    tl.to(aspas, { y: -PX.u(10), duration: PX.dur - 1.2, ease: "sine.inOut" }, 1.1);
+    G.sair(tl, "#texto, svg.org");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

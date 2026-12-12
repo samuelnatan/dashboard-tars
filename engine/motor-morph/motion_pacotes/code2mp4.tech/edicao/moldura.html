@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Tecnológico (laço de 2 s): a foto vira uma JANELA DE TERMINAL no fundo escuro do GitHub. Barra de título com os
+// três botões e o caminho do arquivo, barra de status embaixo (REC, ramo, codificação, cursor de bloco que pisca), e uma grade de
+// pontos que desliza devagar só na margem (um passo por laço). O miolo (o cartão da foto) fica vazio.
+// Origem: code2mp4 · motion-systems/tech (grade de pontos, painéis de 1 px, mono, cursor de bloco).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.25 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const E = 0.8, cw = Math.floor(W * E / 2) * 2, ch = Math.floor(H * E / 2) * 2, bw = Math.floor(W * 0.0016);
+const x0 = (W - cw) / 2 - bw, x1 = (W + cw) / 2 + bw, y0 = (H - ch) / 2 - bw, y1 = (H + ch) / 2 + bw;
+const BAR = "#161B22", BORDA = "#30363D", TXT = "#8B949E", AZUL = "#58A6FF", RAIZ = "/code2mp4.tech/assets/";
+const tb = Math.min(44 * u, y0 - 8), sb = Math.min(34 * u, H - y1 - 8), rr = 6 * u;
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  // grade de pontos só na margem (fora da janela), deslizando um passo por laço
+  const pas = 30 * u, off = (t / D) * pas;
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(x0, y0 - tb, x1 - x0, y1 - y0 + tb + sb); g.clip("evenodd");
+  g.fillStyle = "rgba(139,148,158,0.24)";
+  for (let y = -pas + off; y < H + pas; y += pas) for (let x = -pas + off; x < W + pas; x += pas) { g.beginPath(); g.arc(x, y, 1.5 * u, 0, 7); g.fill(); }
+  g.restore();
+  // barra de título (cantos de cima arredondados)
+  g.fillStyle = BAR; g.strokeStyle = BORDA; g.lineWidth = 1.5 * u;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0, y0 - tb + rr); g.arcTo(x0, y0 - tb, x0 + rr, y0 - tb, rr); g.lineTo(x1 - rr, y0 - tb); g.arcTo(x1, y0 - tb, x1, y0 - tb + rr, rr); g.lineTo(x1, y0); g.closePath(); g.fill(); g.stroke();
+  ["#FF5F56", "#FFBD2E", "#27C93F"].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(x0 + (24 + i * 22) * u, y0 - tb / 2, 6 * u, 0, 7); g.fill(); });
+  g.font = `500 ${Math.round(17 * u)}px TechMono`; g.textBaseline = "middle"; g.fillStyle = TXT; g.textAlign = "left";
+  g.fillText("~/filmagem/clipe_01.mp4", x0 + 100 * u, y0 - tb / 2);
+  g.textAlign = "right"; g.fillText(`${W > H ? "1080p" : "9:16"} · 30 fps`, x1 - 20 * u, y0 - tb / 2);
+  // barra de status (cantos de baixo arredondados)
+  g.fillStyle = BAR; g.beginPath(); g.moveTo(x0, y1); g.lineTo(x0, y1 + sb - rr); g.arcTo(x0, y1 + sb, x0 + rr, y1 + sb, rr); g.lineTo(x1 - rr, y1 + sb); g.arcTo(x1, y1 + sb, x1, y1 + sb - rr, rr); g.lineTo(x1, y1); g.closePath(); g.fill(); g.stroke();
+  g.font = `400 ${Math.round(15 * u)}px TechMono`; g.textAlign = "left"; const ys = y1 + sb / 2;
+  g.fillStyle = "#F85149"; g.beginPath(); g.arc(x0 + 22 * u, ys, 5 * u, 0, 7); g.fill();
+  g.fillStyle = TXT; g.fillText("REC   main   UTF-8", x0 + 38 * u, ys);
+  g.textAlign = "right"; g.fillText("Ln 12, Col 4", x1 - 38 * u, ys);
+  if (Math.floor(t * 2) % 2 === 0) { g.fillStyle = AZUL; g.fillRect(x1 - 26 * u, ys - 8 * u, 9 * u, 16 * u); }   // cursor de bloco
+  g.fillStyle = BORDA; g.fillRect(x0, y0 - 1, 1.5 * u, y1 - y0 + 2); g.fillRect(x1 - 1.5 * u, y0 - 1, 1.5 * u, y1 - y0 + 2);   // bordas laterais da janela
+};
+(async () => {
+  for (const [n, f] of [["TechMono", "JetBrainsMono-500.ttf"]]) { const ff = new FontFace(n, `url(${RAIZ}${f})`); await ff.load(); document.fonts.add(ff); }
+  window.__ready = true;
+})();
+</script></body></html>

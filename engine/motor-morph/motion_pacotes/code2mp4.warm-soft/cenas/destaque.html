@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.warm-soft/assets/quente.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.warm-soft/assets/quente.js"></script>
+<style>
+  #b { position: absolute; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 12px rgba(45,36,32,0.06), 0 12px 32px rgba(45,36,32,0.12); }
+  #v { font-size: calc(var(--u) * 120); white-space: nowrap; color: var(--acento); line-height: 1; }
+  #anel { position: absolute; overflow: visible; }
+  #chip { position: absolute; padding: calc(var(--u) * 16) calc(var(--u) * 34); font-size: calc(var(--u) * 47); white-space: nowrap; font-weight: 500; }
+  html:not(.alpha) #root { background: var(--fundo1); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="cena">
+    <svg id="anel"></svg>
+    <div id="b"><div class="titulo" id="v"></div></div>
+    <div class="pilula corpo" id="chip"><span class="ponto" style="background: var(--extra1)"></span><span id="r"></span></div>
+  </div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  Q.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H, cx = W / 2, cy = H * (V ? 0.32 : 0.38);
+    const b = document.getElementById("b"), v = document.getElementById("v"), chip = document.getElementById("chip");
+    const valor = String(PX.t("valor", "0"));
+    v.textContent = valor;
+    document.getElementById("r").textContent = PX.t("rotulo", "");
+    if (!PX.t("rotulo", "")) chip.style.display = "none";
+    const D = PX.u(V ? 400 : 380);
+    PX.caber(v, D * 0.78, D * 0.36, 20);
+    v.style.minWidth = v.offsetWidth + "px"; v.style.textAlign = "center";
+    PX.caber(chip, W * 0.8, H * 0.09, 12);
+    Object.assign(b.style, { width: D + "px", height: D + "px", left: cx - D / 2 + "px", top: cy - D / 2 + "px" });
+    chip.style.left = cx - chip.offsetWidth / 2 + "px";
+    chip.style.top = cy + D / 2 + PX.u(30) + "px";
+    // anel sálvia de ponta redonda que desenha em volta da bolha
+    const s = document.getElementById("anel"), Ra = D / 2 + PX.u(26), NS = "http://www.w3.org/2000/svg";
+    Object.assign(s.style, { left: cx - Ra - 20 + "px", top: cy - Ra - 20 + "px" });
+    s.setAttribute("width", Ra * 2 + 40); s.setAttribute("height", Ra * 2 + 40);
+    const arco = document.createElementNS(NS, "circle");
+    Object.entries({ cx: Ra + 20, cy: Ra + 20, r: Ra, fill: "none", stroke: Q.cor("extra1"), "stroke-width": PX.u(12), "stroke-linecap": "round", transform: `rotate(-90 ${Ra + 20} ${Ra + 20})` }).forEach(([k, x]) => arco.setAttribute(k, x));
+    s.appendChild(arco);
+
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(b, { scale: 0, filter: "blur(6px)" }, { scale: 1, filter: "blur(0px)", duration: 1.0, ease: "elastic.out(1, 0.4)" }, 0.05);
+    tl.fromTo(arco, { drawSVG: "0%" }, { drawSVG: "100%", duration: 1.3, ease: "power2.out" }, 0.3);
+    PX.contar(tl, v, valor, 0.3, 1.3, "power2.out");
+    Q.subir(tl, [chip], 0.6, 0, 24, 0.6);
+    Q.enfase(tl, b, 1.7);
+    tl.to(s, { rotation: 40, duration: PX.dur - 1.4, ease: "sine.inOut" }, 1.0);
+    tl.to(b, { y: -PX.u(8), duration: Math.max(0.4, (PX.dur - 2.3) / 2), ease: "sine.inOut", yoyo: true, repeat: 1 }, 2.15);
+    Q.sair(tl, "#cena");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

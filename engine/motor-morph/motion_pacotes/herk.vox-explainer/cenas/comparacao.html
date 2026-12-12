@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* A × B como gráfico de colagem: tiras de papel proporcionais que crescem em degraus (steps(6)), recorte de meio-tom
+     com contorno laranja contra tira de marca-texto, "×" vermelho em itálico, e a caneta circula o maior */
+  #tit { position: absolute; left: 8%; top: 9%; font-size: calc(var(--u) * 50); }
+  .col { position: absolute; bottom: 33%; width: 26%; display: flex; flex-direction: column; align-items: center; }
+  #ca { left: 17%; } #cb { left: 57%; }
+  .val { font-size: calc(var(--u) * 150); white-space: nowrap; letter-spacing: -0.045em; margin-bottom: calc(var(--u) * 22); font-variant-numeric: tabular-nums; }
+  .tira { width: 70%; position: relative; }
+  #ta { background-color: var(--fundo2); }
+  #tb { background: var(--acento); box-shadow: calc(var(--u) * 14) calc(var(--u) * 16) 0 rgba(23, 19, 14, 0.14); }
+  .nome { position: absolute; top: 69%; width: 30%; text-align: center; font-size: calc(var(--u) * 47); line-height: 1.2; }
+  #na { left: 15%; } #nb { left: 55%; }
+  #chao { position: absolute; left: 10%; right: 10%; top: 67%; height: calc(var(--u) * 5); background: var(--texto); }
+  #x { position: absolute; left: 50%; top: 46%; font-size: calc(var(--u) * 170); color: var(--extra1); transform: translate(-50%, -50%); }
+  html.vertical #tit { top: 7%; }
+  html.vertical .col { bottom: 47%; width: 42%; }
+  html.vertical #ca { left: 6%; } html.vertical #cb { left: 52%; }
+  html.vertical .nome { top: 54.5%; width: 42%; }
+  html.vertical #na { left: 6%; } html.vertical #nb { left: 52%; }
+  html.vertical #chao { left: 6%; right: 6%; top: 53%; }
+  html.vertical #x { top: 38%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco">
+    <div id="tit" class="etiqueta chute ferv"></div>
+    <div class="col" id="ca"><div class="val manchete ferv" id="va"></div><div class="tira recorte ferv" id="ta"></div></div>
+    <div class="col" id="cb"><div class="val manchete ferv" id="vb"></div><div class="tira ferv" id="tb"></div></div>
+    <div id="chao"></div>
+    <div id="x" class="ital ferv">×</div>
+    <div class="nome etiqueta ferv" id="na"></div><div class="nome etiqueta ferv" id="nb"></div>
+  </div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root);
+  const $ = id => document.getElementById(id);
+  $("tit").textContent = PX.t("titulo", "");
+  if (!$("tit").textContent) $("tit").style.display = "none";
+  const va = PX.t("valor_a", "1"), vb = PX.t("valor_b", "2");
+  $("va").textContent = va; $("vb").textContent = vb; $("na").textContent = PX.t("a", ""); $("nb").textContent = PX.t("b", "");
+  const colW = PX.W * (PX.vertical ? 0.42 : 0.26);
+  const t1 = PX.caber($("va"), colW, PX.H * 0.12, 20), t2 = PX.caber($("vb"), colW, PX.H * 0.12, 20);
+  [$("va"), $("vb")].forEach(e => e.style.fontSize = Math.min(t1, t2) + "px");  // mesmo corpo nos dois
+  ["na", "nb"].forEach(n => PX.caber($(n), PX.W * (PX.vertical ? 0.42 : 0.3), PX.H * (PX.vertical ? 0.1 : 0.11), 14));
+  PX.caber($("tit"), PX.W * 0.84, PX.H * 0.08, 14);
+  // tiras proporcionais aos valores (a maior ocupa a altura toda)
+  const na = (PX.numero(va) || { n: 1 }).n, nb = (PX.numero(vb) || { n: 1 }).n, mx = Math.max(na, nb, 1e-9);
+  const altMax = PX.H * (PX.vertical ? 0.22 : 0.34);
+  $("ta").style.height = Math.max(PX.u(30), altMax * na / mx) + "px";
+  $("tb").style.height = Math.max(PX.u(30), altMax * nb / mx) + "px";
+  const maior = nb >= na ? "vb" : "va", svg = VOX.tinta(palco), rm = VOX.rel($(maior), palco);
+  const circ = VOX.circulo(svg, rm.cx, rm.cy, rm.w * 0.6 + PX.u(14), rm.h * 0.62, { semente: 17, larg: PX.u(8) });
+  gsap.set("#ta", { rotation: -1.2 }); gsap.set("#tb", { rotation: 0.9 });
+
+  const tl = gsap.timeline({ paused: true });
+  VOX.grao(tl);
+  tl.from("#tit", { autoAlpha: 0, x: PX.u(-30), duration: 0.3, ease: "steps(4)" }, 0.1);
+  tl.from("#chao", { scaleX: 0, transformOrigin: "left center", duration: 0.3, ease: "steps(5)" }, 0.2);
+  tl.from(["#na", "#nb"], { autoAlpha: 0, y: PX.u(16), duration: 0.25, ease: "steps(4)", stagger: 0.12 }, 0.35);
+  // as tiras crescem do chão em degraus (stop-motion), A antes de B
+  tl.from("#ta", { scaleY: 0, transformOrigin: "50% 100%", duration: 0.6, ease: "steps(6)" }, 0.5);
+  tl.from("#tb", { scaleY: 0, transformOrigin: "50% 100%", duration: 0.75, ease: "steps(6)" }, 0.9);
+  tl.from("#va", { autoAlpha: 0, y: PX.u(40), duration: 0.35, ease: "back.out(2.2)" }, 0.75);
+  tl.from("#vb", { autoAlpha: 0, y: PX.u(40), duration: 0.35, ease: "back.out(2.2)" }, 1.25);
+  PX.contar(tl, $("va"), va, 0.75, 0.6, "power2.out");
+  PX.contar(tl, $("vb"), vb, 1.25, 0.7, "power2.out");
+  tl.from("#x", { autoAlpha: 0, scale: 0, rotation: -60, duration: 0.4, ease: "back.out(2.4)" }, 1.0);
+  tl.from(circ, { drawSVG: "0%", duration: 0.55, ease: "power1.inOut" }, 2.05);
+  tl.to("#" + maior.replace("v", "t"), { scaleX: 1.06, duration: 0.25, ease: "steps(2)", yoyo: true, repeat: 3 }, 2.6);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  VOX.filme(tl, VOX.camera(palco, { escala: 1.05, x: 0, y: -10, origem: "50% 60%" }));
+});
+</script></body></html>

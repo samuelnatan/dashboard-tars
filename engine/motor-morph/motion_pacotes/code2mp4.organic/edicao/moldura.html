@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Orgânico (laço de 2 s, tudo respirando em seno): dois ramos de folhas e flores de ouro entram por cantos
+// opostos (em baixo à esquerda e em cima à direita) e balançam devagar; um vazamento de luz dourada respira no canto; grãos
+// de pólen dourados sobem e somem. Nada nas bordas do meio, o miolo fica vazio. Origem: code2mp4 · motion-systems/organic
+// (caules, folhas, flores que abrem, vazamento de luz, pólen).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.25 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const TAU = Math.PI * 2, VERDES = ["#4E7A3B", "#6B9A4E", "#3A6034", "#85AA5C"], OURO = "#D4A853";
+const R = PX.aleatorio(21);
+// ramo: curva de Bézier de (ax,ay) por (bx,by) até (cx,cy); folhas a cada passo
+function ramo(P, fase, folhas) {
+  const bez = k => { const a = 1 - k; return [a * a * P[0] + 2 * a * k * P[2] + k * k * P[4], a * a * P[1] + 2 * a * k * P[3] + k * k * P[5]]; };
+  const tan = k => { const a = 1 - k; return Math.atan2(2 * a * (P[3] - P[1]) + 2 * k * (P[5] - P[3]), 2 * a * (P[2] - P[0]) + 2 * k * (P[4] - P[2])); };
+  return { bez, tan, fase, folhas, sem: Array.from({ length: folhas }, () => ({ v: Math.floor(R() * 4), t: 0.7 + R() * 0.6 })) };
+}
+function folha(x, y, ang, len, cor, a = 0.92) {
+  g.save(); g.translate(x, y); g.rotate(ang); g.globalAlpha = a; g.fillStyle = cor;
+  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(len * 0.3, -len * 0.42, len * 0.75, -len * 0.3, len, 0); g.bezierCurveTo(len * 0.75, len * 0.3, len * 0.3, len * 0.42, 0, 0); g.fill();
+  g.globalAlpha = a * 0.5; g.strokeStyle = "rgba(255,255,230,0.6)"; g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(0, 0); g.lineTo(len * 0.9, 0); g.stroke();
+  g.restore(); g.globalAlpha = 1;
+}
+function flor(x, y, r, abre) {
+  g.save(); g.translate(x, y); g.globalAlpha = 0.95;
+  for (let i = 0; i < 6; i++) { g.rotate(TAU / 6); g.fillStyle = i % 2 ? "#E6C57A" : OURO; g.beginPath(); g.ellipse(r * 0.62 * abre, 0, r * 0.62 * abre, r * 0.3 * abre, 0, 0, TAU); g.fill(); }
+  g.fillStyle = "#7A5A2A"; g.beginPath(); g.arc(0, 0, r * 0.22, 0, TAU); g.fill(); g.restore(); g.globalAlpha = 1;
+}
+const A = [(-0.02) * W, H * 1.02, W * 0.02, H * 0.72, W * 0.13, H * 0.56];   // em baixo à esquerda
+const B = [W * 1.02, -0.02 * H, W * 0.97, H * 0.22, W * 0.86, H * 0.4];      // em cima à direita
+const ramos = [ramo(A, 0, 9), ramo(B, 2.1, 9)];
+const graos = Array.from({ length: 30 }, () => ({ x: R() * W, y: R() * H, r: (1.4 + R() * 3) * u, o: R(), d: 0.12 + R() * 0.12 }));
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const ph = TAU * t / D;
+  // vazamento de luz dourada respirando (cantos opostos aos ramos)
+  for (const [x, y, rr, a] of [[W * 0.93, H * 0.07, M * 0.62, 0.22], [W * 0.05, H * 0.95, M * 0.5, 0.16]]) {
+    const k = 0.94 + 0.06 * Math.sin(ph), gr = g.createRadialGradient(x, y, 0, x, y, rr * k);
+    gr.addColorStop(0, `rgba(255,214,120,${a})`); gr.addColorStop(1, "rgba(255,214,120,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  ramos.forEach((rm, n) => {
+    const sw = Math.sin(ph + rm.fase) * 0.035;
+    g.save(); g.translate(n ? W : 0, n ? 0 : H); g.rotate(sw); g.translate(n ? -W : 0, n ? 0 : -H);   // balanço em torno do canto
+    const P = n ? B : A;
+    g.strokeStyle = "#3F6B35"; g.lineWidth = 6 * u; g.lineCap = "round"; g.beginPath();
+    for (let k = 0; k <= 1.0001; k += 0.02) { const [x, y] = rm.bez(k); k ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    rm.sem.forEach((f, i) => {
+      const k = (i + 1) / (rm.folhas + 1) * 0.95 + 0.03, [x, y] = rm.bez(k), a = rm.tan(k), lado = i % 2 ? 1 : -1;
+      const len = (62 - i * 3.2) * u * f.t, bal = Math.sin(ph + rm.fase + i * 0.7) * 0.07;
+      folha(x, y, a + lado * 0.95 + bal, len, VERDES[f.v]);
+    });
+    const [ex, ey] = rm.bez(1); flor(ex, ey, 34 * u, 0.9 + 0.1 * Math.sin(ph + rm.fase));
+    g.restore();
+  });
+  // pólen: cada grão tem a sua fase, sobe devagar e some (periódico no laço)
+  for (const p of graos) {
+    const f = (t / D + p.o) % 1, a = Math.pow(Math.sin(Math.PI * f), 2) * 0.85;
+    g.fillStyle = `rgba(232,190,100,${a})`; g.beginPath(); g.arc(p.x + Math.sin(TAU * f + p.o * 9) * 14 * u, p.y - p.d * H * f, p.r, 0, TAU); g.fill();
+  }
+};
+window.__ready = true;
+</script></body></html>

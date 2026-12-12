@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.orbital/assets/orbital.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.orbital/assets/orbital.js"></script>
+<style>
+  #mundo, #texto { position: absolute; inset: 0; }
+  #t { position: absolute; left: 7%; font-size: calc(var(--u) * 47); white-space: nowrap; }
+  .marco { position: absolute; }
+  .marco .ano { display: block; font-size: calc(var(--u) * 76); white-space: nowrap; }
+  .marco .txt { display: block; font-size: calc(var(--u) * 47); margin-top: calc(var(--u) * 10); line-height: 1.35; }
+  #rel { position: absolute; right: 7%; top: 8%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="espaco"></div>
+  <div id="mundo"></div>
+  <div id="texto">
+    <div class="sub" id="t"></div>
+    <div id="marcos"></div>
+    <div class="tele" id="rel"></div>
+  </div>
+</div>
+<script>
+  PX.cores();
+  O.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const t = document.getElementById("t");
+    t.textContent = PX.t("titulo", "");
+    PX.caber(t, W * (V ? 0.8 : 0.6), H * 0.08, 12);
+    t.style.top = H * (V ? 0.065 : 0.06) + "px";
+    const itens = PX.lista("itens").slice(0, 4).map(x => typeof x === "object" ? x : { data: String(x).split(/\s*[—–-]\s*/)[0], texto: String(x).split(/\s*[—–-]\s*/).slice(1).join(" — ") });
+    const n = Math.max(1, itens.length);
+    // trajetória de transferência: curva de Bézier quadrática; a sonda anda pelo parâmetro e para em cada estação
+    const P0 = V ? [W * 0.3, H * 0.13] : [W * 0.02, H * 0.58], C = V ? [-W * 0.02, H * 0.37] : [W * 0.5, H * 0.2], P2 = V ? [W * 0.3, H * 0.6] : [W * 0.98, H * 0.48];
+    const B = s => [0, 1].map(k => (1 - s) ** 2 * P0[k] + 2 * s * (1 - s) * C[k] + s * s * P2[k]);
+    const dB = s => [0, 1].map(k => 2 * (1 - s) * (C[k] - P0[k]) + 2 * s * (P2[k] - C[k]));
+    const sub = s => { const q0 = [0, 1].map(k => P0[k] + s * (C[k] - P0[k])), b = B(s); return `M${P0} Q${q0} ${b}`; };
+    const ts = itens.map((_, i) => n === 1 ? 0.5 : 0.12 + i * 0.76 / (n - 1));
+
+    const camadas = O.ceu(83), svg = O.svg(), svgT = O.svg(document.getElementById("texto"));
+    O.el("path", { d: `M${P0} Q${C} ${P2}`, fill: "none", stroke: O.cor("texto"), "stroke-opacity": 0.16, "stroke-width": 1, "stroke-dasharray": `${PX.u(3)} ${PX.u(9)}` }, svg);
+    const feito = O.el("path", { d: sub(0), fill: "none", stroke: O.cor("texto"), "stroke-opacity": 0.55, "stroke-width": Math.max(1, PX.u(1.6)) }, svgT);
+    const sonda = O.el("path", { d: `M${PX.u(14)},0 L${-PX.u(9)},${-PX.u(8)} L${-PX.u(4)},0 L${-PX.u(9)},${PX.u(8)} Z`, fill: O.cor("acento") }, svgT);
+    const caixa = document.getElementById("marcos"), est = [];
+    itens.forEach((it, i) => {
+      const [x, y] = B(ts[i]);
+      const d = document.createElement("div");
+      d.className = "marco";
+      d.innerHTML = '<span class="titulo ano"></span><span class="corpo txt"></span>';
+      d.querySelector(".ano").textContent = it.data || "";
+      d.querySelector(".txt").textContent = it.texto || "";
+      caixa.appendChild(d);
+      // 16:9: pontas com rótulo embaixo (a primeira alinhada à esquerda, a última à direita); as do meio, em cima do arco
+      const meio = !V && n >= 3 && i > 0 && i < n - 1, ultima = !V && n > 1 && i === n - 1;
+      const larg = V ? W * 0.64 : Math.min(W * 0.26, W * 0.9 / n);
+      d.style.width = larg + "px";
+      PX.caber(d.querySelector(".ano"), larg, H * (V ? 0.07 : 0.09), 16);
+      PX.caber(d.querySelector(".txt"), larg, H * (V ? 0.12 : 0.2), 12);
+      if (V) { d.style.left = x + W * 0.07 + "px"; d.style.top = y - d.offsetHeight / 2 + "px"; }
+      else {
+        const esq = meio ? x - larg / 2 : ultima ? x + PX.u(10) - larg : x - PX.u(10);
+        d.style.textAlign = meio ? "center" : ultima ? "right" : "left";
+        d.style.left = Math.min(W * 0.95 - larg, Math.max(W * 0.05, esq)) + "px";
+        d.style.top = (meio ? y - H * 0.045 - d.offsetHeight : y + H * 0.045) + "px";
+      }
+      const anel = O.el("circle", { cx: x, cy: y, r: PX.u(14), fill: "none", stroke: O.cor("texto"), "stroke-opacity": 0.5, "stroke-width": 1 }, svgT);
+      const pulso = O.el("circle", { cx: x, cy: y, r: PX.u(14), fill: "none", stroke: O.cor("texto"), "stroke-width": 1 }, svgT);
+      const ponto = O.el("circle", { cx: x, cy: y, r: PX.u(4.5), fill: O.cor("texto") }, svgT);
+      // haste fantasma da estação até o rótulo (só no 16:9)
+      const haste = V ? null : O.el("line", { x1: x, y1: y + (meio ? -1 : 1) * PX.u(16), x2: x, y2: y + (meio ? -1 : 1) * H * 0.04, stroke: O.cor("texto"), "stroke-opacity": 0.25, "stroke-width": 1 }, svgT);
+      est.push({ d, anel, pulso, ponto, haste });
+    });
+    const p = { s: 0.0 };
+    const voar = () => {
+      const [x, y] = B(p.s), [dx, dy] = dB(p.s);
+      sonda.setAttribute("transform", `translate(${x},${y}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`);
+      feito.setAttribute("d", sub(p.s));
+    };
+    voar();
+
+    const tl = gsap.timeline({ paused: true });
+    O.entrada(tl, "#mundo", 0, 1.0);
+    O.derivaCeu(tl, camadas, -60, 10);
+    tl.fromTo(t, { opacity: 0, x: -PX.u(10) }, { opacity: 1, x: 0, duration: 0.5, ease: "power2.out" }, 0.3);
+    tl.fromTo(est.map(e => e.anel), { opacity: 0, scale: 0.3, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.6, stagger: 0.12, ease: "expo.out" }, 0.35);
+    const seg = Math.min(0.62, (PX.dur - 2.1) / n);
+    let ini = 0.55, ant = 0;
+    est.forEach((e, i) => {
+      // acelera e freia em cada estação, como uma acoplagem (power3.inOut)
+      tl.to(p, { s: ts[i], duration: seg * (i ? 1 : 0.8), ease: "power3.inOut", onUpdate: voar }, ini);
+      const chega = ini + seg * (i ? 1 : 0.8);
+      tl.fromTo(e.pulso, { attr: { r: PX.u(14) }, opacity: 0.9 }, { attr: { r: PX.u(60) }, opacity: 0, duration: 0.9, ease: "expo.out" }, chega - 0.05);
+      tl.fromTo(e.ponto, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, chega - 0.08);
+      if (e.haste) tl.fromTo(e.haste, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, chega);
+      tl.fromTo(e.d.children, { opacity: 0, x: -PX.u(10) }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.12, ease: "power2.out" }, chega - 0.12);
+      ini = chega; ant = ts[i];
+    });
+    tl.to(p, { s: 0.995, duration: Math.max(0.4, PX.dur - 0.4 - ini), ease: "sine.inOut", onUpdate: voar }, ini);
+    O.relogio(tl, document.getElementById("rel"));
+    O.telemetria(tl, ["#rel"], 0.6);
+    O.saida(tl, "#texto", PX.dur - 0.4);
+    tl.to("#mundo", { opacity: 0, duration: 0.38, ease: "power3.in" }, PX.dur - 0.4);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

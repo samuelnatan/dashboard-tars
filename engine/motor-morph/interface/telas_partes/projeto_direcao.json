@@ -1,0 +1,35 @@
+{
+ "tela": "projeto_direcao",
+ "rotas": {
+  "/p/:id/direcao": "src/telas/direcao/Direcao.jsx"
+ },
+ "arquivos": [
+  "src/telas/direcao/Direcao.jsx",
+  "src/telas/direcao/Cenas.jsx",
+  "src/telas/direcao/Cena.jsx",
+  "src/telas/direcao/Lado.jsx",
+  "src/telas/direcao/Guias.jsx",
+  "src/telas/direcao/Takes.jsx",
+  "src/telas/direcao/EstiloArte.jsx",
+  "src/telas/direcao/Personagens.jsx",
+  "src/telas/direcao/Montagem.jsx",
+  "src/telas/direcao/EstilosMotion.jsx",
+  "src/telas/direcao/Avatar.jsx",
+  "src/telas/direcao/Janelas.jsx",
+  "src/telas/direcao/dados.js",
+  "src/estilo/direcao.css"
+ ],
+ "funcoes": {
+  "pr_storyboard": "feito",
+  "pr_storyboard_preparar": "feito",
+  "pr_storyboard_planos": "feito",
+  "pr_storyboard_marcar": "feito",
+  "pr_storyboard_historico": "feito",
+  "pr_guias_direcao": "feito",
+  "pr_estilo_arte": "feito",
+  "pr_personagens_imagens": "feito",
+  "nv_takes": "feito",
+  "pr_plano_motion": "feito",
+  "nv_camera": "ponte"
+ }
+}

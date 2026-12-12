@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden;width:100vw;height:100vh}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Lista: cartão de vidro com cabeçalho (orbe + título) e linhas que chegam palavra por palavra; cada linha tem a chave
+// do cartão "Focus" do original, que liga quando o item termina de chegar. Cartão de controle (barra) atrás.
+import * as A from '/mg15.12-aurora-glass/assets/aurora.js';
+const { U, W, H, DUR } = A, V = PX.vertical;
+const titulo = PX.t('titulo', ''), itens = PX.lista('itens').slice(0, 5);
+const n = Math.max(1, itens.length);
+// letra dos itens em 46 px (mínimo do brief: 40 a 1080), por isso cartão, linhas e cabeçalho maiores
+const wA = Math.min(1060 * U, W * 0.88), linhaH = (V ? 124 : 112) * U, cab = 132 * U, P0 = 46 * U;
+const hA = Math.min(cab + n * linhaH + P0, H * (V ? 0.52 : 0.72));
+const passo = Math.min(0.42, (DUR - 2.4) / n);
+const mc = document.createElement('canvas').getContext('2d');
+const fitT = A.caber(mc, titulo, 600, 46 * U, wA - 2 * P0 - 64 * U, 1);
+const fitI = itens.map((x) => A.caber(mc, x, 400, 46 * U, wA - 2 * P0 - 152 * U, 1));
+const tamI = Math.min(...fitI.map((f) => f.tam));
+
+A.cartao({ w: wA, h: hA, r: 42 * U, pos: [V ? W * 0.5 : W * 0.54, V ? H * 0.37 : H * 0.45, 0], rot: [2, 6.5], tin: 0, catch: true, ph: 0,
+  drift: [920 * U, -30 * U, -560 * U], prot: [2, -16], onda: 2.6,
+  desenhar(g, t, c) {
+    const hr = A.riseA(t, 0.35, 0.9);
+    g.globalAlpha = hr.a; g.textBaseline = 'alphabetic';
+    A.orb(g, P0 + 20 * U, P0 + 20 * U + hr.dy, 20 * U);
+    A.font(g, 600, fitT.tam); g.fillStyle = A.WHITE(0.96); g.fillText(fitT.linhas[0], P0 + 60 * U, P0 + 36 * U + hr.dy);
+    g.globalAlpha = 1;
+    itens.forEach((txt, i) => {
+      const t0 = 0.75 + i * passo, y = cab + i * linhaH;
+      const dv = A.seg(t, t0 - 0.15, t0 + 0.4);
+      if (dv > 0) { g.fillStyle = A.WHITE(0.1 * dv); g.fillRect(P0, y, (c.w - 2 * P0) * dv, Math.max(1, U)); }
+      const r = A.riseA(t, t0, 0.7);
+      g.globalAlpha = r.a;
+      A.toggle(g, P0, y + linhaH / 2 - 25 * U + r.dy, 90 * U, 50 * U, A.inv(t0 + 0.45, t0 + 0.87, t));
+      g.globalAlpha = 1;
+      A.font(g, 400, tamI); g.letterSpacing = `${-0.2 * U}px`;
+      A.fluxo(g, [txt], P0 + 124 * U, y + linhaH / 2 + tamI * 0.36, 0, t, t0 + 0.05, 0.07, A.WHITE(0.95));
+      g.letterSpacing = '0px';
+    });
+  } });
+A.cartao({ w: 440 * U, h: 150 * U, r: 38 * U, pos: [V ? W * 0.30 : W * 0.21, V ? H * 0.115 : H * 0.20, 240 * U], rot: [4, -10], tin: 0.2, ph: 1.7,
+  drift: [-640 * U, -400 * U, -520 * U], prot: [-8, 14],
+  desenhar(g, t, c) {
+    g.globalAlpha = A.riseA(t, c.tin + 0.35, 0.9).a;
+    const on = A.seg(t, 0.5, 1.3);
+    A.ondas(g, 28 * U, c.w - 28 * U, c.w * 0.3, c.h / 2, 70 * U, t, on, 6 * U, 11.5 * U);
+    A.orbVivo(g, c.w * 0.3, c.h / 2, 18 * U, on, A.envAt(t));
+  } });
+A.cartao({ w: 400 * U, h: 120 * U, r: 36 * U, pos: [V ? W * 0.68 : W * 0.86, V ? H * 0.61 : H * 0.73, 300 * U], rot: [-4, -9], tin: 0.35, ph: 3.1,
+  drift: [440 * U, 330 * U, -460 * U], prot: [10, 14],
+  desenhar(g, t, c) {
+    g.globalAlpha = A.riseA(t, c.tin + 0.35, 0.9).a;
+    A.slider(g, 34 * U, c.w - 34 * U, c.h / 2, A.lerp(0.18, 0.82, A.eInOutCubic(A.inv(0.9, 0.9 + n * passo + 0.6, t))), 4 * U);
+  } });
+await A.iniciar();
+</script></body></html>

@@ -1,0 +1,14 @@
+{
+ "tela": "marlene",
+ "rotas": {
+  "/marlene": "src/telas/Marlene.jsx"
+ },
+ "arquivos": [
+  "src/telas/Marlene.jsx",
+  "src/casco/PainelListas.jsx",
+  "src/estilo/marlene.css"
+ ],
+ "funcoes": {
+  "marlene_parceira": "feito"
+ }
+}

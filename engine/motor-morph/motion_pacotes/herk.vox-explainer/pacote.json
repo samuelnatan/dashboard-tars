@@ -1,0 +1,250 @@
+{
+  "id": "herk.vox-explainer",
+  "nome": "Vox Explainer",
+  "origem": "nateherkai/herk-edit-kit · style-library/01-vox-explainer (cartões t1-section-markerbox, t1-overview-stepper, t1-stat-annotated, t2-label) + video-projects/teste-estilos-short",
+  "licenca": "MIT (código do kit); fontes Fraunces, Archivo e Caveat sob SIL OFL",
+  "tecnica": "colagem documental em papel de jornal quente com grade de construção e grão tremendo em degraus; a cena anda 'em dois' (15 quadros/s, stop-motion) com recortes que tremem a cada quadro, enquanto a câmera empurra contínua e o fundo perde o foco quando o assunto entra; caixas de marca-texto amarelas e de tinta preta coladas tortas e varridas com scaleX (power3.out), recortes de arquivo em meio-tom com contorno de adesivo laranja e sombra dura entrando com back.out(1.8–2.2), metadados em Archivo com degraus steps(4), e a caneta do editor (Caveat + setas, círculos e sublinhados vermelhos tremidos) desenhando por cima",
+  "relogio": "gsap",
+  "vitrine": "numero",
+  "cenas": [
+    {
+      "nome": "titulo",
+      "arquivo": "cenas/titulo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "titulo"
+      ],
+      "quando": "abertura de bloco ou capítulo: o título em caixas de marca-texto empilhadas e uma nota à mão",
+      "campos": {
+        "titulo": "1 a 4 palavras (até 24 letras)",
+        "subtitulo": "nota curta escrita à mão (até 36 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "O FUNDO DO MAR",
+        "subtitulo": "o ponto mais fundo do planeta"
+      }
+    },
+    {
+      "nome": "numero",
+      "arquivo": "cenas/numero.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "um número ou estatística é o centro da fala: figura anotada com círculo de caneta",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 45 letras)"
+      },
+      "exemplo": {
+        "valor": "11.034 m",
+        "rotulo": "profundidade da Fossa das Marianas"
+      }
+    },
+    {
+      "nome": "lista",
+      "arquivo": "cenas/lista.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "lista"
+      ],
+      "quando": "a fala enumera 3 ou 4 coisas: degraus numerados com trilho que enche em degraus",
+      "campos": {
+        "titulo": "título da lista (até 28 letras)",
+        "itens": "lista de 3 a 4 itens curtos (até 24 letras cada)"
+      },
+      "exemplo": {
+        "titulo": "Quem vive lá embaixo",
+        "itens": [
+          "Peixes-caracol",
+          "Anfípodes gigantes",
+          "Pepinos-do-mar",
+          "Bactérias"
+        ]
+      }
+    },
+    {
+      "nome": "citacao",
+      "arquivo": "cenas/citacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "citacao"
+      ],
+      "quando": "a fala cita uma frase: recorte de jornal colado com fita, marca-texto passando linha a linha",
+      "campos": {
+        "texto": "a frase citada (até 90 letras)",
+        "autor": "quem disse e quando (até 36 letras)"
+      },
+      "exemplo": {
+        "texto": "É como pousar na Lua, só que mais escuro.",
+        "autor": "James Cameron, 2012"
+      }
+    },
+    {
+      "nome": "comparacao",
+      "arquivo": "cenas/comparacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "comparacao"
+      ],
+      "quando": "a fala compara duas coisas com números (A × B): tiras de papel proporcionais e o maior circulado",
+      "campos": {
+        "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+        "a": "nome de A (até 22 letras)",
+        "valor_a": "número de A com unidade (até 9 letras)",
+        "b": "nome de B (até 22 letras)",
+        "valor_b": "número de B com unidade (até 9 letras)"
+      },
+      "exemplo": {
+        "titulo": "Altura × profundidade",
+        "a": "Monte Everest",
+        "valor_a": "8.849 m",
+        "b": "Fossa das Marianas",
+        "valor_b": "11.034 m"
+      }
+    },
+    {
+      "nome": "linha_do_tempo",
+      "arquivo": "cenas/linha_do_tempo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "data",
+        "lista"
+      ],
+      "quando": "a fala percorre datas em ordem (3 a 4 marcos): a câmera passeia pela linha desenhada à mão",
+      "campos": {
+        "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+        "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 34 letras)}]"
+      },
+      "exemplo": {
+        "titulo": "Descendo ao fundo",
+        "itens": [
+          {
+            "data": "1875",
+            "texto": "HMS Challenger mede a fossa"
+          },
+          {
+            "data": "1960",
+            "texto": "Trieste chega ao fundo"
+          },
+          {
+            "data": "2012",
+            "texto": "Cameron mergulha sozinho"
+          },
+          {
+            "data": "2019",
+            "texto": "Vescovo desce 5 vezes"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "rotulo",
+      "arquivo": "cenas/rotulo.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "local",
+        "titulo"
+      ],
+      "quando": "nome de lugar, pessoa ou conceito sobre a filmagem: marca-texto torto, tira de papel e seta à mão",
+      "campos": {
+        "titulo": "nome ou termo (até 24 letras)",
+        "subtitulo": "complemento (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "Fossa das Marianas",
+        "subtitulo": "Oceano Pacífico"
+      }
+    },
+    {
+      "nome": "destaque",
+      "arquivo": "cenas/destaque.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "número que salta sobre a filmagem: caixa de tinta colada, círculo vermelho e nota à mão",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 30 letras)"
+      },
+      "exemplo": {
+        "valor": "1.086 bar",
+        "rotulo": "de pressão no fundo"
+      }
+    }
+  ],
+  "edicao": {
+    "movimento": {
+      "tipos": [
+        "deriva",
+        "foco",
+        "deriva"
+      ],
+      "intensidade": 0.09,
+      "mao": 0,
+      "tremor": 0.5,
+      "quadros_por_s": 15,
+      "giro": 0
+    },
+    "cartao": {
+      "escala": 0.66,
+      "borda": 0.022,
+      "cor_borda": "#17130E",
+      "sombra": 0,
+      "giro": 3.4,
+      "entrada": "mola",
+      "fundo": "#EFE9DC"
+    },
+    "cor": {
+      "contraste": 1.25,
+      "saturacao": 0.0,
+      "brilho": 0.02,
+      "balanco": [
+        0,
+        0,
+        0
+      ],
+      "grao": 0.035,
+      "vinheta": 0,
+      "pb": true,
+      "duotom": [
+        "#17130E",
+        "#EFE9DC"
+      ],
+      "pontilhado": 4.5
+    },
+    "moldura": "edicao/moldura.html",
+    "moldura_s": 2.0,
+    "transicao": {
+      "tipo": [
+        "html",
+        "corte",
+        "html",
+        "corte"
+      ],
+      "dur_s": 0.6,
+      "cor": "#37BDF8",
+      "html": "edicao/transicao.html"
+    },
+    "legenda": {
+      "estilo": "faixa",
+      "cor": "#F6F1E4",
+      "destaque": "#37BDF8",
+      "fonte": "assets/Fraunces-900.ttf"
+    },
+    "ritmo": "padrao"
+  }
+}

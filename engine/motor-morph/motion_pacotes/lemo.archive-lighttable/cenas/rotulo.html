@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.archive-lighttable/assets/fonts.css">
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#0d0e10}html.alpha,html.alpha body{background:transparent}</style>
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Rótulo sobre a filmagem: a etiqueta de catálogo presa ao que está na imagem. Ponto e anel na cor-sinal, linha vertical
+// que sobe, dobra curta, e o nome entra pelo lado da linha numa placa escura de leitura (nome em sans, complemento e
+// identificador em mono). Sai do mesmo jeito que entrou. Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
+import { ov, W, H, V, K, LIM, DUR, t, ORANGE, anel, ponto, linha, placa, texto, caberFonte, wipe, F, seg, eio, eo, cena } from '/lemo.archive-lighttable/assets/mesa.js';
+
+const titulo = t('titulo'), sub = t('subtitulo');
+let ts, ss2, pw, ph, a, b;
+await cena({
+  cam: () => ({ c: [0, 0], z: 1, th: 0 }),
+  mesa: () => {
+    ts = caberFonte(titulo, F.sans, (V ? 66 : 64) * K, W * (V ? .8 : .52)); ss2 = sub ? caberFonte(sub.toUpperCase(), F.mono, 42 * K, W * (V ? .78 : .5)) : 0;
+    ov.font = F.sans(ts); const w1 = ov.measureText(titulo).width; ov.font = F.mono(ss2 || 10); const w2 = sub ? ov.measureText(sub.toUpperCase()).width : 0;
+    pw = Math.max(w1, w2) + 56 * K;
+    ph = ts * 1.25 + (sub ? ss2 * 1.8 : 0) + 34 * K;
+    a = [V ? W * .5 : W * .62, LIM - 4 * K]; b = [a[0], a[1] - 150 * K];
+  },
+  marcas: q => {
+    const sai = seg(q, DUR - .45, DUR - .05), k0 = eo(seg(q, .1, .35)) * (1 - sai);
+    if (k0 <= 0) return;
+    ov.save(); ov.globalAlpha = 1 - sai;
+    anel(a, 11 * K * k0 * (1 + .18 * Math.sin(q * 5)), 1, 2.4); ponto(a, 3.5);   // o anel respira: a âncora segue viva
+    const lk = eo(seg(q, .2, .55)); linha([a[0], a[1] - 11 * K], [a[0], b[1]], lk, ORANGE, 2);
+    const tk = eo(seg(q, .5, 1.05));
+    if (tk > 0) {
+      const x = V ? a[0] - pw / 2 : a[0] - pw - 14 * K, y = b[1] - ph;
+      linha([a[0], b[1]], [V ? a[0] : x + pw, b[1]], 1, ORANGE, 2);
+      ov.save(); wipe(x - 4 * K, y - 4 * K, pw + 8 * K, ph + 8 * K, tk, V ? 1 : -1);
+      placa(x, y, pw, ph, 1.2);
+      texto(titulo, x + 28 * K, y + 18 * K + ts, F.sans(ts), 'rgba(250,250,247,0.98)');
+      if (sub) texto(sub.toUpperCase(), x + 28 * K, y + ph - 18 * K, F.mono(ss2), ORANGE);
+      ov.restore();
+    }
+    ov.restore();
+  },
+});
+</script></body></html>

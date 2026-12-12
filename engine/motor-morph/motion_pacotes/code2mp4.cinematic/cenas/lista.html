@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.cinematic/assets/cine.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.cinematic/assets/cine.js"></script>
+<style>
+  /* lista como créditos: título em mono espaçado, itens em itálico Cormorant com numeral romano, cada um entrando pela
+     lente (foco) com espaço entre eles; o bloco sobe devagar como um rolo de créditos */
+  #k { font-size: calc(var(--u) * 47); }
+  #fio { position: absolute; left: 50%; width: calc(var(--u) * 120); margin-left: calc(var(--u) * -60); }
+  #l { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: .26em; }
+  .it { white-space: nowrap; text-align: center; }
+  .rom { font-family: "Cormorant", serif; font-style: normal; font-weight: 600; font-size: .42em; letter-spacing: .3em; color: var(--extra2); margin-right: .9em; vertical-align: .35em; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="cam">
+  <div class="centro credito" id="k"></div>
+  <div class="fio" id="fio"></div>
+  <div id="l" class="italica"></div>
+</div></div>
+<script>
+CN.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const ROM = ["I", "II", "III", "IV", "V", "VI"];
+  const k = $("k"), l = $("l"), fio = $("fio"), itens = PX.lista("itens").slice(0, 6);
+  k.textContent = PX.t("titulo", "");
+  PX.caber(k, W * 0.86, PX.u(80), PX.u(16));
+  const els = itens.map((x, i) => {
+    const d = document.createElement("div"); d.className = "it";
+    d.innerHTML = `<span class="rom">${ROM[i]}</span><span class="nm"></span>`;
+    d.querySelector(".nm").textContent = x;
+    l.appendChild(d); return d;
+  });
+  const topo = H * (V ? 0.12 : 0.2), fundo = H * (V ? 0.6 : 0.74);
+  k.style.top = topo + "px";
+  fio.style.top = (topo + k.offsetHeight + PX.u(26)) + "px";
+  const ly = topo + k.offsetHeight + PX.u(70);
+  l.style.top = ly + "px";
+  l.style.fontSize = PX.u(V ? 110 : 100) + "px";
+  PX.caber(l, W * (V ? 0.86 : 0.8), fundo - ly - PX.u(30));
+
+  const tl = gsap.timeline({ paused: true });
+  CN.atmosfera(tl);
+  tl.fromTo(k, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power3.out" }, 0.15);
+  tl.fromTo(fio, { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: "expo.out" }, 0.35);
+  const passo = Math.min(0.42, 1.8 / Math.max(1, els.length));
+  els.forEach((d, i) => CN.foco(tl, d, 0.35 + i * passo, 1.2, 1.06));
+  tl.fromTo(l, { y: PX.u(26) }, { y: -PX.u(26), duration: PX.dur, ease: "none" }, 0);
+  CN.flare(tl, 0.9, ly + l.offsetHeight * 0.5, { dur: 1.8, de: -0.6, ate: 0.6, forca: 0.55 });
+  CN.fim(tl);
+});
+</script></body></html>

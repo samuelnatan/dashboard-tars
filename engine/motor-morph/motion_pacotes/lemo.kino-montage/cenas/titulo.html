@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Título (pacote de abertura): a viga vermelha bate ao longo do eixo de −18°, uma janela cortada na borda da viga roda o filme
+// (impresso tinta → papel, com cintilação e flash de 1 quadro a cada troca), as palavras do título são carimbadas uma por
+// colcheia em Oswald 700, com tremor de impacto; o complemento corre em papel sobre a viga, rente à linha central do eixo.
+// Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, V, MX, BASE, k, TH, RED, INK, PAPER, OITAVA, BEAT, txtc, slam, HITS, band, slant, withClip, txt, medir, caber, quebrar, etiqueta,
+  flash, cintila, filme, cobrir, seg, eo, lerp, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+
+const titulo = txtc('titulo').toUpperCase(), sub = txtc('subtitulo').toUpperCase();
+const palavras = titulo.split(/\s+/).filter(Boolean);
+const BAR = V ? { x: W / 2, y: H * .56, T: 120 * k } : { x: W / 2, y: H * .66, T: 150 * k };
+const onBar = (x, d = 0) => [x - Math.sin(TH) * d, BAR.y + Math.tan(TH) * (x - BAR.x) + Math.cos(TH) * d];
+// título em até 3 linhas, carimbado palavra por palavra
+const q = quebrar(titulo, 'Osw', 700, (V ? 200 : 220) * k, V ? W * .88 : W * .5, 3, 0, 40);
+const lh = q.size * .98, x0 = V ? MX + 10 * k : 64 * k, y0 = V ? H * .1 + q.size * .8 : H * .1 + q.size * .8;
+const seq = []; let t0 = .5;
+q.linhas.forEach((l, i) => { let x = x0; l.split(' ').forEach(w => { seq.push({ w, x, y: y0 + i * lh, t0 }); x += medir(w + ' ', 'Osw', q.size, 700); t0 += OITAVA; }); });
+seq.forEach(s => HITS.push([s.t0, 6]));
+HITS.push([0, 14]);
+const tsub = sub ? quebrar(sub, 'Osw', 500, (V ? 46 : 52) * k, V ? W * .8 : W * .55, 1, .08, 18) : null;
+
+await cena(t => {
+  cx.fillStyle = PAPER; cx.fillRect(-60, -60, W + 120, H + 120);
+  // janela de filme acima da viga, chegando pelo eixo
+  if (t >= .25) {
+    const o = slam(t, .25, .16) * 1300 * k, ox = o * Math.cos(TH), oy = o * Math.sin(TH);
+    const L = V ? W * .1 : W * .42, R = V ? W * 1.05 : W * .98, top = V ? H * .3 : 40 * k;
+    const yb = x => onBar(x)[1] - BAR.T / 2 / Math.cos(TH);
+    const pts = [[L + ox, top + oy], [R + ox, top + oy], [R + ox, yb(R) + oy], [L + ox, yb(L) + oy]];
+    withClip(pts, () => {
+      const troca = Math.floor((t - .25) / (BEAT * 2));
+      cobrir(filme(t, troca % 2 ? 'fundo' : 'mar'), L + ox, top + oy, R - L, yb(L) - top, 1.05 + (t % 1) * .04);
+      cintila(t, L, 0, R - L, H);
+      for (let j = 1; j < 5; j++) flash(t, .25 + j * BEAT * 2, L + ox, 0, R - L, H, .5);
+    });
+    etiqueta('FILME · MAR · IMAGEM ILUSTRATIVA', R - 12 * k + ox, top + 32 * k + oy, { align: 'right' });
+  }
+  // a viga vermelha bate primeiro; a sombra de tinta corre embaixo
+  const bo = slam(t, 0, .22) * 2600 * k;
+  band(BAR.x - bo * Math.cos(TH), BAR.y - bo * Math.sin(TH), 4200 * k, BAR.T, TH, RED);
+  band(BAR.x + 220 * k, BAR.y + BAR.T + 10 * k, 4200 * k, 30 * k, TH, INK);
+  // palavras carimbadas, uma por colcheia (vêm de cima, param seco)
+  for (const s of seq) if (t >= s.t0) { const o = slam(t, s.t0, .08); txt(s.w, s.x, s.y - o * 900 * k, { size: q.size, fill: INK }); }
+  // complemento em papel, pela linha central da viga
+  if (tsub && t >= 1.5) {
+    const o = slam(t, 1.5, .12) * 900 * k, [bx, by] = onBar(V ? W * .08 : W * .1, tsub.size * .36);
+    txt(tsub.linhas[0], bx + o * Math.cos(TH), by + o * Math.sin(TH), { size: tsub.size, wt: 500, fill: PAPER, ang: TH, ls: 6 * k });
+  }
+});
+</script></body></html>

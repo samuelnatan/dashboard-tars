@@ -1,0 +1,12 @@
+{"tela": "projeto_plano",
+ "rotas": {"/p/:id/referencia": "src/telas/projeto/Referencia.jsx", "/p/:id/tamanho": "src/telas/projeto/Tamanho.jsx",
+           "/p/:id/motion": "src/telas/projeto/Motion.jsx", "/p/:id/material": "src/telas/projeto/Material.jsx"},
+ "arquivos": ["src/telas/projeto/dadosPlano.js", "src/telas/projeto/PlanoCarga.jsx", "src/telas/projeto/Escolha.jsx",
+              "src/telas/projeto/Referencia.jsx", "src/telas/projeto/RefVaga.jsx", "src/telas/projeto/RefJanela.jsx", "src/telas/projeto/RefJeito.jsx",
+              "src/telas/projeto/Tamanho.jsx", "src/telas/projeto/Motion.jsx", "src/telas/projeto/MotionEstilos.jsx", "src/telas/projeto/MotionAjustes.jsx",
+              "src/telas/projeto/Material.jsx", "src/estilo/projeto-plano.css"],
+ "funcoes": {"nv_referencias": "feito", "nv_ouvir_link": "feito", "nv_ouvir_link_andamento": "feito", "nv_ouvir_link_legenda": "feito", "nv_enviar_audio_ref": "em_breve", "nv_ler_jeito": "feito",
+             "nv_sem_referencias": "feito", "nv_estrutura": "feito", "nv_tamanho": "feito", "nv_outro_tamanho": "feito",
+             "nv_recomendar_estilos": "feito", "nv_estilo_pela_referencia": "feito", "nv_escolher_estilo": "feito", "nv_revezar_estilos": "feito", "nv_sorteio": "feito",
+             "nv_efeito": "feito", "nv_mimico_1a1": "feito", "nv_camera": "feito", "nv_cartao_figura": "feito", "nv_camera_25d": "em_breve",
+             "nv_material": "feito", "nv_ritmo": "feito"}}
