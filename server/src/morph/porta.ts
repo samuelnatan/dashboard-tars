@@ -1,0 +1,23 @@
+import type {
+  CapacidadesMotor, EntradaProjetoMotor, EstiloMotor, EtapaMotor, ProjetoMotor, SaudeMotor,
+} from '../../../shared/morph.js';
+
+/** Engine port: tudo que o Dashboard pede ao Motor MORPH. O adaptador real fala HTTP em loopback; o fake vive em memória. */
+export interface PortaMotor {
+  saude(): Promise<SaudeMotor>;
+  capacidades(): Promise<CapacidadesMotor>;
+  listarEstilos(): Promise<EstiloMotor[]>;
+  criarProjeto(entrada: EntradaProjetoMotor): Promise<ProjetoMotor>;
+  abrirProjeto(id: string): Promise<ProjetoMotor | null>;
+  /** Roda o projeto até a etapa pedida (retoma de onde parou). */
+  rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean }): Promise<void>;
+  estado(id: string): Promise<ProjetoMotor | null>;
+  cancelar(id: string): Promise<boolean>;
+}
+
+export class MotorIndisponivel extends Error {
+  constructor(mensagem = 'O Motor MORPH não está ligado.') { super(mensagem); }
+}
+export class MotorRecusou extends Error {
+  constructor(readonly status: number, mensagem: string) { super(mensagem); }
+}

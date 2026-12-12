@@ -18,6 +18,9 @@ import { enviarArtefato, Revisoes } from './revisoes.js';
 import { carregarWebhookReview } from './review-config.js';
 import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
 import { postarDecisao } from './review-webhook.js';
+import { criarMorph } from './morph/index.js';
+import { MotorIndisponivel } from './morph/porta.js';
+import { rotasMorph } from '../../shared/morph.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
   try {
@@ -52,6 +55,7 @@ if (reviewTest && (!isAbsolute(process.env.BRAIN_ROOT ?? '') || !isAbsolute(proc
   throw new Error('O modo de teste de revisão exige BRAIN_ROOT e PAINEL_DADOS absolutos e isolados.');
 }
 const db = abrirBanco();
+export const morph = criarMorph();
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
@@ -167,6 +171,12 @@ export const server = createServer(async (req, res) => {
         } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Falha no upload.' }); }
       }
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
+      if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
+      if (req.method === 'GET' && path === rotasMorph.capacidades) {
+        try { return json(200, await morph.porta.capacidades()); } catch (error) {
+          return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
+        }
+      }
       if (req.method === 'GET' && path === '/api/saude/review-webhook') return json(200, { configurado: reviewWebhook !== null });
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());
@@ -286,6 +296,7 @@ export const server = createServer(async (req, res) => {
 });
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(porta, '127.0.0.1', () => {
   foco.verificar(true);
+  void morph.iniciar().catch(() => undefined);
   setInterval(() => {
     try { foco.verificar(); } catch { /* O proximo ciclo tenta novamente. */ }
   }, 5000).unref();

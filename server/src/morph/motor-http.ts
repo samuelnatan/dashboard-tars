@@ -1,0 +1,109 @@
+import { etapasMotor, type CapacidadesMotor, type EntradaProjetoMotor, type EstiloMotor, type EtapaMotor, type EstadoProjetoMotor, type ProjetoMotor, type SaudeMotor } from '../../../shared/morph.js';
+import { MotorIndisponivel, MotorRecusou, type PortaMotor } from './porta.js';
+import { CABECALHO_CHAVE } from './supervisor.js';
+
+export interface FonteConexao {
+  porta(): number | null;
+  token(): string;
+  saude(): SaudeMotor;
+}
+
+const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+type Json = Record<string, unknown>;
+
+/** Adaptador real da Engine port: fala com o Motor MORPH por HTTP em 127.0.0.1, sempre com o token local. */
+export class MotorHttp implements PortaMotor {
+  constructor(private readonly conexao: FonteConexao, private readonly versao: string | null = null) {}
+
+  private async chamar<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: Json): Promise<T> {
+    const porta = this.conexao.porta();
+    if (porta === null) throw new MotorIndisponivel();
+    let resposta: Response;
+    try {
+      resposta = await fetch(`http://127.0.0.1:${porta}${caminho}`, {
+        method: metodo, signal: AbortSignal.timeout(30_000),
+        headers: { [CABECALHO_CHAVE]: this.conexao.token(), ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+        body: corpo ? JSON.stringify(corpo) : undefined,
+      });
+    } catch {
+      throw new MotorIndisponivel();
+    }
+    const texto = await resposta.text();
+    let dados: unknown = null;
+    try { dados = texto ? JSON.parse(texto) : null; } catch { /* corpo que não é JSON */ }
+    if (!resposta.ok) {
+      const erro = dados && typeof dados === 'object' && typeof (dados as Json).erro === 'string' ? String((dados as Json).erro) : 'O Motor MORPH recusou o pedido.';
+      throw new MotorRecusou(resposta.status, erro.slice(0, 300));
+    }
+    return dados as T;
+  }
+
+  private id(valor: string): string {
+    if (!ID.test(valor)) throw new MotorRecusou(400, 'Identificador de projeto inválido.');
+    return encodeURIComponent(valor);
+  }
+
+  async saude() { return this.conexao.saude(); }
+
+  /** Catálogo de estilos de motion. Não usa /api/estado: essa rota lê as vozes e quebra sem OmniVoice (resíduo da OCE-59). */
+  async listarEstilos(): Promise<EstiloMotor[]> {
+    const itens = await this.chamar<{ id: string; nome?: string }[]>('GET', '/api/motion/estilos');
+    return (Array.isArray(itens) ? itens : []).map(e => ({ id: String(e.id), nome: String(e.nome ?? e.id) }));
+  }
+
+  async capacidades(): Promise<CapacidadesMotor> {
+    return {
+      versao: this.versao,
+      etapas: etapasMotor,
+      estilos: await this.listarEstilos(),
+      formatos: ['16:9'], // 9:16 e cortes são travas da versão paga (decisão D-07/OCE-70)
+      omnivoice: false,
+    };
+  }
+
+  async criarProjeto(entrada: EntradaProjetoMotor): Promise<ProjetoMotor> {
+    if (!entrada.titulo.trim()) throw new MotorRecusou(400, 'Título obrigatório.');
+    const { nome } = await this.chamar<{ nome: string }>('POST', '/api/projetos', {
+      titulo: entrada.titulo, formato: '16:9', iniciar: false, modo: entrada.texto ? 'roteiro' : 'titulo',
+      ...(entrada.texto ? { texto: entrada.texto } : {}), ...(entrada.estilo ? { estilo: entrada.estilo } : {}),
+    });
+    const projeto = await this.estado(nome);
+    if (!projeto) throw new MotorRecusou(502, 'O Motor MORPH criou o projeto, mas ele não apareceu.');
+    return projeto;
+  }
+
+  abrirProjeto(id: string) { return this.estado(id); }
+
+  async rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean }): Promise<void> {
+    await this.chamar('POST', `/api/projetos/${this.id(id)}/etapa`, { ate, ...(opcoes?.refazer ? { refazer: true } : {}) });
+  }
+
+  async estado(id: string): Promise<ProjetoMotor | null> {
+    let d: Json;
+    try {
+      d = await this.chamar<Json>('GET', `/api/projetos/${this.id(id)}`);
+    } catch (erro) {
+      if (erro instanceof MotorRecusou && erro.status === 404) return null;
+      throw erro;
+    }
+    const etapas = (Array.isArray(d.etapas) ? d.etapas : []).map((e: Json) => ({
+      nome: String(e.nome), status: String(e.status ?? 'pendente'),
+      ...(typeof e.segundos === 'number' ? { segundos: e.segundos } : {}),
+      ...(typeof e.erro === 'string' && e.erro ? { erro: e.erro.slice(0, 300) } : {}),
+    }));
+    const bruto = String(d.estado ?? 'parado');
+    const estado: EstadoProjetoMotor = bruto === 'parado' && etapas.every(e => e.status === 'pendente') ? 'novo' :
+      (['rodando', 'parado', 'pronto', 'falhou'].includes(bruto) ? bruto as EstadoProjetoMotor : 'parado');
+    const entrada = (d.entrada ?? {}) as Json;
+    return {
+      id, titulo: String(d.titulo ?? id), formato: entrada.formato === '9:16' ? '9:16' : '16:9', estado,
+      etapa_atual: typeof d.etapa_atual === 'string' ? d.etapa_atual : null, etapas,
+      ...(typeof d.erro === 'string' && d.erro ? { erro: d.erro.slice(0, 300) } : {}),
+    };
+  }
+
+  async cancelar(id: string): Promise<boolean> {
+    const { ok } = await this.chamar<{ ok: boolean }>('POST', `/api/projetos/${this.id(id)}/cancelar`, {});
+    return ok === true;
+  }
+}
