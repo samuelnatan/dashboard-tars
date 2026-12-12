@@ -9,7 +9,7 @@ executor sai sozinho quando a fila esvazia.
  Samnote (Dashboard, só 127.0.0.1)                      SamPC (por SSH, chave já configurada)
  ┌────────────────────────────────┐   ssh -R túnel      ┌───────────────────────────────┐
  │ SQLite: render_job, render_log │◄────────────────────│ node executor-main.js          │
- │ FilaRender (leases, cerca)     │  127.0.0.1:47411    │  └─ Motor MORPH (loopback+token)│
+ │ FilaRender (leases, cerca)     │  127.0.0.1:<porta do túnel>    │  └─ Motor MORPH (loopback+token)│
  │ Despachante (sonda + ssh)      │────────────────────►│  └─ FFprobe/FFmpeg (validação)  │
  └────────────────────────────────┘   token pelo stdin   └───────────────────────────────┘
 ```
@@ -18,12 +18,12 @@ executor sai sozinho quando a fila esvazia.
 
 O Dashboard **continua escutando só em `127.0.0.1`**. O coordenador do Samnote:
 
-1. a cada ciclo, se `FilaRender.temTrabalho()` (há job pendente cujo backoff já passou), testa `ssh sampc exit`
+1. a cada ciclo, se `FilaRender.temTrabalho()` (há job pendente cujo backoff já passou), testa o acesso SSH ao SamPC (`exit` remoto)
    (`BatchMode`, `ConnectTimeout=8`). Sem resposta, o estado do despachante vira `indisponivel` e **os jobs ficam na
    fila**, sem gastar tentativa;
 2. copia por `scp` o código compilado do executor (`ARQUIVOS_EXECUTOR`, sem SQLite nem servidor) para
-   `morph-trabalho\render-farm\executor`;
-3. lança `ssh -R 127.0.0.1:47411:127.0.0.1:<porta do Dashboard> sampc node …\executor-main.js`. O túnel reverso faz a
+   `render-farm\executor`, dentro da pasta de trabalho do MORPH no SamPC;
+3. lança `ssh -R 127.0.0.1:<porta do túnel>:127.0.0.1:<porta do Dashboard> <alias do SamPC> node …\executor-main.js`. O túnel reverso faz a
    API do Dashboard aparecer **em 127.0.0.1 do próprio SamPC** enquanto a sessão SSH existir; nada é exposto na rede.
    O token (arquivo `render-token` na pasta de dados, modo 0600) segue pela **entrada padrão** do SSH, nunca por
    argumento;
@@ -97,15 +97,15 @@ O resultado fica em `job.saida` (`nome`, `caminho` no executor, `bytes`, `sha256
 | --- | --- |
 | `RENDER_EXECUTOR` | `desligado` (padrão), `ssh` ou `local` |
 | `RENDER_LEASE_MS`, `RENDER_MAX_TENTATIVAS`, `RENDER_BACKOFF_BASE_MS`, `RENDER_BACKOFF_MAX_MS` | Parâmetros da fila |
-| `RENDER_SSH_ALVO` (`sampc`), `RENDER_TUNEL_PORTA` (47411) | Alias do `~/.ssh/config` e porta do túnel no SamPC |
-| `RENDER_SAMPC_BASE` e `RENDER_SAMPC_{EXECUTOR,PYTHON,MOTOR,DADOS,SCRIPT,SAIDA}` | Caminhos no SamPC (padrão: `C:\Users\Sam-PC\morph-trabalho\…`) |
+| `RENDER_SSH_ALVO` (alias do SamPC), `RENDER_TUNEL_PORTA` | Alias do `~/.ssh/config` e porta do túnel no SamPC |
+| `RENDER_SAMPC_BASE` e `RENDER_SAMPC_{EXECUTOR,PYTHON,MOTOR,DADOS,SCRIPT,SAIDA}` | Caminhos no SamPC (padrão: dentro da pasta de trabalho do MORPH no SamPC) |
 | `RENDER_INTERVALO_MS` | Ciclo do despachante (5 s) |
 | `RENDER_COMANDO`, `RENDER_SONDA`, `RENDER_MOTOR`, `RENDER_SAIDA`, `RENDER_NOME` | Modo `local` |
 | `RENDER_TOKEN` | Substitui o arquivo `render-token` (testes) |
 
 ## Preparação do SamPC (uma vez)
 
-Em `C:\Users\Sam-PC\morph-trabalho\render-farm\`: `dados\` (com `config.json` do baseline, a junção `runtime` para
+Em `render-farm\`, na pasta de trabalho do MORPH no SamPC: `dados\` (com `config.json` do baseline, a junção `runtime` para
 `baseline\dados\runtime` e o projeto mestre em `dados\projetos\`), `saida\` e `executor\` (preenchida pelo próprio
 coordenador). O motor vem de `ctr_motor\` (Motor MORPH importado na OCE-46/47) com o Python do `venv_main`.
 
@@ -125,7 +125,7 @@ coordenador). O motor vem de `ctr_motor\` (Motor MORPH importado na OCE-46/47) c
 
 ## Evidência: render real no SamPC pelo executor (12/12/2026)
 
-Dashboard local (`RENDER_EXECUTOR=ssh`, porta 4421, SQLite temporário), job enfileirado pela API com o projeto do
+Dashboard local (`RENDER_EXECUTOR=ssh`, SQLite temporário), job enfileirado pela API com o projeto do
 baseline (`20261212-122258-como-a-chuva-se-forma-baseline`, `ate: montagem`, `desde: render_cenas`,
 `duracao_esperada_s: 42.7`). O coordenador copiou o executor por `scp`, abriu o túnel `ssh -R` e o executor rodou o
 Motor MORPH (GTX 1060, NVENC) no SamPC:
@@ -145,7 +145,7 @@ Log do job (`render_log`):
 
 ```text
 17:31:06 info Job enfileirado.
-17:32:10 info Reivindicado por sampc (cerca 1, tentativa 1/5).
+17:32:10 info Reivindicado por <executor> (cerca 1, tentativa 1/5).
 17:32:10 info Cópia de trabalho 20261212-122258-como-a-chuva-se-forma-baseline-r24dadd80-t1 criada a partir de 20261212-122258-como-a-chuva-se-forma-baseline.
 17:32:13 info Motor MORPH rodando até montagem (refazendo desde render_cenas).
 17:32:47 info Arquivo 20261212-122258-como-a-chuva-se-forma-baseline-24dadd80-t1-764d5c0c.mp4 medido: 42.7 s, video/h264 + audio/aac, -14.7 dB.
