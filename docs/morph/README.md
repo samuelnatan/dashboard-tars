@@ -1,0 +1,16 @@
+# MORPH Studio: documentos técnicos do M01
+
+Auditoria, baseline, matriz, decomposição e proveniência do MORPH Studio 1.0
+(Linear OCE-43, issue OCE-44). Sem código de terceiros, credenciais, vídeos ou
+modelos neste repositório.
+
+| Documento | Conteúdo |
+| --- | --- |
+| [01-auditoria-dashboard.md](01-auditoria-dashboard.md) | Estado real do dashboard, PRs #18 e #15, ordem recomendada |
+| [02-auditoria-motor-externo.md](02-auditoria-motor-externo.md) | Auditoria do código do motor externo |
+| [03-baseline.md](03-baseline.md) | Vídeo de referência, ambiente, tempos, downloads, hashes |
+| [04-matriz-funcionalidades.md](04-matriz-funcionalidades.md) | Funcionalidades em sete categorias |
+| [05-hardware.md](05-hardware.md) | Samnote e SamPC |
+| [06-decomposicao-e-rastreabilidade.md](06-decomposicao-e-rastreabilidade.md) | Issues OCE-46 a OCE-80 e histórias |
+| [07-proveniencia-e-licencas.md](07-proveniencia-e-licencas.md) | Origem, licenças, restrições |
+| [08-registro-de-decisoes.md](08-registro-de-decisoes.md) | Decisões D-01 em diante |
