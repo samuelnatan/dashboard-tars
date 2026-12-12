@@ -5,7 +5,7 @@
   "licenca": "Apache-2.0",
   "tecnica": "modernismo de Massimo Vignelli: grade de 6 colunas com margem de meia coluna, Helvetica pesada em CAIXA ALTA, só branco, preto, grafite #1a1a1a e um vermelho #cc0000; blocos chapados encostados na borda da tela que entram deslizando exatamente a própria largura em expo.out (0,8 s) e saem em expo.in; tela cheia grafite que invade pela direita com a coluna vermelha 0,1 s atrás e o número gigante subindo (y 100 → 0, expo.out 1 s); caixa branca com barra vermelha de 20 px; bloco alinhado à direita com barra preta lateral; cortinas preta e vermelha de tela cheia (0,2 s entra, 0,4 s sai, power2.inOut); sublinhado vermelho que corre da esquerda (scaleX, expo.out)",
   "relogio": "gsap",
-  "vitrine": "numero",
+  "cena_previa": "numero",
   "cenas": [
     {
       "nome": "titulo",

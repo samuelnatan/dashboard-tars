@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import regras as R
+import remendos as RM
 
 
 def sha(b: bytes) -> str:
@@ -48,8 +49,9 @@ def processar(nome: str, dados: bytes):
     destino = R.renomear_caminho(nome)
     if nome == ".gitignore":
         novo = novo.rstrip("\n") + "\n" + R.GITIGNORE_EXTRA
-    acao = "copiado" if (novo.encode() == dados and destino == nome) else "renomeado"
-    return acao, "", destino, novo.encode("utf-8")
+    novo, remendos = RM.remendar(destino, novo)
+    acao = "remendado" if remendos else ("copiado" if (novo.encode() == dados and destino == nome) else "renomeado")
+    return acao, (f"{remendos} remendos (scripts/morph-import/remendos.py)" if remendos else ""), destino, novo.encode("utf-8")
 
 
 def main():

@@ -45,16 +45,7 @@ def _ram_curta() -> bool:
 
 
 def _soltar_voz() -> bool:
-    """Nota (b) de um testador (GTX 1050 Ti, 4 GB): logo depois da voz, o motor OmniVoice ainda segura a placa (modelo e o
-    Whisper da revisão) e o Whisper dos tempos caía com 0xC0000005. Solta o motor parado; devolve se soltou."""
-    from .omnivoice import motor
-    try:
-        est = motor.gpu_estado().get("omnivoice") or {}
-        if est.get("modelo_carregado") and not est.get("gerando"):
-            motor.controle("unload")  # espera a geração atual e fecha o trabalhador: a placa volta a 0 MB
-            return True
-    except Exception as e:  # motor desligado ou sem resposta: nada a soltar
-        log(f"  motor de voz sem resposta ao soltar a placa ({str(e)[:80]})")
+    """Sem motor de voz local (D-03): nada a soltar da placa antes do Whisper dos tempos."""
     return False
 
 

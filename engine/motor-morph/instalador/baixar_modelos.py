@@ -27,7 +27,6 @@ os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 PESOS = ["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja", "*.tiktoken"]  # sem cópias .bin/.msgpack/.h5 repetidas
 HF = [("openai/whisper-large-v3-turbo", "41f01f3fe87f28c78e2fbf8b568835947dd65ed9", PESOS),    # tempos das palavras
       ("openai/whisper-small", "973afd24965f72e36ca33b3055d56a652f456b4d", PESOS),             # revisão da narração
-      ("k2-fsa/OmniVoice", "c5fdb5ccb189668d56333f77ba2629f4cd7535f4", PESOS),                 # voz
       ("google/siglip2-base-patch16-224", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", PESOS)]  # juiz visual e estilos
 ARQUIVOS = [
     ("rvm/rvm_mobilenetv3_fp32.torchscript",  # GPL-3.0: arquitetura e pesos vêm juntos neste arquivo oficial

@@ -5,7 +5,7 @@
   "licenca": "Apache-2.0",
   "tecnica": "papel creme #f5f0e0 com grão de papel natural (textura com semente, fibras e pontos) que treme em degraus de 0,05 s por 10 posições, como o grain-noise steps(1) do original; formas orgânicas de cantos muito redondos (círculo, pílula, retângulo de raio 40 e a gota de curvas quadráticas) em verde-floresta #3b5e3a, ocre #cc8832, terracota #c45d3e e marrom #7a6248, com sombra macia; cada forma 'deriva até o lugar e assenta' (desloca 40/15 px, escala 0,8 → 1, back.out(1.7) em 1,2 s) e sai encolhendo em 0,3 s (power2.in); cartão verde de título que entra pela esquerda (xPercent -120, power2.out 0,8 s); moldura da filmagem de cantos arredondados que se reenquadra em power2.inOut; Outfit 700 nos números, Inter 600 nos cartões",
   "relogio": "gsap",
-  "vitrine": "numero",
+  "cena_previa": "numero",
   "cenas": [
     {
       "nome": "titulo",

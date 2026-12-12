@@ -5,7 +5,7 @@
   "licenca": "MIT (código); fonte Cormorant Garamond OFL",
   "tecnica": "uma linha dourada única (#E9D7A5) de largura constante e pontas redondas sobre azul-meia-noite com grade de pontos, poeira de luz, vinheta e grão; a caneta desenha caminhos SVG emendados (a cauda de uma figura é o começo da próxima) e desacelera nas curvas (comprimento pesado pela curvatura, curva cubic-bezier(0.65,0,0.35,1), pausas por spline monótona); tremor de mão no orgânico, régua na arquitetura; segmentos antigos esmaecem para ~40%; brilho quente em duas passadas sob o traço e ponta acesa com rastro; câmera virtual que segue a ponta e recua para o pôster; canetas que escrevem títulos e números em contorno (Cormorant) e a passagem linha→superfície (moeda de ouro que incha com borda derretida, chanfro, clarão e eco; letras, folhas, torres e laços que viram ouro); letras finas espaçadas que se fecham de fora para dentro e fios de 1 px assinados por brilho",
   "relogio": "renderAt",
-  "vitrine": "titulo",
+  "cena_previa": "titulo",
   "cenas": [
     {
       "nome": "titulo",

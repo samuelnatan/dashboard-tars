@@ -5,7 +5,7 @@
  "licenca": "Apache-2.0",
  "tecnica": "espaço profundo em preto puro com luz radial distante e céu de estrelas em 3 camadas (paralaxe 0,3x); tudo se organiza em volta de um foco: anéis elípticos inclinados desenhados por DrawSVG, corpos com rastro que giram e passam atrás do planeta, sondas em trajetória (MotionPath); caixa alta Barlow Semi Condensed com espaçamento que fecha (power4.out), branco espectral a 0,9, telemetria T+; entrada por zoom gravitacional 1,4→1 e saída de partida (power3.in); zero sombra, zero cartão, laranja só uma vez",
  "relogio": "gsap",
- "vitrine": "titulo",
+ "cena_previa": "titulo",
  "cenas": [
   {
    "nome": "titulo",

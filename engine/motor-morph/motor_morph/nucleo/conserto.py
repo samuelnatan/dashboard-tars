@@ -98,8 +98,6 @@ def faltando() -> list[str]:
               "a biblioteca de animação dos estilos": "motion_pacotes/_vendor/gsap.min.js"}
     if placa_ok() or ligado():  # no modo PC fraco o mesmo ambiente calcula no processador
         partes["o ambiente da placa de vídeo"] = "runtime/venv_gpu/Scripts/python.exe"
-    if placa_ok():
-        partes["o ambiente da voz"] = "runtime/venv_omnivoice/Scripts/python.exe"
     falta = [nome for nome, rel in partes.items() if not _existe(rel)]
     try:
         from .util import ffmpeg_exe

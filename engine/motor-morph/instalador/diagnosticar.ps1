@@ -109,12 +109,12 @@ function Coletar {
     }
 
     $partes = [ordered]@{ python = "python312\python.exe"; interface = "..\.venv\Scripts\python.exe"; placa = "venv_gpu\Scripts\python.exe"
-                          voz = "venv_omnivoice\Scripts\python.exe"; node = "node\node.exe"; navegador = "ms-playwright"; motor_html = "..\motor_html\node_modules" }
+                          node = "node\node.exe"; navegador = "ms-playwright"; motor_html = "..\motor_html\node_modules" }
     $inst = [ordered]@{ partes = [ordered]@{} }
     foreach ($k in $partes.Keys) { $inst.partes[$k] = Test-Path (Join-Path $RT $partes[$k]) }
     # ambiente copiado/movido: o pyvenv.cfg ainda aponta ("home =") para a pasta/disco antigo do Python
     $inst.venv_quebrados = @()
-    foreach ($v in @(@("venv_gpu", (Join-Path $RT "venv_gpu")), @("venv_omnivoice", (Join-Path $RT "venv_omnivoice")), @(".venv", (Join-Path $Pasta ".venv")))) {
+    foreach ($v in @(@("venv_gpu", (Join-Path $RT "venv_gpu")), @(".venv", (Join-Path $Pasta ".venv")))) {
         $cfg = Join-Path $v[1] "pyvenv.cfg"
         if (-not (Test-Path -LiteralPath $cfg)) { continue }
         $h = Select-String -LiteralPath $cfg -Pattern '^\s*home\s*=\s*(.+?)\s*$' -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -126,7 +126,7 @@ function Coletar {
     $f.instalacao = $inst
 
     $f.torch_pacotes = @()
-    $ambs = [ordered]@{ base = "python312\Lib\site-packages"; placa = "venv_gpu\Lib\site-packages"; voz = "venv_omnivoice\Lib\site-packages" }
+    $ambs = [ordered]@{ base = "python312\Lib\site-packages"; placa = "venv_gpu\Lib\site-packages" }
     foreach ($a in $ambs.GetEnumerator()) {
         $d = Join-Path $RT $a.Value
         if (-not (Test-Path $d)) { continue }

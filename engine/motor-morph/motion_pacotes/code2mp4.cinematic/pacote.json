@@ -5,7 +5,7 @@
   "licenca": "Apache-2.0",
   "tecnica": "quase-preto (#0A0A0A) com vinheta, tarja de cinema 2.39:1 que abre como pálpebra, grão de filme trocado a 24 q/s, poeira no facho de luz e halo dourado que respira; Cormorant Garamond com respiro e brilho de ouro, Inter 300 espaçada, créditos em mono; o herói chega pela lente (escala 1.05→1 + desfoque→nítido, power4.out, nunca deslizando em y), as letras se afastam devagar, flare anamórfico (ouro ou azul frio) cruza a tela em power2.inOut, varredura de luz revela e um brilho especular passa uma vez; câmera em deriva 1→1.035 (power3.inOut), puxada de foco entre marcos, pilares de luz para comparar e fade para o preto no fim",
   "relogio": "gsap",
-  "vitrine": "titulo",
+  "cena_previa": "titulo",
   "cenas": [
     {
       "nome": "titulo",

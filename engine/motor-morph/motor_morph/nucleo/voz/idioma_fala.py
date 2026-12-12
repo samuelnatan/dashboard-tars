@@ -110,7 +110,7 @@ def acertar(entrada: dict, texto: str | None = None) -> None:
     cod = do_roteiro(entrada, texto)
     novo = dict(vc)
     if cod:
-        atual = _codigo(vc.get("idioma") or "pt")  # sem idioma gravado o motor já fala português (narracao.pedido_omnivoice)
+        atual = _codigo(vc.get("idioma") or "pt")  # sem idioma gravado o motor já fala português (narracao.py)
         if atual and atual != cod:  # "auto" fica: o motor e o Whisper descobrem pelo próprio texto
             novo["idioma"] = cod
         novo.pop("idioma_falado", None)  # a fala é a do roteiro

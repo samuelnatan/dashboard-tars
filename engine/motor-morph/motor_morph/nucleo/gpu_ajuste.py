@@ -25,7 +25,7 @@ from .util import (PLACAS, RAIZ, RUNTIME, TravaGPU, _placas_windows, ffmpeg_exe,
 
 PRESETS_NVENC = ("p7", "p5", "p4")  # do melhor para o mais rápido (padrão da NVIDIA para qualidade: p5 + tune hq)
 FPS_MINIMO = 120  # 4x o tempo real em 1080p30: abaixo disso o codificador vira o gargalo do render
-PYS = {"placa": RUNTIME / "venv_gpu" / "Scripts" / "python.exe", "voz": RUNTIME / "venv_omnivoice" / "Scripts" / "python.exe"}
+PYS = {"placa": RUNTIME / "venv_gpu" / "Scripts" / "python.exe"}
 TESTE_TORCH = ("import torch,json;ok=torch.cuda.is_available();l,t=torch.cuda.mem_get_info() if ok else (0,0);"
                "print(json.dumps({'torch':torch.__version__,'cuda':torch.version.cuda,'hip':getattr(torch.version,'hip',None),"
                "'gpu':ok,'nome':torch.cuda.get_device_name(0) if ok else None,'livre_gb':round(l/2**30,1),'total_gb':round(t/2**30,1)}))")

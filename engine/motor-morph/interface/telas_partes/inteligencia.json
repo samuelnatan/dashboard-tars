@@ -1,9 +1,0 @@
-{"tela": "inteligencia",
- "rotas": {"/inteligencia": "src/telas/cerebro/Inteligencia.jsx", "/cerebro": "src/telas/cerebro/Cerebro.jsx", "/cerebro/configurar": "src/telas/cerebro/Configurar.jsx"},
- "arquivos": ["src/telas/cerebro/dados.js", "src/telas/cerebro/comum.jsx", "src/telas/cerebro/AvisosTeste.jsx", "src/telas/cerebro/Funcoes.jsx",
-   "src/telas/cerebro/Contas.jsx", "src/telas/cerebro/Extras.jsx", "src/telas/cerebro/Inteligencia.jsx", "src/telas/cerebro/Cerebro.jsx",
-   "src/telas/cerebro/Configurar.jsx", "src/estilo/cerebro.css"],
- "funcoes": {"ce_escolher": "feito", "ce_do_meu_jeito": "feito", "ce_diretor": "feito", "ce_modelo_tarefa": "feito", "pr_roteiro_modelo_fixo_sonnet": "feito", "ce_validar": "feito", "rotulos_ia_honestos": "feito", "configurar_ia_testa_antes": "feito", "ia_ordem_por_validada": "feito", "codex_fora_do_lugar_padrao": "feito", "ia_passa_para_reserva_em_qualquer_erro": "feito", "ia_pesquisa_sem_web_assume": "feito", "ia_motion_outras_ias": "feito", "ia_revisor_com_a_ia_da_pessoa": "feito",
-   "ce_salvar": "feito", "ce_codex": "feito", "ce_modelo_claude": "feito", "ce_claude_fable": "feito", "ce_gerador_imagens": "em_breve", "ce_opencode": "feito",
-   "ce_funcao_a_implementar": "em_breve", "ce_modelos_plano": "feito", "ce_llama_nativo": "em_breve", "ce_cerebro_minimo": "em_breve",
-   "ce_cerebro_de_quem_pediu": "em_breve"}}

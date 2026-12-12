@@ -65,14 +65,17 @@ def main():
     if man["commit_origem"] != R.COMMIT: falhas.append("MANIFESTO com commit diferente do fixado")
     info["manifesto"] = man["contagem"]
     # 2. diff previsto
-    fora = 0
+    fora = 0; remendados = 0
     for d, (nome, novo, acao) in esperado.items():
         if acao == "intacto": continue
+        if acao == "remendado":  # o diff vai além das renomeações: está nos remendos versionados e é reproduzido byte a byte acima
+            remendados += 1; continue
         o = fonte[nome].decode("utf-8"); n = novo.decode("utf-8")
         if d == ".gitignore": n = n.replace(R.GITIGNORE_EXTRA, "")
         if R.normalizar(o) != R.normalizar(n):
             fora += 1; falhas.append(f"diff fora do previsto em {nome}")
     info["arquivos_com_diff_fora_do_previsto"] = fora
+    info["arquivos_remendados"] = remendados
     # 3. avisos legais
     for lic in ("LICENSE.md", "LICENCAS.md"):
         if lic not in reais or reais[lic].read_bytes() != fonte[lic]:
@@ -82,7 +85,7 @@ def main():
         if R.excluido(d) or R.excluido(next((n for n, v in esperado.items() if n == d), d)):
             falhas.append(f"caminho excluído presente: {d}")
         if PROIBIDOS_PADRAO.search(d): falhas.append(f"arquivo proibido: {d}")
-    for pasta in ("omnivoice_motor", "motor_morph/nucleo/voz/omnivoice", "extensao", "motor_morph/web/vitrine"):
+    for pasta in ("omnivoice_motor", "motor_morph/nucleo/voz/omnivoice", "extensao", "motor_morph/web/vitrine", "motor_morph/web/arquitetura", "motor_morph/estudios/voz", "interface", "docs"):
         if (dest / pasta).exists(): falhas.append(f"pasta excluída presente: {pasta}")
     # 5 e 6. marca e resíduos
     marca, res = [], {"omnivoice": {}, "vitrine": {}}

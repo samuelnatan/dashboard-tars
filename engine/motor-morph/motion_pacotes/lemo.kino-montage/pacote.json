@@ -5,7 +5,7 @@
   "licenca": "MIT",
   "tecnica": "cartaz impresso em tinta e papel com um único vermelho, cortado na grade de 120 BPM (Canvas2D, técnica do demo): faixas no eixo de −18°, janelas cortadas no eixo com filme impresso tinta → papel (curva S, cintilação ±2,5 %, flash de 1 quadro), blocos de tipo em Oswald 700 e etiquetas em Space Mono sobre tinta; tudo chega por golpe (slam 0,08–0,2 s com parada seca e tremor exp(−14·Δt)), algarismos carimbados um por colcheia, número maior que as palavras, documento marcado com barra vermelha em multiply, gráfico de colunas em escala com cotas vermelhas e veredito depois da leitura, torre de andares com contador; fundos alternando papel/tinta; fibra de papel em multiply; nas cenas o filme é um mar gerado e etiquetado como ilustrativo",
   "relogio": "render",
-  "vitrine": "numero",
+  "cena_previa": "numero",
   "cenas": [
     {
       "nome": "titulo",

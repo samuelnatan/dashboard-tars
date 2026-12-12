@@ -5,7 +5,7 @@
  "licenca": "Apache-2.0",
  "tecnica": "creme quente com luzes desfocadas (terracota, sálvia, pêssego) que respiram 1→1,04 e uma varredura de luz quente na entrada; cartões brancos de cantos generosos, pílulas e círculos com sombra macia em duas camadas; Quicksand arredondada em marrom quente; tudo chega por desfoque 6 px + escala 0,98→1 e sobe com mola gentil back.out(1.2), bolhas e ícones estalam com elastic.out(1, 0.4) e o número dá um pulinho 1→1,05→1; anéis e trilhas de ponta redonda, caminho de bolinhas com um viajante terracota; terracota no máximo duas vezes por cena, nada de canto vivo nem movimento lateral brusco",
  "relogio": "gsap",
- "vitrine": "lista",
+ "cena_previa": "lista",
  "cenas": [
   {
    "nome": "titulo",

@@ -5,7 +5,7 @@
   "licenca": "MIT",
   "tecnica": "o chão visto de cima em cinza de analista (luminância com contraste local, ombro que segura sal e nuvem abaixo do branco, tom azul-preto → prata fria, um quinto do croma; cor verdadeira só na órbita e onde a história vira) sob uma camada de analista: linhas brancas finas com halo escuro, colchetes de mira que estalam com sobra e viram a moldura do título, anéis que se desenham, linhas de distância com marcas que perseguem a leitura, contornos que imprimem atrás de uma varredura suave de satélite, rótulos presos ao chão por linha-guia e UMA leitura âmbar em Barlow Condensed leve que rola e pousa; mapa impresso (a promessa) arrancado por uma varredura; instrumentos em mono (altitude, barra de escala) da mesma câmera, que nunca para (zoom em escala log, deriva de 2–5 %)",
   "relogio": "render",
-  "vitrine": "titulo",
+  "cena_previa": "titulo",
   "cenas": [
     {
       "nome": "titulo",

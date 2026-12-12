@@ -23,6 +23,11 @@ EXCLUSOES = [
     ("docs/readme/", "imagens de divulgação da versão paga"),
     ("ATUALIZAR_PANDORA.bat", "atualizador por git fetch removido (D-08)"),
     ("pandora/web/nova/", "interface compilada (artefato de build, 2 MB); o Dashboard é a interface (D-18)"),
+    ("interface/", "código-fonte da interface do motor: o Dashboard é a interface e a tela de voz/vitrine dela citava OmniVoice (D-18, OCE-59)"),
+    ("docs/", "documentação do motor externo: cita o OmniVoice e a versão paga; a documentação do MORPH vive em docs/morph (OCE-59)"),
+    ("README.md", "README do motor externo: cita o OmniVoice; ver engine/PROVENIENCIA.md (OCE-59)"),
+    ("pandora/web/arquitetura/", "diagrama animado do motor externo: descreve o OmniVoice (OCE-59)"),
+    ("pandora/estudios/voz/", "gaveta de estúdio de Voz: biblioteca de vozes clonadas e ajustes do OmniVoice (D-03, D-05, OCE-59)"),
 ]
 
 # Binários: nunca entram no git (extensão) e qualquer arquivo que não decodifica como UTF-8.
@@ -121,6 +126,4 @@ node_modules/
 .env.*
 **/gsap*.js
 motion_pacotes/_vendor/gsap/
-# Exceção estreita: só a variável de build da interface (VITE_SO_NOVA=1), sem segredo.
-!interface/.env.production
 """

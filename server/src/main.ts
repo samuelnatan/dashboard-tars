@@ -22,6 +22,8 @@ import { criarMorph } from './morph/index.js';
 import { MotorIndisponivel } from './morph/porta.js';
 import { Arquivos, ArquivosErro, rotasArquivos } from './morph/arquivos.js';
 import { rotasMorph } from '../../shared/morph.js';
+import { criarVoz } from './morph/voz/index.js';
+import { tratarVoz } from './morph/voz/rotas.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
   try {
@@ -58,6 +60,7 @@ if (reviewTest && (!isAbsolute(process.env.BRAIN_ROOT ?? '') || !isAbsolute(proc
 const db = abrirBanco();
 export const morph = criarMorph();
 const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
+const voz = criarVoz(db, morph);
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
@@ -188,6 +191,7 @@ export const server = createServer(async (req, res) => {
           return json(500, { erro: 'Falha ao ler os arquivos do canal.' });
         }
       }
+      if (await tratarVoz(voz, req, path, searchParams, json)) return;
       if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
       if (req.method === 'GET' && path === rotasMorph.capacidades) {
         try { return json(200, await morph.porta.capacidades()); } catch (error) {

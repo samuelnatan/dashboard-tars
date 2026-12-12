@@ -289,15 +289,8 @@ def _cancelar(nome: str) -> bool:
 
 
 def _soltar_voz() -> None:
-    """Pausa no meio da voz: o modelo do OmniVoice ficaria na placa (~2 GB). Só descarrega com a placa livre (ninguém
-    mais usando); o motor é o mesmo para todos os chats."""
-    from ..voz.omnivoice import motor
-    from ..util import TRAVA_GPU
-    try:
-        if not TRAVA_GPU.exists() and motor.status().get("model_loaded"):
-            motor.controle("unload")
-    except Exception:
-        pass  # motor desligado: nada a soltar
+    """Sem voz local no Motor MORPH: não há modelo de voz para descarregar da placa."""
+    return None
 
 
 SKILLS = ("planejar", "pesquisar", "motor_morph_nerd")
@@ -367,7 +360,7 @@ def _campos(d: dict, base: dict | None = None) -> dict:
     if "voz_perfil" in d:
         out["voz_perfil"] = str(d["voz_perfil"] or "")[:64] or None
     if "voz" in d:
-        out["voz"] = d["voz"] if d["voz"] in ("edge", "fish", "elevenlabs", "google_tts", "gemini_tts") else "vozlab"
+        out["voz"] = d["voz"] if d["voz"] in ("edge", "fish", "elevenlabs", "google_tts", "gemini_tts") else ""
         from ..voz import gemini, narracao  # prazo, chave, modelo e pacote (o Edge fica fora da Beta e da gratuita) conferidos já
         liberada = {"fish": narracao.fish_liberada, "elevenlabs": narracao.eleven_liberada, "google_tts": narracao.google_liberada,
                     "edge": narracao.edge_liberada, "gemini_tts": gemini.liberada}.get(out["voz"])  # na escolha: nunca trocar escondido
@@ -400,7 +393,7 @@ def _campos(d: dict, base: dict | None = None) -> dict:
             raise ValueError("Configuração de voz inválida.")
         aj = {k: v["ajustes"][k] for k in AJUSTES_OMNI if isinstance(v.get("ajustes"), dict) and v["ajustes"].get(k) is not None}
         if not all(isinstance(x, (int, float, bool)) for x in aj.values()):
-            raise ValueError("Ajustes do OmniVoice inválidos.")
+            raise ValueError("Ajustes de voz inválidos.")
         out["voz_cfg"] = {"modo": v.get("modo", "clone"), "origem": v.get("origem", "biblioteca"),
                           "voz_id": str(v.get("voz_id") or "")[:200] or None, "idioma": str(v.get("idioma") or "pt")[:8],
                           # só entram quando vieram: chave nova num voz_cfg antigo mudaria a assinatura da etapa Voz e refaria o vídeo
@@ -629,7 +622,7 @@ def _padrao_do_tipo(e: dict, d: dict) -> dict:
 
 def _novo(d: dict) -> str:
     entrada = {"titulo": "", "modo": "titulo", "formato": "16:9", "texto": "", "estilo": "documentario", "duracao_min": round(10000 / chars_por_minuto(d), 2), "youtube_modo": "cc",
-               "chars_alvo": 10000, "voz": "vozlab", "voz_perfil": None, "audio_importado": None, "legenda": "palavra",
+               "chars_alvo": 10000, "voz": "", "voz_perfil": None, "audio_importado": None, "legenda": "palavra",
                "musica": None, "pesquisa": True, "cortar_silencios": True, "miniatura": True, "idioma": "Português (Brasil)",
                "cta": False, "referencias": [], "skills": {k: True for k in SKILLS},
                # padrão do estúdio (mistura.REGRA_CANAL): 40% material real da internet, o resto IA, 20% de motion por cima
@@ -668,7 +661,7 @@ def _novo(d: dict) -> str:
     p = Projeto.criar(entrada)
     if sem_folha:
         p.aviso("SEM_PERSONAGEM", "nenhum personagem importado nesta instalação: o Short sai sem personagem (importe um personagem)")
-    if d.get("iniciar", True):
+    if d.get("iniciar", False):
         _iniciar(p.pasta.name)
     return p.pasta.name
 
@@ -686,9 +679,7 @@ def _configurar(pasta: Path, d: dict) -> None:
     p.salvar()
 
 
-VOZLAB_PERMITIDO = ("omnivoice/status", "omnivoice/control", "omnivoice/voices", "omnivoice/catalogo",
-                    "omnivoice/referencia", "omnivoice/painel/", "omnivoice/gpu/estado", "omnivoice/importar-vozes", "omnivoice/remover-voz", "profiles/",
-                    "omnivoice/historico", "omnivoice/pacote")  # 17/11: histórico, blocos e pacote .zip da tela Voz
+VOZLAB_PERMITIDO = ()  # sem rotas de voz local (D-03)
 AUDIO_OK = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac")
 
 
@@ -703,18 +694,7 @@ def _narrar_arquivo(pasta: Path, arquivo: Path, extra: dict) -> dict:
 
 
 def _usar_narracao(pasta: Path, d: dict) -> dict:
-    import requests
-    job = str(d.get("job") or "")
-    if not re.fullmatch(r"[\w\-]+", job):
-        raise ValueError("Geração inválida.")
-    from ..voz.omnivoice import painel
-    origem = painel.arquivo(job)
-    if not origem:
-        raise ValueError("Essa narração não está mais disponível (o painel guarda só as gerações desde que o MOTOR MORPH abriu).")
-    destino = pasta / "audio" / f"omnivoice_{job}.wav"
-    destino.parent.mkdir(exist_ok=True)
-    shutil.copy2(origem, destino)
-    return _narrar_arquivo(pasta, destino, {"voz": "vozlab", "voz_cfg": _campos({"voz_cfg": d.get("voz_cfg") or {}}).get("voz_cfg")})
+    raise ValueError("Narração gerada pela voz local não existe no Motor MORPH: importe a locução (WAV, MP3, FLAC, OGG, M4A ou AAC).")
 
 
 def _importar_audio(pasta: Path, nome: str, conteudo: bytes) -> dict:
@@ -909,10 +889,7 @@ def _testar_servico(nome: str) -> dict:
             from ..midia.geracao import conferir_login
             return conferir_login(nome)
         if nome == "vozlab":
-            from ..voz.omnivoice import motor
-            st = motor.status()
-            return {"ok": motor.instalado(), "msg": f"OmniVoice interno: {'ligado' if st['status'] == 'online' else 'pronto (liga ao gerar)'}"
-                    if motor.instalado() else st["message"]}
+            return {"ok": False, "msg": "Sem voz local no Motor MORPH: use uma voz por API ou importe a locução."}
         if nome in ("pixabay_foto", "pixabay_video", "pexels_foto", "pexels_video"):
             from .. import midia
             prov, tipo = nome.split("_")
@@ -1340,17 +1317,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(corpo_r)
 
     def _vozlab(self, metodo: str, resto: list[str], corpo: bytes | None):
-        """OmniVoice interno: motor, biblioteca de vozes e painel do próprio MOTOR MORPH (sem precisar do VozLab aberto)."""
-        from ..voz.omnivoice.rotas import atender
-        caminho = "/".join(resto)
-        if not caminho.startswith(VOZLAB_PERMITIDO) or ".." in caminho:
-            return self._erro("rota do OmniVoice não permitida", 403)
-        try:
-            return atender(self, metodo, resto, corpo)
-        except RuntimeError as e:  # motor que não liga, falha na placa: a tela mostra o motivo
-            return self._erro(str(e), 503)
-        except ValueError as e:  # pedido recusado (sem autorização, voz que não existe, VozLab ausente)
-            return self._erro(str(e), 400)
+        """As rotas da voz local foram removidas (D-03): a resposta é sempre 410."""
+        return self._erro("a voz local não faz parte do Motor MORPH", 410)
 
     def _projeto(self, nome: str) -> Path:
         if not re.fullmatch(r"[\w\-]+", nome):
@@ -1647,10 +1615,8 @@ _ROTAS_GET = [
     ("api/motion/estilos", lambda h, p, u: h._json(motion_estilos.catalogo())),
     ("api/motion/poster/*", _get_motion_poster),
     ("api/motion/guia/*", lambda h, p, u: h._json({"texto": motion_estilos.guia(p[3])})),
-    # demonstração das funções da versão Pro (vídeo e imagens) e o diagrama animado do programa: arquivos do próprio programa
-    ("vitrine/*/**", lambda h, p, u: h._arquivo(PROGRAMA / "motor_morph" / "web" / "vitrine", "/".join(p[1:]))),  # e vitrine/motores/
     ("arquitetura", lambda h, p, u: h._arquivo(PROGRAMA / "motor_morph" / "web" / "arquitetura", "index.html")),
-    ("previa/*", lambda h, p, u: h._arquivo(RAIZ / "cache" / "previas", p[1]),  # pacote-: vitrine dos pacotes de motion
+    ("previa/*", lambda h, p, u: h._arquivo(RAIZ / "cache" / "previas", p[1]),  # pacote-: prévia dos pacotes de motion
      lambda p: re.fullmatch(r"(leg_|pacote-)?[0-9a-f]{16}\.mp4", p[1])),
     ("arquivo/*/*/**", lambda h, p, u: h._arquivo(h._projeto(p[1]), "/".join(p[2:]))),
 ]

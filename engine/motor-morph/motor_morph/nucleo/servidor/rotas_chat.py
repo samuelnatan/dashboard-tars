@@ -129,7 +129,7 @@ def _estado(pasta: Path) -> str:
 ANEXO_MAX = 30_000  # caracteres de um anexo que vão na pergunta (regra 3: só quando você anexa)
 # conversa fora de projeto: a tela onde ela acontece e o que a Motor MORPH sabe dela
 AREAS = {"mimico": "o Mímico (estudar o estilo de edição de um vídeo e virar um estilo da Biblioteca de Motion)",
-         "voz": "a Voz (narrar texto, clonar vozes e ajustar o motor OmniVoice)", "geral": "o estúdio MOTOR MORPH em geral",
+         "voz": "a Voz (narrar texto com as vozes da conta e importar locução)", "geral": "o estúdio MOTOR MORPH em geral",
          "suporte": "o suporte do MOTOR MORPH (ajuda de quem tem problema; ver motor_morph/nucleo/suporte.py)"}
 
 
@@ -276,9 +276,8 @@ def procurar(q: str) -> dict:
     mim = [{"id": d.name, "nome": (ler_json(d / "estado.json", {}) or {}).get("nome", d.name)}
            for d in (mimico.PASTA.glob("*") if mimico else ()) if d.is_dir() and not d.name.startswith("_") and (d / "estado.json").exists()]
     try:
-        from ..voz.omnivoice import vozes
-        vz = [v for v in vozes.perfis() if tem(v["name"])]
-    except Exception:  # biblioteca de vozes ausente: a busca segue sem ela
+        vz = []  # sem biblioteca de vozes locais (D-03)
+    except Exception:
         vz = []
     return {"projetos": projs[:8], "mimico": [x for x in mim if tem(x["nome"], x["id"])][:8],
             "motion": [{"id": x["id"], "nome": x.get("nome")} for x in motion_estilos.catalogo() if tem(x.get("nome"), x["id"], x.get("resumo"))][:8],

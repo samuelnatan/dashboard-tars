@@ -38,6 +38,10 @@ Ele só usa a biblioteca padrão do Python e nunca executa código importado.
 | `docs/readme/` | Imagens de divulgação da versão paga |
 | `ATUALIZAR_PANDORA.bat` | Atualizador por `git fetch` removido |
 | `pandora/web/nova/` | Interface compilada (artefato de build); a interface é o Dashboard |
+| `interface/` (código-fonte da interface do motor) | O Dashboard é a interface; as telas de voz e vitrine citavam OmniVoice (OCE-59) |
+| `docs/` e `README.md` do motor | Documentação do motor externo, cita OmniVoice e a versão paga; a documentação do MORPH vive em `docs/morph/` (OCE-59) |
+| `pandora/web/arquitetura/` | Diagrama animado que descreve o OmniVoice (OCE-59) |
+| `pandora/estudios/voz/` | Gaveta de estúdio opcional: biblioteca de vozes clonadas e ajustes do OmniVoice (OCE-59) |
 | Binários (vídeo, áudio, imagem, fonte, modelo, zip) | Nunca entram no git |
 | GSAP, `runtime/`, `config.json`, chaves | Provisionados fora do git |
 
@@ -59,14 +63,27 @@ que desliga qualquer chamada ao repositório original. Os fins de linha passam a
 3. `LICENSE.md` e `LICENCAS.md` são idênticos à origem, byte a byte.
 4. Não há binário, GSAP, `config.json`, chave nem pasta excluída.
 5. Não sobra `PANDORA` nem o nome do criador fora dos avisos legais.
-6. Tudo o que o git rastreia é exatamente a pasta gerada (um `.gitignore` não engole arquivo; a única exceção aberta é `interface/.env.production`, que só traz `VITE_SO_NOVA=1`).
-7. Menções a OmniVoice e vitrine ficam limitadas a `scripts/morph-import/RESIDUOS.json`.
+6. Tudo o que o git rastreia é exatamente a pasta gerada (um `.gitignore` não engole arquivo).
+7. Menções a OmniVoice e vitrine ficam limitadas a `scripts/morph-import/RESIDUOS.json`, que desde a OCE-59 está **vazio**.
+8. Os arquivos remendados (ação `remendado` no manifesto) são reproduzidos byte a byte, a partir dos remendos versionados.
 
-## Resíduos conhecidos (para a OCE-59 e a M06)
+## Remendos (camada de lógica, OCE-59)
 
-Ficam menções a OmniVoice e vitrine em código que **referencia módulos excluídos**
-(importações dentro de funções, textos de tela, instaladores). Removê-las exige mudar
-lógica, o que esta importação não faz. A remoção, com teste de ausência, é da OCE-59;
-a lista exata está em `scripts/morph-import/RESIDUOS.json`.
-Também ficam, sem uso: os instaladores `.bat` e `instalador/` (não são executados) e
-as telas da interface (`interface/`), que o Dashboard substitui.
+Tirar o OmniVoice e a vitrine paga exige mudar lógica, não só texto. Isso vive em
+`scripts/morph-import/remendos.py`: trocas exatas e versionadas aplicadas depois da
+renomeação. Um remendo que não casa com o texto de origem para a importação (nunca
+aplica pela metade). O manifesto marca cada arquivo remendado (`remendado`, com a
+contagem de remendos). O que mudam:
+
+- `GET /api/estado` não depende mais do OmniVoice (antes dava erro 500 sem ele).
+- `POST /api/projetos` não inicia a produção sozinho: só com `"iniciar": true`.
+- Voz local (clonagem) removida: `vozlab_ok()` é falso, `/api/vozlab/**` responde 410, o instalador
+  não cria o ambiente da voz nem baixa o modelo, nenhuma biblioteca de vozes clonadas.
+- Fish Audio narra só com uma voz já registrada na conta (`reference_id`, chave `fish_voz`); sem ela
+  falha com `FISH_SEM_VOZ`. Nunca envia amostra de áudio (não clona).
+- O motor de voz padrão deixa de ser a voz local: sem escolha, falha clara em vez de voz qualquer.
+- O campo `vitrine` dos estilos de motion vira `cena_previa` (cena usada na prévia); a rota estática da
+  vitrine paga some.
+
+Prova: `server/test/morph-omnivoice.test.ts` (grep em nomes e conteúdo, instalador, modelos e
+dependências, importação real do motor).

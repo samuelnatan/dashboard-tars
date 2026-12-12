@@ -12,7 +12,7 @@ PADRAO = {
     "claude_exe": None,
     "vozlab_url": "http://127.0.0.1:17493",
     "vozlab_perfil": None,           # id do perfil de voz no VozLab (python -m motor_morph vozes)
-    "vozlab_motor": "omnivoice",     # "omnivoice" (leve, ~2 GB na GPU, clona a voz do perfil) ou "voicebox" (motor do perfil)
+    "vozlab_motor": "desligado",     # voz local removida (D-03)
     "vozlab_engine": None,           # só no modo "voicebox": None = motor padrão do perfil
     "edge_voz": "pt-BR-AntonioNeural",
     # o trabalho pesado vai para a placa de vídeo (na AMD, pelo PyTorch ROCm)
@@ -28,7 +28,8 @@ PADRAO = {
     "europeana_chave": "",           # acervo de museus da Europa (só o que tem reuso comercial)
     "openverse_id": "",              # chave do Openverse (id e segredo do aplicativo): com o e-mail confirmado, 100 buscas por minuto
     "openverse_segredo": "",           # foto de rua do lugar exato (Mapillary, CC BY-SA 4.0, crédito obrigatório)
-    "voz_motor": "vozlab",           # motor padrão dos projetos sem escolha: "vozlab" (OmniVoice na placa), "fish", "elevenlabs", "google_tts" ou "edge"
+    "voz_motor": "",           # motor padrão dos projetos sem escolha: vazio (o projeto escolhe), "fish", "elevenlabs", "google_tts", "gemini_tts" ou "edge"
+    "fish_voz": "",                  # reference_id da voz oficial na conta Fish Audio (nunca clonada pelo programa)
     "fish_chave": "",                # voz na nuvem (Fish Audio): a chave da API
     "fish_modelo": "s2.1-pro-free",  # nome exato da documentação (s1, s2-pro, s2.1-pro, s2.1-pro-free, drama-3); outro nome cai calado no s2.1-pro pago
     "fish_ate": "",                  # AAAA-MM-DD: depois desse dia a Fish é recusada com pendência visível (vazio = sem prazo)         # e-mail ou página para a Wikimedia identificar o programa: com ele, 200 buscas por minuto; sem, 10

@@ -17,7 +17,6 @@ Start-Transcript -Path (Join-Path $RT "instalar.log") -Append | Out-Null
 $PyBase = Join-Path $RT "python312\python.exe"
 $PyMain = Join-Path $Raiz ".venv\Scripts\python.exe"
 $PyGpu = Join-Path $RT "venv_gpu\Scripts\python.exe"
-$PyVoz = Join-Path $RT "venv_omnivoice\Scripts\python.exe"
 $Node = Join-Path $RT "node"
 
 . (Join-Path $PSScriptRoot "venv.ps1")  # Garantir-Venv (beta F05) e Mostrar-Existente (beta F06)
@@ -165,7 +164,7 @@ try {
     # Leve = modo PC fraco: PyTorch do processador, sem a voz local e, dos modelos, só os detectores de cabeça (rodar de novo depois de trocar a placa)
     # -SoConferir de uma instalação completa que já existe (feita com -Placa) continua conferindo tudo; a marca é a voz
     # local, porque o modo PC fraco também cria o venv_gpu
-    $Leve = (-not $Compativel) -and (-not $forcada) -and -not ($SoConferir -and (Test-Path $PyVoz))
+    $Leve = (-not $Compativel) -and (-not $forcada) -and -not ($SoConferir -and (Test-Path $PyGpu))
     if (-not $Compativel) { Mostrar-Requisitos $Motivo $Leve }
     Write-Host "  O que já existe no seu PC:"
     Mostrar-Existente
@@ -247,7 +246,6 @@ try {
         Rodar $PyMain @("-m", "pip", "install", "--quiet", "--no-cache-dir", "--no-warn-script-location", "--disable-pip-version-check", "-r", (Join-Path $Raiz "requirements.txt"))
         if ($Leve) { Write-Host "  (modo PC fraco: o ambiente da voz local é pulado; ela só roda na placa)" }
         $Ambientes = @(@{py = $PyGpu; dir = "venv_gpu"; req = "requisitos_gpu.txt"; msg = $(if ($Leve) { "instalando o ambiente de cálculo (cenas, áudio e legenda no processador)…" } else { "instalando o ambiente da placa de vídeo (legenda, rostos e texto nas imagens)…" })})
-        if (-not $Leve) { $Ambientes += @{py = $PyVoz; dir = "venv_omnivoice"; req = "requisitos_omnivoice.txt"; msg = "instalando o ambiente da voz (é o mais demorado: pode levar vários minutos e não está travado)…"} }
         foreach ($v in $Ambientes) {
             Write-Host "  $($v.msg)"
             # --system-site-packages: os dois enxergam o PyTorch do Python base (economiza ~5 GB)
@@ -302,13 +300,6 @@ try {
         # ------------------------------------------------------------ 7. configuração (sem chaves: cada amigo usa o login da própria IA)
         Passo 7 "Configuração"
         Gravar-Placa (-not $Leve) $Motivo  # placa_compativel e placa_aviso (rodar de novo numa placa boa grava true; forçada vale true até a sonda do passo 8 dizer o contrário)
-        if (Test-Path (Join-Path $Raiz "pacotes/vozes-prontas.zip")) {  # versão grátis: as 10 vozes vêm no repositório (não é download)
-            Push-Location $Raiz
-            # as vozes são um extra: se o pacote falhar, a instalação segue e avisa (dá para importar depois, na tela Voz)
-            try { Rodar $PyMain @("-c", "from motor_morph.nucleo.voz.omnivoice import vozes; print('  vozes prontas novas na biblioteca:', vozes.importar_prontas())") }
-            catch { Write-Host "  ⚠ As vozes prontas não entraram ($($_.Exception.Message)). Depois, na tela Voz: Importar pacote .zip com pacotes\vozes-prontas.zip." -ForegroundColor Yellow }
-            finally { Pop-Location }
-        }
         if ($NomeAtalho -ne "MOTOR MORPH") {
             $onde = if ($PastaAntiga) { $PastaAntiga } else { "pasta não informada" }
             Write-Host "  ⚠ Já existe um atalho MOTOR MORPH que abre outra instalação ($onde). Ele ficou como estava. O atalho desta instalação se chama '$NomeAtalho'." -ForegroundColor Yellow
@@ -335,7 +326,7 @@ try {
         try { Rodar $PyMain @("-c", "from motor_morph.nucleo.pc_fraco import gravador; print('  ✓ modo PC fraco: o vídeo grava no', gravador()['nome'])") }
         finally { Pop-Location }
     } else {
-        foreach ($py in @($PyGpu, $PyVoz)) {
+        foreach ($py in @($PyGpu)) {
             $ErrorActionPreference = "Continue"  # no PowerShell 5.1, texto do pip no canal de erro viraria exceção
             $saida = (& $py -m pip check 2>&1 | Out-String)
             $ErrorActionPreference = "Stop"
@@ -343,10 +334,8 @@ try {
             if ($ruins.Count) { throw "conflito de versão em $py :`n$($ruins -join "`n")" }
         }
         Rodar $PyGpu @("-c", "import transformers, easyocr, facenet_pytorch, cv2")
-        # o pydub, dentro do omnivoice, avisa que não acha o ffmpeg do PATH; ele só mexe em áudio na memória, então só essa frase é calada
-        Rodar $PyVoz @("-W", "ignore:Couldn't find ffmpeg or avconv:RuntimeWarning", "-c", "import omnivoice, fastapi, uvicorn, transformers")
         # sonda de verdade: um kernel pequeno na placa (instalador\sonda_placa.py); a linha "SEM PLACA" é a que o diagnóstico procura
-        foreach ($py in @($PyGpu, $PyVoz)) {
+        foreach ($py in @($PyGpu)) {
             $ErrorActionPreference = "Continue"
             $saida = (& $py (Join-Path $PSScriptRoot "sonda_placa.py") 2>&1 | Out-String).Trim()
             $codigo = $LASTEXITCODE  # qualquer saída que não seja 0 (inclusive queda do programa) conta como placa que não responde

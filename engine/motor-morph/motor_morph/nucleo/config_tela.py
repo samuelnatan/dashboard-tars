@@ -16,7 +16,7 @@ MODELOS_IA = MODELOS_CLAUDE + ("claude", "codex", "antigravity", "opencode", "op
 CONFIG_EDITAVEL = {"pixabay_chave": str, "pexels_chave": str, "openai_chave": str, "groq_chave": str, "ai33_chave": str, "heygen_chave": str,
                    "pasta_musicas": str, "juiz_visual": bool, "navegador_aceite": bool, "navegador_pausado": bool, "navegador_verificacao": str, "youtube": bool, "pasta_downloads": str,
                    "youtube_modo": ("cc", "fair_use"), "imagem_ia": ("auto", "pollinations", "flow", "chatgpt", "openai", "gemini", "externo", "desligado"), "video_ia": ("desligado", "externo"),
-                   "openai_qualidade_imagem": ("low", "medium", "high"), "vozlab_motor": ("omnivoice", "voicebox"),
+                   "openai_qualidade_imagem": ("low", "medium", "high"), "vozlab_motor": ("desligado",),
                    "modelo_llm": MODELOS_CLAUDE, "modelo_roteiro": ("",) + MODELOS_IA, "modelo_direcao": ("",) + MODELOS_IA,
                    "modelo_avaliacao": ("",) + MODELOS_CLAUDE + ("agente",), "edge_voz": str, "estilos_motion_dir": str,
                    "openrouter_chave": str, "local_llm_url": str, "openai_modelo": str, "openrouter_modelo": str, "local_modelo": str, "opencode_modelo": str, "antigravity_modelo": str,
