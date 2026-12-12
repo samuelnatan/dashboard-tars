@@ -148,7 +148,7 @@ export class DnaDosCanais {
   }
 
   private async pasta(canalId: string): Promise<{ dir: string; legado: boolean }> {
-    const { pasta, canal } = await this.canais.localizar(canalId);
+    const { pasta, canal } = await this.canais.exigirLocalizar(canalId);
     return { dir: `${RAIZ}/${pasta}/canal`, legado: canal.origem === 'legado' };
   }
 

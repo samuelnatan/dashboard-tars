@@ -100,9 +100,9 @@ export class Canais {
   }
 
   /** Pasta e canal por channel_id (para módulos que guardam arquivos no canal, como o DNA). */
-  async localizar(id: string): Promise<{ pasta: string; canal: Canal }> {
+  async exigirLocalizar(id: string): Promise<{ pasta: string; canal: Canal }> {
     return this.erro(async () => {
-      const a = await this.achar(id);
+      const a = await this.localizar(id);
       if (!a) throw new CanaisErro(404, 'Canal indisponível.');
       return a;
     });
