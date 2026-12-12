@@ -20,6 +20,8 @@ export interface OpcoesStandalone {
   preferida?: CliId | null;
   detectar?: () => Promise<CliDetectada[]>;
   lancar?: Lancador;
+  /** Onde está o executável da CLI (testes trocam; o padrão procura no PC). */
+  localizarExe?: (def: CliDef) => string | null;
   prazoMs?: number;
 }
 
@@ -81,7 +83,7 @@ export class AdaptadorStandalone implements PortaExecucao {
     if (!this.o.executar) throw new ErroStandalone(403, 'A execução real de CLI está desligada (MORPH_STANDALONE_EXECUTAR). Nada foi enviado à CLI.');
     const id = await this.escolher();
     const def = CLIS.find(c => c.id === id)!;
-    const exe = localizar(def, this.o.env ?? process.env);
+    const exe = (this.o.localizarExe ?? (d => localizar(d, this.o.env ?? process.env)))(def);
     if (!exe) throw new ErroStandalone(503, `${def.nome} não está mais instalado.`);
     const pasta = join(this.o.dados, 'standalone', ref.id);
     await mkdir(pasta, { recursive: true });

@@ -35,7 +35,7 @@ const lancador = (modo: string, registro: { env?: NodeJS.ProcessEnv; cwd?: strin
   return spawn(process.execPath, [falsa, modo], op);
 };
 const standalone = (dados: string, modo: string, extra: Partial<ConstructorParameters<typeof AdaptadorStandalone>[0]> = {}) =>
-  new AdaptadorStandalone({ dados, executar: true, detectar: async () => [pronta()], lancar: lancador(modo), ...extra });
+  new AdaptadorStandalone({ dados, executar: true, detectar: async () => [pronta()], lancar: lancador(modo), localizarExe: () => process.execPath, ...extra });
 
 test('detectar lista o que está instalado sem fazer login e só devolve o nome do arquivo', async () => {
   const env = { MORPH_CLAUDE_EXE: process.execPath, MORPH_CODEX_EXE: join(tmpdir(), 'nao-existe-codex'), PATH: '' };
