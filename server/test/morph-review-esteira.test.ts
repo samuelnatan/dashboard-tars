@@ -198,7 +198,7 @@ test('Review Center na esteira: hash obsoleto, feedback preso à revisão, prév
   assert.equal((await pedir('POST', `${B}/esteiras/16x9`, soPrevia)).status, 200);
   assert.equal((await pedir('POST', `${V}/iniciar`, {})).status, 201);
   const concluirPrevia = (corpo: Record<string, unknown>, como: string | undefined = 'revisora-1') => pedir('POST', `${V}/etapas/previa_480p/concluir`, { confirmado: true, referencia: 'prévia 480p validada', ...corpo }, como);
-  assert.equal((await concluirPrevia({})).corpo.codigo, 'SEM_REVISAO', 'sem revisão não há o que a prévia mostrar');
+  assert.equal((await concluirPrevia({})).corpo.codigo, 'REVISAO_OBRIGATORIA', 'sem revisão exata a conclusão é recusada');
   const revP = (await pedir('POST', `/api/morph/revisoes/${canalP}/ep-p1/revisoes`, { origem: 'IMPORTACAO', autor: 'ana', timeline: timeline('Abertura') })).corpo.revisao as { id: string; hash: string };
   assert.ok(revP?.hash, 'revisão do episódio criada');
   const rvP = `/api/morph/review/${canalP}/ep-p1`;
@@ -210,21 +210,31 @@ test('Review Center na esteira: hash obsoleto, feedback preso à revisão, prév
     arquivo: 'episodios/ep-p1/_PREVIEWS/previa.mp4', sha256: sha(mpP), altura: 480, duracaoS: 9, revisaoHash: revP.hash,
     camadas: { narracao: true, animacao: true, soundDesign: true }, audio: { codec: 'aac', canais: 2, picoDb: -6 }, ...extra,
   });
-  assert.equal((await concluirPrevia({})).corpo.codigo, 'PREVIA_OBRIGATORIA', 'a etapa previa_480p exige o manifesto');
-  const muda = await concluirPrevia({ previa: manP({ arquivo: 'episodios/ep-p1/_PREVIEWS/muda.mp4', sha256: sha(mudoP) }) });
+  // A revisão exata vem do passo (id e hash); a cabeça do episódio nunca é presumida.
+  const exata = (r: { id: string; hash: string }, extra: Record<string, unknown> = {}) => ({ revisao: r.id, hash: r.hash, ...extra });
+  assert.equal((await concluirPrevia({ previa: manP() })).corpo.codigo, 'REVISAO_OBRIGATORIA', 'sem a revisão do passo não vale a cabeça');
+  assert.equal((await concluirPrevia({ revisao: revP.id, previa: manP() })).corpo.codigo, 'HASH_AUSENTE');
+  assert.equal((await concluirPrevia({ revisao: revP.hash, hash: revP.hash, previa: manP() })).corpo.codigo, 'REVISAO_OBRIGATORIA', 'o id é rev-NNNN, não o hash');
+  assert.equal((await concluirPrevia({ ...exata(revP, { hash: sha('outro-hash') }), previa: manP() })).corpo.codigo, 'HASH_OBSOLETO');
+  assert.equal((await concluirPrevia(exata(revP))).corpo.codigo, 'PREVIA_OBRIGATORIA', 'a etapa previa_480p exige o manifesto');
+  const muda = await concluirPrevia({ ...exata(revP), previa: manP({ arquivo: 'episodios/ep-p1/_PREVIEWS/muda.mp4', sha256: sha(mudoP) }) });
   assert.equal(muda.status, 422);
   assert.equal(muda.corpo.codigo, 'PREVIA_MUDA', 'a esteira não conclui o passo com prévia muda');
   assert.equal((await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'previa_480p').situacao, 'pendente');
-  assert.equal((await pedir('GET', `${rvP}/fila`)).corpo.entradas.length, 0);
-  assert.equal((await concluirPrevia({ previa: manP() }, '')).status, 403, 'concluir exige identidade');
-  const concluida = await concluirPrevia({ previa: manP() });
+  assert.equal((await pedir('GET', `${rvP}/fila`)).corpo.entradas.length, 0, 'nada recusado entra na fila');
+  assert.equal((await concluirPrevia({ ...exata(revP), previa: manP() }, '')).status, 403, 'concluir exige identidade');
+  // Uma revisão nova vira a cabeça; o passo continua preso à revisão que ele mostra, não à cabeça.
+  const revP2 = (await pedir('POST', `/api/morph/revisoes/${canalP}/ep-p1/revisoes`, { origem: 'IMPORTACAO', autor: 'ana', timeline: timeline('Abertura nova') })).corpo.revisao as { id: string; hash: string };
+  assert.notEqual(revP.hash, revP2.hash);
+  const concluida = await concluirPrevia({ ...exata(revP), previa: manP() });
   assert.equal(concluida.status, 200, JSON.stringify(concluida.corpo));
   assert.equal(concluida.corpo.situacao, 'concluida');
-  assert.equal(concluida.corpo.reviewEntrada.hash, revP.hash);
+  assert.equal(concluida.corpo.reviewEntrada.hash, revP.hash, 'a entrada é da revisão do passo, não da cabeça');
   assert.equal(concluida.corpo.reviewEntrada.revisaoId, revP.id);
   const filaP = (await pedir('GET', `${rvP}/fila`)).corpo;
   assert.equal(filaP.entradas.length, 1);
-  assert.deepEqual([filaP.entradas[0].etapa, filaP.entradas[0].hash, filaP.entradas[0].registradoPor, filaP.entradas[0].situacao], ['previa_480p', revP.hash, 'revisora-1', 'pendente']);
-  assert.equal((await pedir('POST', `${rvP}/revisoes/${revP.id}/decisoes`, { hash: revP.hash, decisao: 'aprovada', confirmado: true }, 'revisora-1')).status, 201, 'a decisão é do Review Center, por pessoa autenticada');
-  assert.equal((await pedir('GET', `${rvP}/fila`)).corpo.entradas[0].situacao, 'aprovada');
+  assert.deepEqual([filaP.entradas[0].etapa, filaP.entradas[0].hash, filaP.entradas[0].registradoPor, filaP.entradas[0].situacao], ['previa_480p', revP.hash, 'revisora-1', 'superada']);
+  assert.equal(filaP.entradas[0].atual.hash, revP2.hash);
+  const velha = await pedir('POST', `${rvP}/revisoes/${revP.id}/decisoes`, { hash: revP.hash, decisao: 'aprovada', confirmado: true }, 'revisora-1');
+  assert.equal(velha.corpo.codigo, 'REVISAO_SUPERADA', 'a decisão não migra para a cabeça nem vale na revisão antiga');
 });

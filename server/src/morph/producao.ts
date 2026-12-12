@@ -15,7 +15,7 @@ import { MotorIndisponivel, MotorRecusou, type PortaMotor } from './porta.js';
 
 /** Porta do Review Center (OCE-71): o passo com portão concluído coloca ali a revisão exata. */
 export interface ReviewDaEsteira {
-  entrarDoPasso(canal: string, episodio: string, p: { etapa: string; revisao?: unknown; previa?: unknown; registradoPor?: string | null }): Promise<{ id: number; revisaoId: string; hash: string; situacao: string; link: { api: string; caminho: string } } | null>;
+  entrarDoPasso(canal: string, episodio: string, p: { etapa: string; revisao?: unknown; hash?: unknown; previa?: unknown; registradoPor?: string | null }): Promise<{ id: number; revisaoId: string; hash: string; situacao: string; link: { api: string; caminho: string } } | null>;
 }
 
 export class ProducaoErro extends Error {
@@ -195,10 +195,6 @@ export class Producao {
       if (s.estado === 'concluida') {
         this.db.prepare("UPDATE morph_prod_etapas SET estado = 'concluida', saida_hash = ?, atualizado_em = ? WHERE video_id = ? AND etapa = ?").run(sha({ entrada: l.entrada_hash, execucao: l.execucao_id }), new Date().toISOString(), videoId, l.etapa);
         this.registrar(videoId, l.etapa, 'concluida', null, `execução ${l.execucao_id}`);
-        // Passo com portão concluído por execução: se já há revisão, ela entra na fila do Review Center (melhor esforço; nunca decide).
-        if (catalogo.get(l.etapa)?.portao && l.etapa !== 'previa_480p') {
-          try { await this.entrarNoReview(this.video(videoId).canal_id, videoId, l.etapa, {}, null); } catch { /* a esteira segue; a entrada pode ser registrada depois */ }
-        }
       } else if (s.estado === 'falhou' || s.estado === 'cancelada') {
         this.db.prepare("UPDATE morph_prod_etapas SET estado = 'falhou', atualizado_em = ? WHERE video_id = ? AND etapa = ?").run(new Date().toISOString(), videoId, l.etapa);
         this.registrar(videoId, l.etapa, 'falhou', null, `execução ${l.execucao_id}: ${s.estado}`);
@@ -383,8 +379,8 @@ export class Producao {
       const def = catalogo.get(etapa)!;
       if (def.executor === 'motor') throw new ProducaoErro(409, 'Etapa do motor: rode pela Engine port.', 'ETAPA_DO_MOTOR');
       this.exigirAnterior(anterior);
-      // Passo com portão: a revisão exata entra na fila do Review Center antes de concluir. Prévia inválida (muda, 720p…) recusa a conclusão.
-      const reviewEntrada = def.portao ? await this.entrarNoReview(canalId, videoId, etapa, corpo, autor) : null;
+      // Passo com portão (menos a publicação): a revisão exata (id e hash do corpo, nunca a cabeça) entra na fila do Review Center antes de concluir. Prévia inválida (muda, 720p…) recusa a conclusão.
+      const reviewEntrada = def.portao && etapa !== 'publicacao' ? await this.entrarNoReview(canalId, videoId, etapa, corpo, autor) : null;
       const ctx: Contexto = { extra: { concluidoPor: autor, referencia, ...(reviewEntrada ? { revisaoHash: reviewEntrada.hash } : {}) }, blocos: {} };
       const hash = await this.entradaHash(v, def, anterior?.saidaHash ?? null, ctx);
       this.db.prepare('INSERT INTO morph_prod_etapas (video_id, etapa, estado, entrada_hash, saida_hash, execucao_id, contexto, atualizado_em) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(video_id, etapa) DO UPDATE SET estado = excluded.estado, entrada_hash = excluded.entrada_hash, saida_hash = excluded.saida_hash, execucao_id = NULL, contexto = excluded.contexto, atualizado_em = excluded.atualizado_em')
@@ -398,7 +394,7 @@ export class Producao {
     const rc = this.opcoes.reviewCenter;
     if (!rc) return null;
     try {
-      const e = await rc.entrarDoPasso(canalId, videoId, { etapa, revisao: corpo.revisao, previa: corpo.previa, registradoPor: autor });
+      const e = await rc.entrarDoPasso(canalId, videoId, { etapa, revisao: corpo.revisao, hash: corpo.hash, previa: corpo.previa, registradoPor: autor });
       if (!e) return null;
       this.registrar(videoId, etapa, 'review_entrada', null, `${e.revisaoId}#${e.hash.slice(0, 12)}`);
       return { id: e.id, revisaoId: e.revisaoId, hash: e.hash, situacao: e.situacao, link: { api: e.link.api, caminho: e.link.caminho } };

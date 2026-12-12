@@ -37,10 +37,10 @@ Hash ausente: 400 `HASH_AUSENTE`. Hash diferente do da revisão: **409 `HASH_OBS
 
 ## Ligação com o Production Studio
 
-O Production Studio (doc 25) chama a entrada sozinho, pela porta `ReviewDaEsteira` (`reviewCenter` nas opções do `Producao`, ligada em `main.ts`). Ao concluir um passo com portão (`POST …/etapas/<passo>/concluir`), a revisão indicada em `revisao` (ou a atual do episódio) entra na fila do Review Center antes de a conclusão ser gravada. A resposta traz `reviewEntrada` (`id`, `revisaoId`, `hash`, `situacao`, `link`) e o hash da revisão entra no hash de entrada do passo, de modo que uma revisão nova deixa o passo desatualizado.
+O Production Studio (doc 25) chama a entrada sozinho, pela porta `ReviewDaEsteira` (`reviewCenter` nas opções do `Producao`, ligada em `main.ts`). Ao concluir um passo com portão (`POST …/etapas/<passo>/concluir`), a revisão exata do passo entra na fila do Review Center antes de a conclusão ser gravada. O corpo traz `revisao` (id `rev-NNNN`) e `hash`; a revisão atual do episódio nunca é presumida, e sem os dois a conclusão é recusada (400 `REVISAO_OBRIGATORIA` ou `HASH_AUSENTE`; hash que não é o da revisão, 409 `HASH_OBSOLETO`). A publicação não entra no Review Center. A resposta traz `reviewEntrada` (`id`, `revisaoId`, `hash`, `situacao`, `link`) e o hash da revisão entra no hash de entrada do passo, de modo que uma revisão nova deixa o passo desatualizado.
 
-- `previa_480p` exige `previa` (o manifesto acima) e uma revisão do episódio: sem revisão, 409 `SEM_REVISAO`; sem manifesto, 422 `PREVIA_OBRIGATORIA`; prévia muda, incompleta ou de outra resolução, o erro do contrato e o passo continua pendente.
-- Passos com portão concluídos por execução (agente ou motor) entram na fila quando já existe revisão; sem revisão, nada a revisar e o passo segue.
+- `previa_480p` exige também `previa` (o manifesto acima): sem manifesto, 422 `PREVIA_OBRIGATORIA`; prévia muda, incompleta ou de outra resolução, o erro do contrato e o passo continua pendente.
+- Passos com portão concluídos por execução (agente ou motor) não entram sozinhos: a revisão exata é registrada por `POST …/entradas` (ou ao concluir o passo com id e hash).
 - A entrada não aprova nada: o portão do Production Studio continua sendo aprovado só por pessoa autenticada, e a decisão sobre a revisão é do Review Center.
 
 ## Rotas da OCE-67 fechadas por identidade

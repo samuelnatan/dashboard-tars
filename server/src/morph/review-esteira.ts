@@ -161,17 +161,13 @@ export class ReviewEsteira {
   }
 
   /**
-   * Chamada pelo Production Studio quando um passo com portão é concluído: coloca na fila a revisão exata (a indicada ou a atual).
-   * Sem revisão ainda, `null` (nada a revisar); a etapa `previa_480p` exige revisão e prévia válida. Não decide nada.
+   * Chamada pelo Production Studio quando um passo com portão é concluído por uma pessoa: coloca na fila a revisão exata do passo.
+   * Exige o id (`rev-NNNN`) e o hash da revisão que o passo mostra; nunca usa a cabeça atual do episódio. Não decide nada.
    */
-  async entrarDoPasso(canal: string, episodio: string, p: { etapa: string; revisao?: unknown; previa?: unknown; registradoPor?: string | null }) {
-    let ref = typeof p.revisao === 'string' && p.revisao ? p.revisao : null;
-    if (!ref) ref = (await this.cabeca(canal, episodio))?.id ?? null;
-    if (!ref) {
-      if (p.etapa === 'previa_480p') throw erro(409, 'Não há revisão do episódio para a prévia 480p se prender.', 'SEM_REVISAO');
-      return null;
-    }
-    const v = await this.registrarEntrada(canal, episodio, { etapa: p.etapa, revisao: ref, ...(p.previa !== undefined ? { previa: p.previa } : {}), ...(p.registradoPor ? { registradoPor: p.registradoPor } : {}) });
+  async entrarDoPasso(canal: string, episodio: string, p: { etapa: string; revisao?: unknown; hash?: unknown; previa?: unknown; registradoPor?: string | null }) {
+    if (typeof p.revisao !== 'string' || !/^rev-\d+$/.test(p.revisao)) throw erro(400, 'Informe a revisão exata do passo (revisao: id rev-NNNN); a revisão atual do episódio não é presumida.', 'REVISAO_OBRIGATORIA');
+    if (typeof p.hash !== 'string' || !SHA.test(p.hash)) throw erro(400, 'Informe o hash da revisão que o passo mostra (hash).', 'HASH_AUSENTE');
+    const v = await this.registrarEntrada(canal, episodio, { etapa: p.etapa, revisao: p.revisao, hash: p.hash, ...(p.previa !== undefined ? { previa: p.previa } : {}), ...(p.registradoPor ? { registradoPor: p.registradoPor } : {}) });
     return v.entrada;
   }
 
