@@ -58,7 +58,7 @@ const registroDe = (c: Canal): Registro => ({
 });
 
 /** Serializa seções críticas por chave (um processo só): leitura, comparação de versão e escrita viram uma operação. */
-class Trancas {
+export class Trancas {
   private readonly filas = new Map<string, Promise<unknown>>();
   async com<T>(chave: string, f: () => Promise<T>): Promise<T> {
     const anterior = this.filas.get(chave) ?? Promise.resolve();
@@ -100,7 +100,7 @@ export class Canais {
   }
 
   /** Pasta (NN-slug) e canal, por channel_id. A pasta não muda ao renomear. */
-  private async achar(id: string): Promise<{ pasta: string; canal: Canal } | null> {
+  async localizar(id: string): Promise<{ pasta: string; canal: Canal } | null> {
     for (const pasta of await this.brain.listarPastas(RAIZ)) {
       const c = await this.ler(pasta);
       if (c?.id === id) return { pasta, canal: c };
@@ -140,7 +140,7 @@ export class Canais {
 
   async obter(id: string): Promise<CanalComVinculos> {
     return this.erro(async () => {
-      const a = await this.achar(id);
+      const a = await this.localizar(id);
       if (!a) throw new CanaisErro(404, 'Canal indisponível.');
       return { ...a.canal, vinculos: this.vinculos(id) };
     });
@@ -181,7 +181,7 @@ export class Canais {
   private async gravar(id: string, versao: unknown, mudar: (c: Canal) => void): Promise<CanalComVinculos> {
     // Leitura, comparação da versão e escrita ficam sob uma tranca por canal: duas atualizações com a mesma versão não passam as duas.
     return this.trancas.com(`canal:${id}`, () => this.erro(async () => {
-      const a = await this.achar(id);
+      const a = await this.localizar(id);
       if (!a) throw new CanaisErro(404, 'Canal indisponível.');
       if (a.canal.somenteLeitura) throw new CanaisErro(409, 'Canal legado: só leitura até a migração do Jardim Vertical (M11).');
       if (typeof versao !== 'number' || versao !== a.canal.versao) throw new CanaisErro(409, 'O canal mudou: leia de novo e envie a versão atual.');

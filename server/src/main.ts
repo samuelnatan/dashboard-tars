@@ -23,6 +23,10 @@ import { ErroRoteador, PortaRoteadora } from './morph/standalone/roteador.js';
 import { rotasExecucao } from '../../shared/morph-execucao.js';
 import { rotasCanais } from '../../shared/morph-canais.js';
 import { Canais, CanaisErro } from './morph/canais.js';
+import { Inteligencia } from './morph/inteligencia.js';
+import { tratarInteligencia } from './morph/inteligencia-rotas.js';
+import { ClienteYouTubeReal } from './morph/inteligencia-youtube.js';
+import { ClienteYouTubeFalso } from './morph/inteligencia-fake.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { criarMorph } from './morph/index.js';
 import { criarRender } from './morph/render.js';
@@ -84,7 +88,14 @@ export const portaExecucao = portaDeExecucao(process.env, db);
 const execucao = new Execucao(db, portaExecucao);
 export const conexoes = criarConexoes(db);
 const youtube = new YouTube(db);
-const canais = new Canais(new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '')), db, youtube, execucao);
+const brainCanais = new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
+const canais = new Canais(brainCanais, db, youtube, execucao);
+export const clienteYouTubeFalso = process.env.MORPH_INTELIGENCIA === 'fake' ? new ClienteYouTubeFalso() : null;
+export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYouTubeFalso ?? (youtube.configured ? new ClienteYouTubeReal(youtube) : null), {
+  limiteDiario: Number(process.env.MORPH_YT_ORCAMENTO) > 0 ? Number(process.env.MORPH_YT_ORCAMENTO) : 500,
+  cacheMs: Number(process.env.MORPH_YT_CACHE_MS) > 0 ? Number(process.env.MORPH_YT_CACHE_MS) : 15 * 60_000,
+  agora: () => new Date(), raizRepo: resolve(fileURLToPath(import.meta.url), '../../..', '..'),
+});
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -210,6 +221,7 @@ export const server = createServer(async (req, res) => {
         }
       }
       if (await tratarVoz(voz, req, path, searchParams, json)) return;
+      if (await tratarInteligencia(inteligencia, req.method, path, searchParams, json)) return;
       if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json)) return;
       try { if (await tratarConexoes(conexoes, req, path, searchParams, json,
         id => execucao.podeRetomar(id) ? i => execucao.retomar(id, i) : undefined)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message }); throw error; }
