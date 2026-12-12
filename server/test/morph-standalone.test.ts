@@ -237,8 +237,8 @@ test('lease: vencido não conclui nem renova, mesmo sem outro executor ter assum
 
 test('CLI longa mantém o lease com a batida e conclui mesmo passando do prazo do lease', async t => {
   const dados = await dir(t);
-  const l = new Leases(new DatabaseSync(':memory:'), Date.now, 500); // prazo menor que a execução (1,2 s)
-  const a = standalone(dados, 'medio', { batidaMs: 100 });
+  const l = new Leases(new DatabaseSync(':memory:'), Date.now, 1000); // prazo menor que a execução (2 s)
+  const a = standalone(dados, 'medio', { batidaMs: 50 });
   const lease = l.adquirir('v', 'roteiro', 'claude');
   const ref = { id: 'longa', videoId: 'v', etapa: 'roteiro' };
   await a.run(pedido('roteiro', 'v'), ref, {

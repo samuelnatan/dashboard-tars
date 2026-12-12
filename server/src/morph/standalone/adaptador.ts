@@ -135,7 +135,7 @@ export class AdaptadorStandalone implements PortaExecucao {
   async status(ref: ReferenciaExecucao): Promise<Omit<StatusExecucao, 'ref'>> {
     const r = this.rodadas.get(ref.id);
     if (!r) return { estado: 'falhou', item: null, pergunta: null, detalhe: 'O Dashboard reiniciou e perdeu esta execução da CLI. Rode a etapa de novo.', workers: [] };
-    return { estado: r.estado, item: null, pergunta: null, detalhe: r.detalhe, workers: [{ id: r.cli.id, estado: r.estado }] };
+    return { estado: r.estado, item: null, pergunta: null, detalhe: r.detalhe, workers: [{ id: r.cli.id, estado: r.estado, encerrado: !r.proc || r.proc.exitCode !== null || r.proc.signalCode !== null }] };
   }
 
   async answer(): Promise<void> { throw new ErroStandalone(409, 'O Standalone não faz perguntas no meio da etapa.'); }
