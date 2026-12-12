@@ -210,7 +210,8 @@ export const server = createServer(async (req, res) => {
       }
       if (await tratarVoz(voz, req, path, searchParams, json)) return;
       if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json)) return;
-      try { if (await tratarConexoes(conexoes, req, path, searchParams, json)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
+      try { if (await tratarConexoes(conexoes, req, path, searchParams, json,
+        id => execucao.podeRetomar(id) ? i => execucao.retomar(id, i) : undefined)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message }); throw error; }
       if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
       if (req.method === 'GET' && path === rotasMorph.capacidades) {
         try { return json(200, await morph.porta.capacidades()); } catch (error) {

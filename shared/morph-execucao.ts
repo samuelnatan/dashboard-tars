@@ -53,10 +53,14 @@ export interface CapacidadesExecucao {
   aviso?: string;
 }
 
+export interface RetomadaComModelo { provedor: string; modelo: string; esforco: string; anterior: string; motivo: string }
+
 export interface PortaExecucao {
   capabilities(): Promise<CapacidadesExecucao>;
   run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao): Promise<{ item: number | null; mensagem: string | null }>;
   status(ref: ReferenciaExecucao, item: number | null): Promise<Omit<StatusExecucao, 'ref'>>;
   answer(ref: ReferenciaExecucao, item: number | null, decisao: string): Promise<void>;
   cancel(ref: ReferenciaExecucao, item: number | null, motivo: string): Promise<void>;
+  /** Reencaminha a etapa em andamento para o agente central com outro modelo e esforço (troca autorizada por limite de uso). Opcional. */
+  retomar?(ref: ReferenciaExecucao, item: number | null, instrucao: RetomadaComModelo): Promise<void>;
 }

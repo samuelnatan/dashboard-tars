@@ -4,6 +4,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import type { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
 import { aliasesDaAjuda, antigravity, claude, codex, esforcosDaAjuda, type ProvedorConexao } from '../src/morph/conexoes-descoberta.js';
 
 const ajudaClaude = `
@@ -80,7 +81,8 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   process.env.MORPH_MOTOR = 'desligado';
   process.env.MORPH_EXECUCAO = 'fake';
   process.env.MORPH_CONEXOES = 'fake';
-  const { server, conexoes } = await import('../src/main.js');
+  const { server, conexoes, portaExecucao } = await import('../src/main.js');
+  const fake = portaExecucao as unknown as ExecucaoFalsa;
   conexoes.registrar(fakeProvedor('claude', [
     { id: 'haiku', esforcos: ['low', 'medium'] }, { id: 'sonnet', esforcos: ['low', 'medium', 'high'] },
     { id: 'opus', esforcos: ['medium', 'high', 'xhigh'] }, { id: 'fable', esforcos: ['high'] },
@@ -199,6 +201,7 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   const troca = lim.corpo.tentativas[1];
   assert.deepEqual([troca.tentativa, troca.motivo, troca.deModelo, troca.modelo, troca.esforco, troca.detalhe], [2, 'limite_de_uso', 'opus', 'sonnet', 'high', 'usage limit reached']);
   assert.equal(lim.corpo.efetivo.modelo, 'sonnet');
+  assert.ok(fake.chamadas.includes(`retomar:${refId}:claude/sonnet/high`), 'a execução recebeu o alternativo pela Execution port');
   const outra = await pedir('POST', `${b}/execucoes/${refId}/limite`, { detalhe: 'de novo' });
   assert.equal(outra.status, 409);
   assert.equal(outra.corpo.codigo, 'SEM_ALTERNATIVO_AUTORIZADO');
@@ -216,4 +219,30 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   assert.equal(g2.efetivo.modelo, 'sonnet');
   assert.deepEqual(g2.tentativas.map((x: { motivo: string }) => x.motivo), ['preset', 'limite_sem_alternativo']);
   assert.equal((await pedir('POST', `${b}/execucoes/nao-existe/limite`, {})).status, 404);
+
+  // A troca só vale se a execução realmente recebe o alternativo.
+  assert.equal((await salvar({ escopo: 'etapa', canal: 'cx', etapa: 'motion', provedor: 'claude', modelo: 'haiku', esforco: 'medium', alternativo: { provedor: 'claude', modelo: 'sonnet', esforco: 'low' }, autorizadoPor: 'samuel', confirmado: true })).status, 201);
+  // (a) execução avulsa, sem execução real em andamento: bloqueada, nada trocado.
+  await pedir('POST', `${b}/execucoes`, { execucaoId: 'avulsa-1', canal: 'cx', etapa: 'motion' });
+  const avulsa = await pedir('POST', `${b}/execucoes/avulsa-1/limite`, { detalhe: 'limite' });
+  assert.equal(avulsa.status, 409);
+  assert.equal(avulsa.corpo.codigo, 'SEM_CAMINHO_DE_RETOMADA');
+  const ga = (await pedir('GET', `${b}/execucoes/avulsa-1`)).corpo;
+  assert.equal(ga.efetivo.modelo, 'haiku');
+  assert.deepEqual(ga.tentativas.map((x: { motivo: string }) => x.motivo), ['preset', 'limite_sem_retomada']);
+  // (b) execução real, mas a porta falha: nada é trocado; ao voltar, a troca acontece e é encaminhada.
+  const real = await pedir('POST', '/api/morph/execucao/execucoes', pedidoExec('cx-ep001', 'motion', { canal: 'cx' }));
+  const realId = real.corpo.ref.id;
+  assert.equal(real.corpo.modelo.modelo, 'haiku');
+  const antesChamadas = fake.chamadas.length;
+  fake.indisponivel = true;
+  const falha = await pedir('POST', `${b}/execucoes/${realId}/limite`, { detalhe: 'limite' });
+  fake.indisponivel = false;
+  assert.equal(falha.status, 503);
+  assert.equal((await pedir('GET', `${b}/execucoes/${realId}`)).corpo.tentativas.length, 1, 'porta falhou: nada registrado como trocado');
+  assert.equal(fake.chamadas.slice(antesChamadas).some(c => c.startsWith('retomar:')), false);
+  const certo = await pedir('POST', `${b}/execucoes/${realId}/limite`, { detalhe: 'limite' });
+  assert.equal(certo.status, 201);
+  assert.equal(certo.corpo.efetivo.modelo, 'sonnet');
+  assert.ok(fake.chamadas.includes(`retomar:${realId}:claude/sonnet/low`));
 });

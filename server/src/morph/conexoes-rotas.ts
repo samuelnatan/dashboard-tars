@@ -1,6 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import { lerCorpo } from '../http.js';
-import { Conexoes, ConexoesErro } from './conexoes.js';
+import { Conexoes, ConexoesErro, type ModeloEscolhido } from './conexoes.js';
 
 export const rotasConexoes = { base: '/api/morph/conexoes' } as const;
 type Resposta = (status: number, dados: unknown) => void;
@@ -10,7 +10,8 @@ type Resposta = (status: number, dados: unknown) => void;
  * POST /testes | /presets | /presets/remover | /execucoes | /execucoes/<id>/limite
  * Devolve true quando tratou o pedido. Nunca devolve chave ou segredo.
  */
-export async function tratarConexoes(s: Conexoes, req: IncomingMessage, path: string, busca: URLSearchParams, json: Resposta): Promise<boolean> {
+export async function tratarConexoes(s: Conexoes, req: IncomingMessage, path: string, busca: URLSearchParams, json: Resposta,
+  encaminhar: (execucaoId: string) => ((i: ModeloEscolhido & { motivo: string; anterior: string }) => Promise<void>) | undefined = () => undefined): Promise<boolean> {
   if (path !== rotasConexoes.base && !path.startsWith(rotasConexoes.base + '/')) return false;
   const r = path.slice(rotasConexoes.base.length).split('/').filter(Boolean).map(decodeURIComponent);
   const rota = r.join('/');
@@ -30,7 +31,7 @@ export async function tratarConexoes(s: Conexoes, req: IncomingMessage, path: st
       else if (rota === 'presets') json(201, s.salvarPreset(corpo));
       else if (rota === 'presets/remover') json(200, s.removerPreset(corpo));
       else if (rota === 'execucoes') json(201, s.registrarEfetivo(String(corpo.execucaoId ?? ''), String(corpo.canal ?? ''), String(corpo.etapa ?? '')));
-      else if (r[0] === 'execucoes' && r[2] === 'limite' && r.length === 3) json(201, s.registrarLimiteDeUso(r[1]!, corpo.detalhe));
+      else if (r[0] === 'execucoes' && r[2] === 'limite' && r.length === 3) json(201, await s.registrarLimiteDeUso(r[1]!, corpo.detalhe, encaminhar(r[1]!)));
       else json(404, { erro: 'Rota inexistente.' });
       return true;
     }

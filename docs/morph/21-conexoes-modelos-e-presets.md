@@ -32,16 +32,16 @@ Alternativo: um preset pode ter um alternativo, que só vale com autorização e
 
 ## Limite de uso
 
-`POST .../execucoes/<id>/limite` registra que o modelo bateu o limite. Se o preset tem alternativo autorizado, grava a tentativa 2 (`motivo: limite_de_uso`, `deModelo`, detalhe) e o alternativo passa a ser o efetivo. Sem alternativo autorizado, ou se o alternativo também bateu o limite, nada é trocado: a resposta é 409 `SEM_ALTERNATIVO_AUTORIZADO` e o bloqueio fica registrado (`limite_sem_alternativo`). O alternativo usado é o congelado no registro da execução. Nada presume crédito de API ilimitado: os provedores são CLIs por assinatura.
+`POST .../execucoes/<id>/limite` registra que o modelo bateu o limite. Se o preset tem alternativo autorizado, a troca é **encaminhada de verdade** à execução: a Execution port ganhou `retomar` (opcional), que no Orca manda ao agente central um handoff na mesma execução e no mesmo Item com o modelo e o esforço alternativos, o anterior e o motivo. Só depois de a porta aceitar é gravada a tentativa 2 (`motivo: limite_de_uso`, `deModelo`, detalhe) e o alternativo passa a ser o efetivo. Sem execução em andamento para retomar (por exemplo, execução avulsa) ou com a porta sem `retomar`, nada é trocado: 409 `SEM_CAMINHO_DE_RETOMADA` e o bloqueio fica registrado (`limite_sem_retomada`). Se a porta falha (Orca indisponível), a resposta é de erro e nada é registrado como trocado. Sem alternativo autorizado, ou se o alternativo também bateu o limite, a resposta é 409 `SEM_ALTERNATIVO_AUTORIZADO` e o bloqueio fica registrado (`limite_sem_alternativo`). O alternativo usado é o congelado no registro da execução. Nada presume crédito de API ilimitado: os provedores são CLIs por assinatura.
 
 ## Testes
 
-`server/test/morph-conexoes.test.ts`: parsers da descoberta com saídas simuladas (e a garantia de que nenhum comando de login, execução ou geração é chamado); API HTTP com provedores simulados cobrindo status, validações, precedência global < canal < etapa, alternativo autorizado, modelo efetivo gravado pela rota de execução, repetição sem duplicar e o teste de limite de uso (troca registrada, segundo limite bloqueado, preset sem alternativo não troca). `server/test/morph-conexoes-real.test.ts`: descoberta real somente leitura, pulada quando o CLI não está instalado (como no CI). Nenhuma chamada paga nos testes.
+`server/test/morph-conexoes.test.ts`: parsers da descoberta com saídas simuladas (e a garantia de que nenhum comando de login, execução ou geração é chamado); API HTTP com provedores simulados cobrindo status, validações, precedência global < canal < etapa, alternativo autorizado, modelo efetivo gravado pela rota de execução, repetição sem duplicar e o teste de limite de uso (a execução recebe o alternativo pela porta, segundo limite bloqueado, preset sem alternativo não troca, execução avulsa bloqueada e porta indisponível sem troca registrada). `server/test/morph-conexoes-real.test.ts`: descoberta real somente leitura, pulada quando o CLI não está instalado (como no CI). Nenhuma chamada paga nos testes.
 
 ## Pendências
 
 - Interface completa de conexões e presets: shell do Studio (OCE-51). Esta entrega é só servidor.
 - Standalone Mode (OCE-54): registrar os provedores dele com `Conexoes.registrar` e chamar `registrarLimiteDeUso` quando o CLI reportar o limite; hoje quem reporta o limite é o chamador da API.
-- Orca Mode: o modelo vai no handoff como texto; fazer o worker aplicá-lo depende de validação real (M05).
+- Orca Mode: o modelo (inicial e o da retomada) vai no handoff como texto; fazer o worker aplicá-lo depende de validação real (M05).
 - Modelos completos do Claude: só há aliases sem chave de API; nomes completos exigem uma fonte autorizada.
 - Provedores de voz (Fish, Google) ficam no centro de voz (doc 15); integrá-los ao status daqui é pendência.

@@ -257,7 +257,7 @@ export class Conexoes {
     this.validarId(execucaoId, 'execucaoId');
     const t = this.tentativas(execucaoId);
     if (!t.length) throw new ConexoesErro(404, 'Nenhum modelo registrado para esta execução.');
-    return { execucaoId, efetivo: t.filter(x => x.motivo !== 'limite_sem_alternativo').at(-1), tentativas: t };
+    return { execucaoId, efetivo: t.filter(x => !x.motivo.startsWith('limite_sem_')).at(-1), tentativas: t };
   }
 
   /** Grava o modelo e o esforço efetivos (preset resolvido) da execução. Repetir não duplica. */
@@ -276,10 +276,10 @@ export class Conexoes {
    * Limite de uso do modelo: troca para o alternativo AUTORIZADO do preset (congelado no registro da execução) e registra a troca.
    * Sem alternativo autorizado, ou se o alternativo também bateu o limite, nada é trocado: o bloqueio fica registrado.
    */
-  registrarLimiteDeUso(execucaoId: string, detalhe: unknown) {
+  async registrarLimiteDeUso(execucaoId: string, detalhe: unknown, encaminhar?: (de: ModeloEscolhido & { motivo: string; anterior: string }) => Promise<void>) {
     const ate = this.tentativas(execucaoId);
     if (!ate.length) throw new ConexoesErro(404, 'Nenhum modelo registrado para esta execução.');
-    const atual = ate.filter(t => t.motivo !== 'limite_sem_alternativo').at(-1)!;
+    const atual = ate.filter(t => !t.motivo.startsWith('limite_sem_')).at(-1)!;
     const texto = typeof detalhe === 'string' ? detalhe.slice(0, 300) : null;
     const primeira = this.db.prepare('SELECT alternativo FROM morph_execucao_modelos WHERE execucao_id = ? AND tentativa = 1').get(execucaoId) as { alternativo: string | null };
     const alt = primeira.alternativo ? JSON.parse(primeira.alternativo) as Alternativo : null;
@@ -291,6 +291,14 @@ export class Conexoes {
         .run(execucaoId, proximo, atual.canal, atual.etapa, atual.nivel, atual.provedor, atual.modelo, atual.esforco, 'limite_sem_alternativo', texto, atual.verificado ? 1 : 0, agora());
       throw new ConexoesErro(409, alt ? 'O alternativo autorizado também bateu o limite; a etapa fica parada.' : 'O preset não tem alternativo autorizado; nada foi trocado.', 'SEM_ALTERNATIVO_AUTORIZADO', { efetivo: atual });
     }
+    // A troca só vale se a execução realmente receber o alternativo: sem caminho de retomada, nada é trocado nem registrado como trocado.
+    if (!encaminhar) {
+      this.db.prepare(`INSERT INTO morph_execucao_modelos (execucao_id, tentativa, canal, etapa, nivel, provedor, modelo, esforco, motivo, detalhe, verificado, registrado_em)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(execucaoId, proximo, atual.canal, atual.etapa, atual.nivel, atual.provedor, atual.modelo, atual.esforco, 'limite_sem_retomada', texto, atual.verificado ? 1 : 0, agora());
+      throw new ConexoesErro(409, 'Não há execução em andamento para retomar com o alternativo; nada foi trocado.', 'SEM_CAMINHO_DE_RETOMADA', { efetivo: atual });
+    }
+    await encaminhar({ provedor: alt.provedor, modelo: alt.modelo, esforco: alt.esforco, anterior: `${atual.provedor}/${atual.modelo}/${atual.esforco}`, motivo: texto ?? 'limite de uso do modelo' });
     const motivo = this.conferir(alt);
     this.db.prepare(`INSERT INTO morph_execucao_modelos (execucao_id, tentativa, canal, etapa, nivel, provedor, modelo, esforco, motivo, de_modelo, detalhe, verificado, registrado_em)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
