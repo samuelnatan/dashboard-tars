@@ -2,7 +2,7 @@
 
 Este documento é a base da página técnica "Proveniência e licenças" do MORPH
 (issue OCE-52). Nenhum código de terceiros, vídeo, modelo ou credencial está
-neste repositório: o clone de estudo vive em `T:\_morph-trabalho`, fora do git.
+neste repositório: o clone de estudo vive em a pasta de trabalho do Samnote, fora do git.
 
 ## 1. Origem do código externo
 
@@ -14,8 +14,8 @@ neste repositório: o clone de estudo vive em `T:\_morph-trabalho`, fora do git.
 | Criador | Suavi (`github.com/Suaviiiii`) |
 | Copyright | 2026 Suavi |
 | Arquivos no commit | 1399 |
-| Local do clone | `T:\_morph-trabalho\pandora-studio`, fora de repositório do dashboard |
-| Cópia de execução do baseline | `T:\_morph-trabalho\baseline\programa`, extraída com `git archive` do mesmo commit (1399 arquivos) |
+| Local do clone | `pandora-studio` na pasta de trabalho do Samnote, fora de repositório do dashboard |
+| Cópia de execução do baseline | `baseline\programa` na pasta de trabalho do Samnote, extraída com `git archive` do mesmo commit (1399 arquivos) |
 
 ## 2. Licença do código próprio (`LICENSE.md`)
 

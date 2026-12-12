@@ -23,7 +23,7 @@ mão, em pasta isolada.
 
 | Item | Samnote | SamPC |
 | --- | --- | --- |
-| Pasta de trabalho | `T:\_morph-trabalho` | `C:\Users\Sam-PC\morph-trabalho` |
+| Pasta de trabalho | pasta de trabalho do MORPH no Samnote | pasta de trabalho do MORPH no SamPC |
 | Código | `git archive` do commit fixado | idem (clone público, `checkout` do commit) |
 | Dados (`PANDORA_DADOS`) | `baseline\dados` | `baseline\dados` |
 | Python do venv principal | 3.12 | 3.12.14 (baixado por `uv` para a pasta de trabalho) |
@@ -120,8 +120,8 @@ Instalador `instalar.ps1`: lido, não executado.
 
 | O quê | Samnote | SamPC |
 | --- | --- | --- |
-| Vídeo | — | `baseline\saida\video_final_sampc_gpu.mp4` (cópia em `T:\_morph-trabalho\baseline\saida`) |
-| Logs | `T:\_morph-trabalho\baseline\saida\samnote_pc_fraco\` | `…\logs\baseline_sampc1.log`, `bench.log`, `execucao.log` |
+| Vídeo | — | `baseline\saida\video_final_sampc_gpu.mp4` (cópia na pasta de trabalho do Samnote) |
+| Logs | `baseline\saida\samnote_pc_fraco\` (pasta de trabalho do Samnote) | `…\logs\baseline_sampc1.log`, `bench.log`, `execucao.log` |
 | Relatório de defeitos | — | `relatorio_defeitos.md` |
 
 Hashes SHA-256 (16 primeiros caracteres):

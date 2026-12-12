@@ -25,7 +25,7 @@ principal foi alterado.
 | --- | --- |
 | HEAD de `origin/main` | `03c3bc4`, 2026-12-06 |
 | Commits em `main` | 23 |
-| Checkout principal (`C:/Users/Sam/dev/dashboard-tars`) | `main` 19 commits atrás de `origin/main`; 1 arquivo não versionado: `docs/auditoria-prd-adendo-2026-12-04.md`. Intocado, deve ser preservado |
+| Checkout principal (checkout local do dashboard) | `main` 19 commits atrás de `origin/main`; 1 arquivo não versionado: `docs/auditoria-prd-adendo-2026-12-04.md`. Intocado, deve ser preservado |
 | Stack | Node 22, TypeScript, servidor HTTP próprio, SQLite local, React 19 e Vite 8, roteamento por hash |
 | CI | markdownlint 0.49.1, Node 22 (build, typecheck, testes), Gitleaks, interface web; título de PR em Conventional Commits |
 | Suíte de testes | 12 arquivos de teste no servidor (`node --test`) e 12 no web (Vitest) |
@@ -132,7 +132,7 @@ leitor (história 65).
 | --- | --- | --- |
 | Orca | `server/src/orca.ts`, `fontes.ts` (executa `orca.exe`) | Lê worktrees, agents e bots. Base da Execution port, que ainda não escreve nada. Capacidades reais a descobrir na M03 |
 | Linear | `server/src/linear.ts` | Sincroniza tarefas por labels (`pessoal`, `blocked`) |
-| TARS-BRAIN | `brain.ts`, `revisoes.ts` (`BRAIN_ROOT`, padrão `T:\TARS-BRAIN`) | Só lê. A Brain port de escrita é nova (M04, M09) |
+| TARS-BRAIN | `brain.ts`, `revisoes.ts` (`BRAIN_ROOT`, padrão na raiz do TARS-BRAIN) | Só lê. A Brain port de escrita é nova (M04, M09) |
 | YouTube | `youtube.ts`, `docs/youtube-oauth.md` | OAuth com tokens AES-256-GCM, upload resumível não listado por padrão, "Publicar vídeo existente" muda a visibilidade para público (ação separada, com confirmação). Base de M10 |
 | Fish Audio e Google | não existem no dashboard | As chaves e chamadas existem apenas no motor externo (`fish_chave`, `google_tts_chave`). A integração do Dashboard é nova (M05-VOZ) |
 | Segurança | `main.ts` | Validação de Host (`127.0.0.1`, `localhost` e `PAINEL_PUBLIC_URL`), `X-Painel: 1`, Origin e `Content-Type` em toda escrita, corpo limitado a 64 KiB. Mantida para o MORPH |

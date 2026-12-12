@@ -17,8 +17,8 @@ Medido em 2026-12-12 com consultas somente leitura (CIM, `ffmpeg`, `ffprobe`,
 | `nvidia-smi` | ausente |
 | CUDA | indisponível: o driver 382 só entende CUDA 9.1 e o PyTorch atual exige CUDA 12 ou superior |
 | Disco C: | 232 GB, 11,7 a 14,1 GB livres durante a sessão (limite operacional: parar abaixo de 1,5 GB) |
-| Disco T: | 1,9 TB, ~106 GB livres; área de trabalho da missão `T:\_morph-trabalho` |
-| Rede | Tailscale: `samnote` 100.121.140.3 |
+| Disco T: | 1,9 TB, ~106 GB livres; área de trabalho do MORPH |
+| Rede | Tailscale (endereços omitidos) |
 
 ### Codificação de vídeo (teste real de 2 s, 1280×720, FFmpeg 9.0)
 
@@ -69,7 +69,7 @@ Conclusões para a Render Farm:
 
 ## 2. SamPC (medido em 12/12/2026, acesso por SSH com chave já configurada)
 
-Trabalho feito só em `C:\Users\Sam-PC\morph-trabalho` (clone, ambientes, caches
+Trabalho feito só em pasta de trabalho do MORPH no SamPC (clone, ambientes, caches
 e evidências). Nada fora dessa pasta foi alterado.
 
 | Item | Valor |

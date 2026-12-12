@@ -7,7 +7,7 @@ decisões, nunca como reescrita silenciosa.
 | ID | Decisão | Motivo | Reversível | Issue |
 | --- | --- | --- | --- | --- |
 | D-01 | Uso do código externo estritamente privado e interno; compartilhar fica bloqueado | Licença exige vídeo antes de compartilhar e proíbe redistribuição paga | Sim, por decisão do Samuel | OCE-46 |
-| D-02 | Clone, venv, cache e saídas do baseline em `T:\_morph-trabalho`, fora de qualquer git | C: do Samnote chegou a 0 GB livres e derrubou a sessão anterior | Sim | OCE-44 |
+| D-02 | Clone, venv, cache e saídas do baseline em a pasta de trabalho do Samnote, fora de qualquer git | C: do Samnote chegou a 0 GB livres e derrubou a sessão anterior | Sim | OCE-44 |
 | D-03 | Instalador do motor externo não é executado; provisionamento mínimo e manual em T: | O instalador baixa ~10 GB, cria atalho, usa `ExecutionPolicy Bypass` e instala OmniVoice | Sim | OCE-44 |
 | D-04 | Baseline roda no "modo PC fraco" do próprio motor | Samnote tem GTX 850M de 2 GB, abaixo do mínimo (4 GB e driver 551.76) | Sim | OCE-69 |
 | D-05 | Vozes prontas (FLEURS) não são importadas | Servem só à clonagem do OmniVoice, que foi excluído | Sim | OCE-46 |

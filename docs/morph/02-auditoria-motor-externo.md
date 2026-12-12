@@ -2,7 +2,7 @@
 
 Data: 2026-12-12. Fonte: repositório público `github.com/Suaviiiii/PANDORA-Studio`,
 commit **`8ea525b62651d3cd618de88edeed20f969befdf6`** ("PANDORA Gratuito
-2026-12-11, versão 1.0.2"). Clone isolado em `T:\_morph-trabalho\pandora-studio`
+2026-12-11, versão 1.0.2"). Clone isolado em `pandora-studio` na pasta de trabalho do Samnote
 (fora de qualquer repositório git do dashboard, `core.longpaths=true`, árvore
 limpa, 1399 arquivos). Esta página usa o nome "Motor MORPH" para o conteúdo
 importado e o nome externo apenas quando cita a origem.
