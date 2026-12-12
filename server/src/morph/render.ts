@@ -76,7 +76,7 @@ export function criarRender(db: DatabaseSync, porta: number, pasta: string, env:
   const despachante = lancador ? new Despachante(fila, lancador, { token, porta }, {
     intervaloMs: numero(env.RENDER_INTERVALO_MS), esperaIndisponivelMs: numero(env.RENDER_ESPERA_INDISPONIVEL_MS), esperaFalhaMs: numero(env.RENDER_ESPERA_FALHA_MS),
   }) : null;
-  const saidaRemota = env.RENDER_SAMPC_SAIDA || `${env.RENDER_SAMPC_BASE || 'C:\\Users\\Sam-PC\\morph-trabalho'}\\render-farm\\saida`;
+  const saidaRemota = env.RENDER_SAMPC_SAIDA || `${env.RENDER_SAMPC_BASE ?? ''}\\render-farm\\saida`;
   const recebedor = modo === 'desligado' ? null : new Recebedor(db, fila,
     modo === 'ssh' ? new TransferidorSsh(env.RENDER_SSH_ALVO || 'sampc') : new TransferidorLocal(), join(pasta, 'render-recebidos'),
     { prefixoOrigem: modo === 'ssh' ? saidaRemota : env.RENDER_SAIDA, intervaloMs: numero(env.RENDER_INTERVALO_MS), esperaFalhaMs: numero(env.RENDER_ESPERA_FALHA_MS) });
