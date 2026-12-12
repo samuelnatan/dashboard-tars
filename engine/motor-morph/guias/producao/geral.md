@@ -1,4 +1,4 @@
-# Regras que valem em toda etapa do MOTOR MORPH
+# Regras que valem em toda etapa do MOTOR_MORPH
 
 1. Nunca invente fato, número, data, nome, citação ou link. O que não tem fonte vira pendência escrita na resposta.
 2. Todo texto que aparece no vídeo (narração, legenda, rótulo, texto na tela, capa, descrição) sai no idioma da

@@ -1,4 +1,4 @@
-﻿# Instalador da MOTOR MORPH (Windows 10/11). Baixa tudo das fontes oficiais para dentro da pasta do MOTOR MORPH
+﻿# Instalador da MOTOR MORPH (Windows 10/11). Baixa tudo das fontes oficiais para dentro da pasta do MOTOR_MORPH
 # (só o atalho da área de trabalho fica fora da pasta; nada no registro): Python, PyTorch da placa, FFmpeg com NVENC e AMF, Node, navegador sem janela e
 # modelos. Pode rodar de novo: o que já está pronto é pulado e um download que caiu continua de onde parou.
 # Downloads e instalação de pacotes usam o processador (inevitável); nada pesado roda aqui.
@@ -174,15 +174,15 @@ try {
     if (-not $SoConferir -and $livre -lt $precisoGB) {
         Parar "Só $("{0:N1}" -f $livre) GB livres no disco $($Raiz.Substring(0, 1)):. A instalação $(if ($Leve) { 'do modo PC fraco' } else { 'completa' }) precisa de uns $precisoGB GB (mais o espaço dos vídeos)."
     }
-    # atalho da área de trabalho: o MOTOR MORPH.lnk de outra instalação não é tocado (nome alternativo); -SoConferir só procura o que existe
+    # atalho da área de trabalho: o MOTOR_MORPH.lnk de outra instalação não é tocado (nome alternativo); -SoConferir só procura o que existe
     $Mesa = [Environment]::GetFolderPath("Desktop")
     $PastaAtual = $Raiz.TrimEnd("\")
     $NomeAtalho = "MOTOR MORPH"
-    $PastaAntiga = Pasta-Do-Atalho (Join-Path $Mesa "MOTOR MORPH.lnk")
+    $PastaAntiga = Pasta-Do-Atalho (Join-Path $Mesa "MOTOR_MORPH.lnk")
     if ($SoConferir) {
         $NomeAtalho = $null
         foreach ($l in @(Get-ChildItem -LiteralPath $Mesa -Filter "MOTOR MORPH*.lnk" -ErrorAction SilentlyContinue)) { if (-not $NomeAtalho -and (Pasta-Do-Atalho $l.FullName) -ieq $PastaAtual) { $NomeAtalho = $l.BaseName } }
-    } elseif ((Test-Path -LiteralPath (Join-Path $Mesa "MOTOR MORPH.lnk")) -and $PastaAntiga -ine $PastaAtual) {
+    } elseif ((Test-Path -LiteralPath (Join-Path $Mesa "MOTOR_MORPH.lnk")) -and $PastaAntiga -ine $PastaAtual) {
         $NomeAtalho = "MOTOR MORPH ($((Split-Path $PastaAtual -Leaf) -replace '[\\/:*?"<>|]', ''))"  # o nome da pasta diz qual instalação o atalho abre
     }
     if (-not $SoConferir) {  # memória e pasta, pelas regras do catálogo (as mesmas do diagnosticar.ps1)
@@ -240,7 +240,7 @@ try {
             Rodar $PyBase (@("-m", "pip", "install", "--quiet", "--no-cache-dir", "--no-warn-script-location", "--disable-pip-version-check") + $arqs)
         }
 
-        # ------------------------------------------------------------ 4. ambientes do MOTOR MORPH
+        # ------------------------------------------------------------ 4. ambientes do MOTOR_MORPH
         Passo 4 "Ambientes do MOTOR MORPH (interface, placa e voz)"
         Write-Host "  instalando o ambiente principal (interface e ferramentas)…"
         $null = Garantir-Venv $PyBase (Join-Path $Raiz ".venv")  # F05: sem pip é consertado ou recriado

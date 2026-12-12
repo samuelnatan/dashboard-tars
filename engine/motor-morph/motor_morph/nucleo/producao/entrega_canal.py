@@ -3,10 +3,10 @@
 """Entrega do vídeo longo de um canal (passo final da produção, depois da miniatura; antes era a skill entregar-video).
 
 Projeto com `canal`: copia vídeo, capa, créditos, legenda e roteiro para
-  Vídeos MOTOR MORPH\\Pronto para postar\\Canal <canal>\\<n> - <título>\\
+  Vídeos MOTOR_MORPH\\Pronto para postar\\Canal <canal>\\<n> - <título>\\
 com descricao.txt no idioma do vídeo: o texto (2 a 4 frases e as hashtags) é escrito pela IA de escrita escolhida na
 tela Inteligência; o título, as fontes, os créditos CC BY e a música são montados pelo código a partir do projeto.
-Entrega antiga com o mesmo título vai para Vídeos MOTOR MORPH\\Versões antigas\\ (nunca é apagada).
+Entrega antiga com o mesmo título vai para Vídeos MOTOR_MORPH\\Versões antigas\\ (nunca é apagada).
 A capa que falhou não segura a entrega (regra de 14/11): o vídeo vai sem ela, com um aviso na pasta, e ela entra depois.
 """
 from __future__ import annotations

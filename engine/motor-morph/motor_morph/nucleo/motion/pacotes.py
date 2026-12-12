@@ -361,7 +361,7 @@ def validar(estilo_id: str, so: list[str] | None = None, original: bool = False)
         if not o:
             raise ValueError("pacote.json sem 'original' (html, raiz, inicio_s)")
         dest = teste / "original.mp4"
-        _job([{"html": str(RAIZ / o["html"]), "raiz": str(RAIZ / o["raiz"]) if o.get("raiz") else None,  # caminhos relativos ao MOTOR MORPH
+        _job([{"html": str(RAIZ / o["html"]), "raiz": str(RAIZ / o["raiz"]) if o.get("raiz") else None,  # caminhos relativos ao MOTOR_MORPH
                "inicio_s": o.get("inicio_s", 0), "acelerar": False,
                "quadros": int(o.get("dur_s", 8) * FPS), "destino": str(dest)}], teste / "original.json")
         fs = _quadros(dest, [0.5 + k * (o.get("dur_s", 8) - 1) / 5 for k in range(6)], 480)

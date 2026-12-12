@@ -12,7 +12,7 @@
     // valor do campo ou o padrão (cena nunca mostra texto de demonstração fixo: o padrão serve só para abrir a cena à mão)
     t(nome, padrao = "") { const v = PX.campos[nome]; return v === undefined || v === null || v === "" ? padrao : v; },
     lista(nome, padrao = []) { const v = PX.campos[nome]; return Array.isArray(v) ? v.filter(Boolean) : (v ? String(v).split(/\s*[;|]\s*/) : padrao); },
-    // paleta: variáveis CSS --fundo1 … --extra2 (a cena define as originais; MOTOR MORPH.cores sobrescreve)
+    // paleta: variáveis CSS --fundo1 … --extra2 (a cena define as originais; MOTOR_MORPH.cores sobrescreve)
     cores(padrao) {
       const nomes = ["fundo1", "fundo2", "acento", "texto", "extra1", "extra2"], c = (P.cores && P.cores.length === 6) ? P.cores : padrao;
       nomes.forEach((n, i) => c && c[i] && document.documentElement.style.setProperty("--" + n, c[i]));
@@ -61,7 +61,7 @@
       el.textContent = PX.formatar(0, e);
       return tl.to(o, { v: e.n, duration: dur, ease, onUpdate: () => { el.textContent = PX.formatar(o.v, e); } }, pos);
     },
-    // registra a timeline pausada no contrato Hyperframes/MOTOR MORPH
+    // registra a timeline pausada no contrato Hyperframes/MOTOR_MORPH
     registrar(tl, id = "cena") {
       const raiz = document.getElementById("root");
       if (raiz && !raiz.dataset.compositionId) raiz.dataset.compositionId = id;

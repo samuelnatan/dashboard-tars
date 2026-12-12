@@ -52,15 +52,20 @@ URL_ORIGEM = re.compile(r"https?://[^\s\"'`)<>\]]*(?:Suaviiiii|SidSuavi)[^\s\"'`
 NOME_CRIADOR = re.compile(r"\b(?:Suaviiiii|SidSuavi|Suavi)\b")
 
 def _marca(m, caminho=False):
+    """Escolhe a forma da marca. Perto de hífen, barra, sublinhado, letra ou ponto-e-extensão, usa a forma de identificador
+    (sem espaço): cabeçalhos HTTP, caminhos, nomes de arquivo e variáveis não podem ter espaço."""
     t = m.group(0)
-    prox = m.string[m.end():m.end() + 1]
-    ant = m.string[m.start() - 1:m.start()] if m.start() else ""
-    cola_dir = prox.isalnum() or prox == "_"
-    cola_esq = ant.isalnum() or ant == "_"
+    s = m.string
+    prox = s[m.end():m.end() + 1]
+    prox2 = s[m.end() + 1:m.end() + 2]
+    ant = s[m.start() - 1:m.start()] if m.start() else ""
+    cola_dir = prox.isalnum() or prox in "_-/\\" or (prox == "." and prox2.isalpha())
+    cola_esq = ant.isalnum() or ant in "_-/\\"
+    ident = cola_dir or cola_esq or caminho
     if t.isupper():
-        return "MOTOR_MORPH" if (cola_dir or cola_esq or caminho) else "MOTOR MORPH"
+        return "MOTOR_MORPH" if ident else "MOTOR MORPH"
     if t == "Pandora":
-        return "MotorMorph" if (cola_dir or cola_esq) else ("Motor_MORPH" if caminho else "Motor MORPH")
+        return ("MotorMorph" if (prox.isalnum() or ant.isalnum()) else "Motor_MORPH") if ident else "Motor MORPH"
     # minúscula
     if prox.isupper():
         return "motorMorph"

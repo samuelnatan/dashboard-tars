@@ -22,7 +22,7 @@ Agora você produz quantos vídeos quiser direto no seu PC — limitado apenas p
 
 Estúdio local que transforma uma ideia em vídeo longo (16:9) pronto: pesquisa, roteiro, narração, direção, motion e montagem. O programa roda no seu computador; o texto (roteiro e direção) é escrito pela IA da sua conta.
 
-Criado por **criador original** ([github.com/criador original](https://origem.invalid/)). Versão: MOTOR MORPH Gratuito 2026-12-11 · versão 1.0.2. Repositório: [github.com/criador original/MOTOR MORPH-Studio](https://origem.invalid/).
+Criado por **criador original** ([github.com/criador original](https://origem.invalid/)). Versão: MOTOR MORPH Gratuito 2026-12-11 · versão 1.0.2. Repositório: [github.com/criador original/MOTOR_MORPH-Studio](https://origem.invalid/).
 
 **Quer instalar já?** Vá para [Como instalar e abrir, em 3 passos](#como-instalar-e-abrir-em-3-passos). Mas leia a página antes: tem muita coisa aqui dentro que você não espera de um programa gratuito.
 
@@ -276,7 +276,7 @@ Uma IA para escrever, outra para dirigir, outra para olhar as imagens. Você esc
 
 **Tem mais isso ainda:**
 
-### 12. Cidade Motor MORPH
+### 12. Cidade Motor_MORPH
 
 <img src="docs/readme/cidade-motor_morph.webp" alt="A Cidade Motor MORPH: cada canal é uma rua e cada etapa do vídeo é uma casa" width="100%">
 
@@ -656,7 +656,7 @@ O MOTOR MORPH **não foi testado numa grande variedade de computadores**. Por is
 | Memória | no mínimo 4 GB na placa de vídeo (VRAM) e 16 GB de RAM; veja os três perfis, logo abaixo |
 | Disco livre | 25 GB livres para instalar (a instalação ocupa cerca de 15 GB) e mais 10 GB para os vídeos (de preferência num SSD) |
 | Internet | para baixar cerca de 10 GB na instalação |
-| Pasta | fora do OneDrive, com caminho curto (ex.: `C:\MOTOR MORPH`) |
+| Pasta | fora do OneDrive, com caminho curto (ex.: `C:\MOTOR_MORPH`) |
 | IA de texto | um assistente de IA no PC, com a sua conta (ex.: Claude Code ou Codex): escreve roteiro e direção |
 
 Todo o trabalho pesado roda na **placa de vídeo**. Numa placa fora da tabela o MOTOR MORPH instala no **modo PC fraco**: monta o vídeo no processador, sempre preso a 2 núcleos para o PC não travar, e grava o arquivo no chip de vídeo do PC (ou, sem ele, no processador), bem mais devagar (um vídeo de 10 minutos leva de 1 a 3 horas), com a mesma qualidade; a voz vem da voz grátis do Google (Gemini, com uma chave grátis do Google AI Studio) ou de um áudio seu. Fora desse modo, duas partes ficam no processador: a captura dos quadros dos estilos de motion, feita por um navegador sem janela, e o desenho do mapa da Cidade (de 10 segundos a cerca de 1 minuto, em 2 núcleos). No Vídeo 100% animado o navegador desenha e codifica o vídeo na placa de vídeo; só a lógica das cenas usa um pouco do processador.

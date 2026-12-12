@@ -49,7 +49,7 @@ Os dados ficam no IndexedDB do navegador. Limpar os dados do site ou trocar de p
 
 Os logins ficam guardados sem trava no navegador deste computador, junto com o canal. Quem usou a versão antiga com senha mestra digita essa senha uma última vez em **Tirar a trava**. O TXT exportado fica em texto aberto e deve ser guardado com cuidado. Nenhum dado real vai para o git.
 
-## Integração futura com o Motor MORPH
+## Integração futura com o Motor_MORPH
 
 A integração pode abrir a mesma aplicação por URL. A raiz abre a carteira. O parâmetro `?canal=<id>` abre a ficha e `&area=contents`, `&area=briefing` ou `&area=calendar` pode direcionar para uma área. A instalação local usa o endereço `http://127.0.0.1:4173` e o banco existente `motor_morph-estudio` para reconhecer dados já salvos. Se a integração servir o Oráculo em outra origem, será preciso tratar a portabilidade ou a leitura compartilhada desses dados, pois o armazenamento do navegador é isolado por origem.
 

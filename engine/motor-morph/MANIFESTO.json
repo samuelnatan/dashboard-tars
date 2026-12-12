@@ -20,7 +20,7 @@
    "acao": "renomeado",
    "sha256_origem": "84947e33caac8d1037aba0fb2011e0f2a892eaf2723f9a8e74d80a979bb0ba13",
    "destino": "ABRIR_ESTUDIO.bat",
-   "sha256_destino": "9a057755f5113c0ada1326a63b96f772197d414e2412c1cf1750fa232d05046f"
+   "sha256_destino": "32a61953251bfadb4363eb39f5e47c1083a8dab2bb20e923c4a9e80c2c11693f"
   },
   {
    "origem": "ABRIR_ORACULO.bat",
@@ -54,21 +54,21 @@
    "acao": "renomeado",
    "sha256_origem": "7bf01ce4d32b166a90e798efe2ecfaadcb16ef64065784cfbcd7f3e890fe7812",
    "destino": "DEPENDENCIAS.md",
-   "sha256_destino": "806567e830424828d33642dfab3c8857629fb04e21b8544ce7875360f45a05b0"
+   "sha256_destino": "3de27e7600f67922b9d92061323e77245548f6e854700f018403da2e82bf7194"
   },
   {
    "origem": "INSTALAR-COM-IA.md",
    "acao": "renomeado",
    "sha256_origem": "cc870e73aac0429000df0fbc91b74bfb6070cf1dc102ae205c28111f2adb935e",
    "destino": "INSTALAR-COM-IA.md",
-   "sha256_destino": "87a423ba89857f0a8589255efea0246ef26b1e2b186fd38f64ff1a07ba63bf05"
+   "sha256_destino": "d9c620868ee19a350e1997fc3f1541bdbd2fde41428bee700596206591133e40"
   },
   {
    "origem": "INSTALAR_PANDORA.bat",
    "acao": "renomeado",
    "sha256_origem": "6810a151be1981b853f075fe46117ead2a6f09ad37af6757c28501e9f45e1908",
    "destino": "INSTALAR_MOTOR_MORPH.bat",
-   "sha256_destino": "c4b7221dc9bc28e00eb3bf68e6f6502510554fed3be84cbf732344e50f3891f8"
+   "sha256_destino": "fe5f9b2ce3b74ae5ee83defe4f5e4c3bd0117bd867e02cfb132b5a8d2dfb61c6"
   },
   {
    "origem": "LICENCAS.md",
@@ -105,14 +105,14 @@
    "acao": "renomeado",
    "sha256_origem": "9f7c08c930f5f11f51bda68e27adedcfcad5476237207d1d986db35110e8fc15",
    "destino": "README.md",
-   "sha256_destino": "7721a45d461a9052bbf76b94ff454d62c90ecf9755de9b56a5e0fd5233fd2680"
+   "sha256_destino": "1cf582e147e3aba6a13d92f66330b2a1f94aa3a7bc3e0d0f535ac8a279b65f69"
   },
   {
    "origem": "VERSAO.txt",
    "acao": "renomeado",
    "sha256_origem": "4f176cb91be302fe4197a86840850ee0e143b2fc8350ef904c53f0d10b8018fb",
    "destino": "VERSAO.txt",
-   "sha256_destino": "607bd40587286bed112a5a255e3c82570b30496a817d32e0f093c7572a77019a"
+   "sha256_destino": "806386810970c46b3c00fd33b37053c2cab89ca5c9c6c4544d008666f21ee73c"
   },
   {
    "origem": "beta_cortes.json",
@@ -140,7 +140,7 @@
    "acao": "renomeado",
    "sha256_origem": "122dbf7eb5ceda7539b6a0e0e3bef4aa9f191b36bdfafe5a741f4507f5af1c00",
    "destino": "docs/MOTION-PACOTES.md",
-   "sha256_destino": "a85161edbdf576e480384de3303215459cdea967be15e62810f1d00c14f2d71f"
+   "sha256_destino": "4967b314ce3a01084a52a4b1803a7a757759e2ec989543f18dc3c5fc1d600308"
   },
   {
    "origem": "docs/SEPARACAO.md",
@@ -347,7 +347,7 @@
    "acao": "renomeado",
    "sha256_origem": "285152ccc901f9e00991ce4215bcc35fe5bad69354d48d14bd1d7e5fb513f717",
    "destino": "ferramentas/auditar_separacao.py",
-   "sha256_destino": "dba490a6939e22a03d0b6bfa9f0cc00224afd67d8f2be538c1fbfccffa3d7e40"
+   "sha256_destino": "c1591916ff3046d3971dcaed2166d115ce3acf097a120232af649bbb32a72f2e"
   },
   {
    "origem": "ferramentas/juntar_telas.py",
@@ -725,7 +725,7 @@
    "acao": "renomeado",
    "sha256_origem": "6667aca12a807a59d191c8ca9329cf93825a70315d8dee737a826751bf715342",
    "destino": "guias/producao/geral.md",
-   "sha256_destino": "d9505910335b152888a447399c1b631fe8f81e068ac297627a01378d2fee9a54"
+   "sha256_destino": "a4b91d11f4603df7ccf754d3c32df955223a85e2b58ef9d52aceaaa858519b86"
   },
   {
    "origem": "guias/producao/idiomas.md",
@@ -907,7 +907,7 @@
    "acao": "renomeado",
    "sha256_origem": "0af9274aa5f10bf970d47de029cd6a24a59e82ac18477dab358d6461c2570230",
    "destino": "guias/suporte/agente-suporte.md",
-   "sha256_destino": "b3f6cce6e683b00ba5b8d6ebdf888d3393331df77e74e85f6c0f5863d40f3f34"
+   "sha256_destino": "bff5b9862aab9cef12352c7683cea2b445452e719d7edbb5183fa552e0446dc5"
   },
   {
    "origem": "instalador/GUIA-DA-IA.md",
@@ -942,21 +942,21 @@
    "acao": "renomeado",
    "sha256_origem": "126f0bdc8aa205ba3ae25ae638936a667f1b0f44f14c4cfa21dc00728d674b98",
    "destino": "instalador/diagnosticar.ps1",
-   "sha256_destino": "2060be2c312620800d7216197a45dcc6e1a1957cf0c5f11193292165e8bec0c2"
+   "sha256_destino": "a76153ea8bbba29bdce859d58440db6afd976a50cec0c13b6a4c0cf2842f8524"
   },
   {
    "origem": "instalador/instalar.ps1",
    "acao": "renomeado",
    "sha256_origem": "fcf0ee78736778adde9a0d09548b22975252fbd23a104171273da913adfbf693",
    "destino": "instalador/instalar.ps1",
-   "sha256_destino": "70b55314f31d9969683d79ca338bd0baa7941a54112d9408487a518fb2f9ccf3"
+   "sha256_destino": "98f97f90957174e643d9819455f52ab96b00442fd76c3bac78c2073bef7e496d"
   },
   {
    "origem": "instalador/problemas_conhecidos.json",
    "acao": "renomeado",
    "sha256_origem": "6e0988379200608a8f467f290ba368fd12cf35ed1d2ec14bebcb9fb06efc5811",
    "destino": "instalador/problemas_conhecidos.json",
-   "sha256_destino": "f69e245ff7a2e409ef3f103fb7f6fff28a563bdc19afc75897bcc827f7842a9a"
+   "sha256_destino": "c3cd907b437e8ad3d9b94ad608409f2a3cbbe37c9eaf3572a037b104d6152995"
   },
   {
    "origem": "instalador/requisitos_gpu.txt",
@@ -1067,7 +1067,7 @@
    "acao": "renomeado",
    "sha256_origem": "7040c8d0c609b2c0ba9d5b78f997c5e1e9cb2925105eded71d855b0cb67dca6a",
    "destino": "interface/src/casco/Painel.jsx",
-   "sha256_destino": "ac3741003e30f48ecb23124b545874bb7aac3d3c2f15c0195ddf1b556b147d9e"
+   "sha256_destino": "a87e310cd04079e1eeefeb192a6ba6a6f8e250fe83c6e812cd60dfb43853df53"
   },
   {
    "origem": "interface/src/casco/PainelListas.jsx",
@@ -1560,14 +1560,14 @@
    "acao": "renomeado",
    "sha256_origem": "a3a2b222a79b5e0148cc63880aee36bcb327aafc1c7ee8010ed31f33c62fc59f",
    "destino": "interface/src/telas/ajustes/Sistema.jsx",
-   "sha256_destino": "55bb689a4d93d71cf2d39846b3fe9a7de275065cfe25e0326cdbc4d39bd4c2ac"
+   "sha256_destino": "8097693cebc8f8d8660c0d087fe4884bf505d58a637cd2c0351db26df1e57a04"
   },
   {
    "origem": "interface/src/telas/ajustes/Sobre.jsx",
    "acao": "renomeado",
    "sha256_origem": "abe1a08db61a6ea35db7193b4aaeeb5e2de40f301a0f019e1b125e7bb3aaa1f4",
    "destino": "interface/src/telas/ajustes/Sobre.jsx",
-   "sha256_destino": "50402abf9f7fc0a922bcc627d655e386904b40eeeb4fd24d4f4cb1b1d19c2dfd"
+   "sha256_destino": "7e3fd41ee9f2553dd778ab94692615fca5486512afa5be1aa7fcbcc5b58e7c40"
   },
   {
    "origem": "interface/src/telas/ajustes/Suporte.jsx",
@@ -2566,7 +2566,7 @@
    "acao": "renomeado",
    "sha256_origem": "870b1a642bcd0d05196e730b2b48a22b02979be66e09db3d6fb364b32f7eb479",
    "destino": "interface/src/telas/geracao_ia/dados.js",
-   "sha256_destino": "028acf32a245f1eb0368c21eb2f0d1a9dc7ad060d3337597f33df352181a5905"
+   "sha256_destino": "703f6fd00af758b79a524cf57060dbbd73ca831b61da2a4b00d8be88cb26adb0"
   },
   {
    "origem": "interface/src/telas/guia/Capitulo.jsx",
@@ -2636,7 +2636,7 @@
    "acao": "renomeado",
    "sha256_origem": "4a5df729f93e0e69071f8e133ad7bde364cd994d4ce227ac80747a2c2c7958bb",
    "destino": "interface/src/telas/guia/cap-d.js",
-   "sha256_destino": "18e6e00b1254e11824d35f5371f708e5713d2f87edc25887c5e49a5f7e4997c4"
+   "sha256_destino": "c06c0746e02bcce96ed42b1573616f1f05aa4bad7f4af1493b68dd1db685fb5f"
   },
   {
    "origem": "interface/src/telas/guia/dados.js",
@@ -3125,7 +3125,7 @@
    "acao": "renomeado",
    "sha256_origem": "895c86261a83524da85b44f2f73a5e81b48219acd7f02c7b32837239d063d8ea",
    "destino": "interface/src/telas/oraculo/Producao.jsx",
-   "sha256_destino": "b42b3805869779592eb87b0c84b45086bca0bc6cc21c234e657f68b0e86d9797"
+   "sha256_destino": "7116b01a03fee44d0c0b870de5bf3f0ebde70364f0eee207fbdfb9f209fad814"
   },
   {
    "origem": "interface/src/telas/oraculo/RotinaCartao.jsx",
@@ -3909,7 +3909,7 @@
    "acao": "renomeado",
    "sha256_origem": "44d67fe87e133084653a5d5b32d807edf19e48cd36d848f8b1424f7451d7d926",
    "destino": "interface/src/telas/vozes/CartaoVoz.jsx",
-   "sha256_destino": "c492abe1b72e6901b0917a26d5d402886ba14c5d71ffe8a077f098772d71bb31"
+   "sha256_destino": "a511080461367330d3f9c45814e0ad67af0fd5ba8adeb8c0ec0f545e452e2ca9"
   },
   {
    "origem": "interface/src/telas/vozes/Escolha.jsx",
@@ -4359,14 +4359,14 @@
    "acao": "renomeado",
    "sha256_origem": "8d9e6348f759c89917393a6c735549791cf1af61413effb16e5a7b811b17c97b",
    "destino": "motion_pacotes/_comum/camera.js",
-   "sha256_destino": "8ae2bde916c6cb4e5e9bdeb97dac2cfb09fcfb1e0fabb53f47bd83aeee8f2814"
+   "sha256_destino": "7fc8659264e1a152fddfd67024141f1f4ce3f8af55d84b4731325eba24331b97"
   },
   {
    "origem": "motion_pacotes/_comum/pandora.js",
    "acao": "renomeado",
    "sha256_origem": "b3ffaf68c338596a232a969d8ac0f97337b7824d585b9c0acef3c83ac7410af9",
    "destino": "motion_pacotes/_comum/motor_morph.js",
-   "sha256_destino": "4537981d144028620bddd2830e0f9efcf9e4d4467986376be8d1c41cf1667bab"
+   "sha256_destino": "29487ff24185c67b71cf9a252b43e7b4a13ace57dff40c3adaa701ec7578abd0"
   },
   {
    "origem": "motion_pacotes/_comum/rotulos.json",
@@ -5928,7 +5928,7 @@
    "acao": "renomeado",
    "sha256_origem": "2d1bdf5d1cde211a130f9010992a054ffaac55dda6df9ed3ddbcaeb6fb314bbb",
    "destino": "motion_pacotes/lemo.archive-lighttable/cenas/linha_do_tempo.html",
-   "sha256_destino": "2a09bbdecf8111f421f71cfdab96281e0f4d43185a6bfacc4f03aafcde83d79b"
+   "sha256_destino": "21f5a99b341d54043a47383c1830fa396cfe4678da9ed26649b1c29f1d3c4d9c"
   },
   {
    "origem": "motion_pacotes/lemo.archive-lighttable/cenas/lista.html",
@@ -6051,7 +6051,7 @@
    "acao": "renomeado",
    "sha256_origem": "1a20831a44260f0fba2055c739806f1769a69c8cb45e8b37c742bd922401b613",
    "destino": "motion_pacotes/lemo.kino-montage/cenas/linha_do_tempo.html",
-   "sha256_destino": "18fa752c1008bab83fa365c0e9b08ff32d901bfbff7e24a72535c8ee2def1c56"
+   "sha256_destino": "8570a411a97b4d280bbf50a1d2a59a2dd76bbeb9ad217e59307306b559713ad8"
   },
   {
    "origem": "motion_pacotes/lemo.kino-montage/cenas/lista.html",
@@ -6290,7 +6290,7 @@
    "acao": "renomeado",
    "sha256_origem": "9a2b0ae1677ab0fc8b334e1364b08e97afc7185ed5ee13764e5a6d04d7b682d8",
    "destino": "motion_pacotes/mg15.02-line-art/assets/linha.js",
-   "sha256_destino": "60afefaded1a06e061f37f92c666175bb34e065af986e5933abb702e4e5e8bd3"
+   "sha256_destino": "12807fd4300e9bc3688f0176653f38ab38f71a0abfc1f5285cbbe5a0858c2c8b"
   },
   {
    "origem": "motion_pacotes/mg15.02-line-art/cenas/citacao.html",
@@ -6620,7 +6620,7 @@
    "acao": "renomeado",
    "sha256_origem": "d629cb6836cbfba1b6279b9e73b507c887a244db46b4c030fe8cf10c77427c11",
    "destino": "motion_pacotes/mg15.12-aurora-glass/assets/aurora.js",
-   "sha256_destino": "909a4c984f01860e4f788596110ea863c006e4fc46340410d8218945f916570f"
+   "sha256_destino": "52aa2d88ad88b1ab45204eccf7a7ad3552e759438f7268fd272d4597b65de0a7"
   },
   {
    "origem": "motion_pacotes/mg15.12-aurora-glass/cenas/citacao.html",
@@ -6893,7 +6893,7 @@
    "acao": "renomeado",
    "sha256_origem": "f5ff3f83bc7bf494e1ae3502971dfdc839148e27700cb09ce038f67764566e01",
    "destino": "motor_html/gerar_navegador.mjs",
-   "sha256_destino": "44895ed4d938b05def233d8349c727f52f2d21f9f2a2d1930766755aba67277b"
+   "sha256_destino": "c4537ca76f99daba337f0c7d11719476e20a7ce549a6bd782a875fb5bc37db5b"
   },
   {
    "origem": "motor_html/package-lock.json",
@@ -6928,7 +6928,7 @@
    "acao": "renomeado",
    "sha256_origem": "ddcc3563b6c988e2b12fbec1e5a98d7ce7f9cf2bdf8b6d79916415d94c9085d9",
    "destino": "motor_html/rotulos.mjs",
-   "sha256_destino": "7866329af89cb84d37cc2690a27f9c971143d110120ebec9c47187f62034673c"
+   "sha256_destino": "2ff81c31004ee3727eddcbfc73e465dd37e75b4bbdcd1ff24e9e6a59b56c3bf2"
   },
   {
    "origem": "motor_html/servidor.mjs",
@@ -7641,7 +7641,7 @@
    "acao": "renomeado",
    "sha256_origem": "84bf06469747bdcefde4451eae61af15cdcd1ad94d486d0f93793f234169d38d",
    "destino": "oraculo/README.md",
-   "sha256_destino": "908c274dd51760e355a536000a5928f3e304e067fc59b42e04916794ab11d37e"
+   "sha256_destino": "6190f466122287c1891359d17521a5bed3b3b4af921c103f30ca22fc25fb0d5d"
   },
   {
    "origem": "oraculo/abrir.ps1",
@@ -7751,7 +7751,7 @@
    "acao": "renomeado",
    "sha256_origem": "a21ecffddaed0c107981255333dc97507c74be842c6509d44280ab5113ce8cf5",
    "destino": "oraculo/web/levar.js",
-   "sha256_destino": "993442032d55c1177d761aac1a29fd1e836f3886695c563eaca1c16cab9034fa"
+   "sha256_destino": "f6582ef4e9560fc35a0246fc4f9169209c7fb02fd94d6f35ed9e79d8cf5d5d3c"
   },
   {
    "origem": "oraculo/web/marca-pandora.webp",
@@ -7986,7 +7986,7 @@
    "acao": "renomeado",
    "sha256_origem": "269d2d289e2de5772d9270a2142529f9aadb68ab4335f62d4e3fab492ee018ae",
    "destino": "motor_morph/nucleo/cerebro.py",
-   "sha256_destino": "2d12abaf55ea0112959ab60fb446a88829156b798be740107568d9b46c7f4644"
+   "sha256_destino": "5d6b42c585e1d06fa40f3f3aea13886681a77478167a0aada025a353dc8ccfdf"
   },
   {
    "origem": "pandora/nucleo/config.py",
@@ -8014,14 +8014,14 @@
    "acao": "renomeado",
    "sha256_origem": "60350acf9b835d4ab7c1d6d2ce6b04bcb6ee47fb0f7102226fa64b3d65e252fc",
    "destino": "motor_morph/nucleo/credencial.py",
-   "sha256_destino": "0633bcd2b31a8cbdb9099d6abbdc69917502797fa2c5bdc5d8afe6d15e191197"
+   "sha256_destino": "e949e60233400da36166ab80ab0ef2f398c1a12a5a82a28fb53725bca6735d3c"
   },
   {
    "origem": "pandora/nucleo/economica.py",
    "acao": "renomeado",
    "sha256_origem": "44c20fc1ce6de82e63128bed7df6e90cfc9fcb10777fa7cfd4850d2de20a95ff",
    "destino": "motor_morph/nucleo/economica.py",
-   "sha256_destino": "c67b99b1ec75482fca8c542ca9187731448fbbc16f31605c0eff32a110738bfa"
+   "sha256_destino": "2fa5387d98a1f302c24b2a409eaa3c127431596433514c504203f6d030f2ad32"
   },
   {
    "origem": "pandora/nucleo/espera_ram.py",
@@ -8084,7 +8084,7 @@
    "acao": "renomeado",
    "sha256_origem": "5e39b97b42a9093c7809fc88b5bc175098c793fa9e80163a930be402fc139ccf",
    "destino": "motor_morph/nucleo/ia_guia.py",
-   "sha256_destino": "db55dfe6e883f35970d57428ab742d48e7b712792fb61559f0d718b6692aac98"
+   "sha256_destino": "5aa1986cb28fe066e778972ca6c6d60797046c026eb2d91614361454c2baab74"
   },
   {
    "origem": "pandora/nucleo/idioma_tela.py",
@@ -8140,7 +8140,7 @@
    "acao": "renomeado",
    "sha256_origem": "a49d61a4c51631f3b7e1d35e87ff0a75cc33732f9f2301b0f2fa50e017088b39",
    "destino": "motor_morph/nucleo/midia/bancos.py",
-   "sha256_destino": "824965e315b23a6410361da15c837419b72b36480ebf8077c384e17d67ebdcb8"
+   "sha256_destino": "1b6c684e4b860bca281832711a667874b6076db0b214a1c98b92266d7a0e2857"
   },
   {
    "origem": "pandora/nucleo/midia/etapa.py",
@@ -8287,14 +8287,14 @@
    "acao": "renomeado",
    "sha256_origem": "adf939a4cf79a55c64fe607950c6a0be7759e5d79b6bda553249d3733cd1d4b4",
    "destino": "motor_morph/nucleo/motion/importar_estilo.py",
-   "sha256_destino": "02808f7fab67bcd68a44106393828e2fd41c8e4c52678dd21c07a9e1f42b67c3"
+   "sha256_destino": "56d19daf2beba09c7bafe7168754d2113c811276364cc55cb3dbefbe9f1ee7a6"
   },
   {
    "origem": "pandora/nucleo/motion/motion_estilos.py",
    "acao": "renomeado",
    "sha256_origem": "58c07358dc2b549dce8f26074c2c022fc76f2cb00d5285207621b0e0b37ee20a",
    "destino": "motor_morph/nucleo/motion/motion_estilos.py",
-   "sha256_destino": "6af3ea16a5a6f7a0ee076c35272b4b47f36a3153c3da16ab023df3ee94710cdb"
+   "sha256_destino": "0022c9d391a8d26712f209ac61893587db2c44f69aa4ab6af9ddaea99c2a4f79"
   },
   {
    "origem": "pandora/nucleo/motion/motor_html.py",
@@ -8322,7 +8322,7 @@
    "acao": "renomeado",
    "sha256_origem": "1bdb43a7236ecd933a9f1a71582350ed16ec0b75b9b6fcbfdb2e259f39435881",
    "destino": "motor_morph/nucleo/motion/pacotes.py",
-   "sha256_destino": "dced7635cf2cfe97a2ae5c657a9b9107715298b579123f372b15c49e8c590efa"
+   "sha256_destino": "6fddd6272d1b5e6857d431d069e15323a8f8d40d920bc50403925e9748cff743"
   },
   {
    "origem": "pandora/nucleo/motion/sugestao.py",
@@ -8336,7 +8336,7 @@
    "acao": "renomeado",
    "sha256_origem": "971dd08c1b2bc01fd26b44c621d4cde6e3879a7c3911480f556a17377293481e",
    "destino": "motor_morph/nucleo/motion/variacoes.py",
-   "sha256_destino": "552305b6245cd2fa985b895a1c3c76d1832f38699b99c404a66642ad6edd12d0"
+   "sha256_destino": "37f75d78745b29823bb715e21ced6edd25a2fe41b4f7a3262ab8d378763c3126"
   },
   {
    "origem": "pandora/nucleo/nucleos_cpu.py",
@@ -8483,7 +8483,7 @@
    "acao": "renomeado",
    "sha256_origem": "3249bf4cf91ed42b271d5c25b79e2ddd3a622691cb6dbd1bfa2fe772d6b13025",
    "destino": "motor_morph/nucleo/producao/entrega_canal.py",
-   "sha256_destino": "468a70442c151a8250d868df806371751e4c96a31da3e192d6abf32c814c7372"
+   "sha256_destino": "3484342b34ad5603538a8e2c197cb311668a81285d7b39a49934885837cb6dca"
   },
   {
    "origem": "pandora/nucleo/producao/falha_de_bloco.py",
@@ -8917,7 +8917,7 @@
    "acao": "renomeado",
    "sha256_origem": "0325669a006f564033393a99f05ebc5c7b1f4c4c5660a19511b9be82ca28edf2",
    "destino": "motor_morph/nucleo/servidor/rotas_beta.py",
-   "sha256_destino": "1e520e24402d207a14a12a3ac71c0095f29acc12bf8c43c2bfbda29c5d678f7b"
+   "sha256_destino": "e2ef6da135c2124e919dc199534ea2d9d8e98cd1788c7daefdba616952c63678"
   },
   {
    "origem": "pandora/nucleo/servidor/rotas_capas.py",
@@ -9043,7 +9043,7 @@
    "acao": "renomeado",
    "sha256_origem": "6880896ccb7ed0ab4375ef654ba249d9ab9d8c2b1f8e9fa28c355ca79f2d4daf",
    "destino": "motor_morph/nucleo/servidor/web.py",
-   "sha256_destino": "f2cc008fc269890607fd45c569c0a54a9d632b2520df6a49eb706cb97c736bcf"
+   "sha256_destino": "a2a67c7c0e8b0eec6647be00946c48170dec745375080779285af5af1cb9b961"
   },
   {
    "origem": "pandora/nucleo/shorts/__init__.py",
@@ -9078,21 +9078,21 @@
    "acao": "renomeado",
    "sha256_origem": "a2f0bef94d895965ffaa5374cfc47fa39217f0ca91b07b5a832d5b8a1c4ba7ac",
    "destino": "motor_morph/nucleo/textos_ia/nerd_fala.txt",
-   "sha256_destino": "41e1106122eb5884a46a893d47b39858b86f0a649d1361f2cc07108f3d86fdb6"
+   "sha256_destino": "4ec6e17adf967dcd90af48508f3bff357673e2b4ba939ce60152a6e6586dcac5"
   },
   {
    "origem": "pandora/nucleo/textos_ia/nerd_fatos.txt",
    "acao": "renomeado",
    "sha256_origem": "a93f7f42fb5266c029c44fb715ea0cde36fb957a6b8054a182a188d59bb1cbb5",
    "destino": "motor_morph/nucleo/textos_ia/nerd_fatos.txt",
-   "sha256_destino": "7f11b96282e8c42791d88829115ee6fb92da278be81f46ee47f8c62530c640bb"
+   "sha256_destino": "ed241cee4b999574e7ab087593abdd2af22b193709c8eb37a84b7ddec7446cd3"
   },
   {
    "origem": "pandora/nucleo/textos_ia/nerd_ritmo.txt",
    "acao": "renomeado",
    "sha256_origem": "06d9cd2a89c94c6c171916913459ed5c0b11ed2a24d5d50ee58c32251473ddb2",
    "destino": "motor_morph/nucleo/textos_ia/nerd_ritmo.txt",
-   "sha256_destino": "fbadb907a7839e538e8ce90f5aceb9aa891eb538c5d421037445acb0cdea9ead"
+   "sha256_destino": "3df6684e157a6059d6e379d49daaaa8bb02094d7b7320aaf6b6cb6240c780dcc"
   },
   {
    "origem": "pandora/nucleo/textos_ia/pesquisar.txt",

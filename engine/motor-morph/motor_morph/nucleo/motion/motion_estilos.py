@@ -203,7 +203,7 @@ def guia(estilo_id: str) -> str:
     e = next((x for x in catalogo() if x["id"] == estilo_id), None)
     if e and e.get("base"):
         return guia(e["base"])
-    if e and e.get("guia_abs"):  # outras bibliotecas: lê o guia original na hora, sem copiar para o MOTOR MORPH
+    if e and e.get("guia_abs"):  # outras bibliotecas: lê o guia original na hora, sem copiar para o MOTOR_MORPH
         return Path(e["guia_abs"]).read_text(encoding="utf-8", errors="replace")
     if not e or not e["guia"]:
         raise FileNotFoundError(estilo_id)

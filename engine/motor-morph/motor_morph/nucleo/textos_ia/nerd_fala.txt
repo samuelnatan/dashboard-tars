@@ -1,4 +1,4 @@
-MOTOR MORPH NERD · PARTE 3 · PRONTO PARA A VOZ
+MOTOR_MORPH NERD · PARTE 3 · PRONTO PARA A VOZ
 
 Reescreva o roteiro inteiro para ser falado em voz alta por alguém do país e do idioma do vídeo, contando uma história que conhece de cor.
 - Mantenha quem fala com quem: se o texto conversa com "você", continua conversando; se narra de longe, continua de longe.

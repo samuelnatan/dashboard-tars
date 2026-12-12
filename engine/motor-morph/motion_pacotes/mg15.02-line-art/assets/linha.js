@@ -9,7 +9,7 @@
 // que segue a ponta e no fim recua para revelar o pôster; a passagem linha→preenchimento (moeda de ouro que incha a
 // partir do anel, borda derretida, chanfro, brilho e eco); letras finas com espaçamento largo entrando de fora para
 // dentro; fios finos assinados por um brilho; grade de pontos, poeira de luz, vinheta e grão.
-// Aqui tudo vale para 1920x1080 e 1080x1920, o texto vem de MOTOR MORPH.campos e a paleta pode vir de MOTOR MORPH.cores.
+// Aqui tudo vale para 1920x1080 e 1080x1920, o texto vem de MOTOR_MORPH.campos e a paleta pode vir de MOTOR_MORPH.cores.
 import * as opentype from '/_vendor/lib/opentype.mjs';
 
 const PX = window.PX;

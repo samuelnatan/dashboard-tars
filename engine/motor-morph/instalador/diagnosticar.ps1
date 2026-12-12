@@ -367,7 +367,7 @@ Write-Host "Relatório completo: $Saida"
 if ($Exportar) {
     $mesa = [Environment]::GetFolderPath("Desktop")
     if (-not $mesa -or -not (Test-Path $mesa)) { $mesa = $Pasta }
-    $zip = Join-Path $mesa "MOTOR MORPH-diagnostico-instalacao-$(Get-Date -Format 'yyyyMMdd-HHmm').zip"
+    $zip = Join-Path $mesa "MOTOR_MORPH-diagnostico-instalacao-$(Get-Date -Format 'yyyyMMdd-HHmm').zip"
     $itens = @($Saida, (Join-Path $RT "instalar.log"), $LogSkill, (Join-Path $RT "ajuste_gpu.json")) | Where-Object { Test-Path -LiteralPath $_ }
     # mesma máscara do diagnóstico do estúdio (motor_morph/nucleo/servidor/rotas_beta.py PESSOAL): senha em endereço, Bearer, e-mail e o nome
     # da pessoa em C:\Users\<nome> saem; o resto do registro fica, porque é dele que sai o suporte

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { api } from "../../api.js";
 
-// Geração de IA: o que a extensão produziu em cada site e as configurações do site, por dentro do MOTOR MORPH
+// Geração de IA: o que a extensão produziu em cada site e as configurações do site, por dentro do MOTOR_MORPH
 export const lerTela = () => api("/api/geracao-ia");
 export const gravarOpcoes = campos => api("/api/geracao-ia/opcoes", campos);
 export const pedirImagens = campos => api("/api/geracao-ia/pedir", campos);

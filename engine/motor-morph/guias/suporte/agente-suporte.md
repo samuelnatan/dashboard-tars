@@ -307,7 +307,7 @@ Caso real: um usuário com placa NVIDIA achou que a placa não trabalhava.
 - **Causas comuns e o que fazer:**
   - **Internet caiu:** rodar o instalador de novo. Ele continua de onde parou.
   - **Arquivo baixado estragado:** o instalador apaga o arquivo ruim. Rodar de novo.
-  - **Pasta dentro do OneDrive:** arquivos somem ou travam. Mover o MOTOR MORPH para uma pasta curta fora do OneDrive, como `C:\MOTOR MORPH`, e rodar o instalador.
+  - **Pasta dentro do OneDrive:** arquivos somem ou travam. Mover o MOTOR MORPH para uma pasta curta fora do OneDrive, como `C:\MOTOR_MORPH`, e rodar o instalador.
   - **Caminho comprido** (mais de 80 letras): mesmo conserto, pasta curta. Não mexa no registro do Windows.
   - **Pasta movida depois de instalada:** os ambientes guardam o caminho antigo e não abrem. Rodar o instalador de novo naquela pasta.
   - **Versões misturadas** (uma descompactada por cima da outra): descompactar a versão nova numa pasta **nova e vazia**; da velha, trazer só `config.json`, a pasta `projetos` e as vozes. **Pergunte antes de copiar ou apagar qualquer coisa.**
@@ -399,7 +399,7 @@ Frases do último erro e o que querem dizer:
 Quando você não resolver, ou for defeito do programa, escreva este bloco curto para a pessoa copiar:
 
 ```
-RELATÓRIO MOTOR MORPH
+RELATÓRIO MOTOR_MORPH
 Versão: (dos FATOS)
 Placa de vídeo: (nome, memória, driver)
 Memória do computador: (GB)    Disco livre: (GB)

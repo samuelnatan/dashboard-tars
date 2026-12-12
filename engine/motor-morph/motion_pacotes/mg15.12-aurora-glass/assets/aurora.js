@@ -5,7 +5,7 @@
 // (SDF analítico do retângulo arredondado, refração da borda, brilho diagonal, traço de 1 px aceso do lado da luz,
 // luz que corre pelo chanfro), sombra dos cartões sobre a luz, lente de vidro líquido com dispersão em 7 comprimentos
 // de onda, bloom, grão e vinheta. Cada quadro é função pura de t (relógio renderAt).
-// Aqui o espaço de desenho vale para qualquer formato (1920x1080 ou 1080x1920) e o texto vem de MOTOR MORPH.campos.
+// Aqui o espaço de desenho vale para qualquer formato (1920x1080 ou 1080x1920) e o texto vem de MOTOR_MORPH.campos.
 
 const PX = window.PX;
 const W = PX.W, H = PX.H, U = PX.u(1), ALPHA = PX.alpha, DUR = PX.dur;
@@ -38,7 +38,7 @@ const ORIG = ['#040312', '#3320A8', '#7050FF', '#FFFFFF', '#34CFF0', '#B653F0'];
 const COR = (PX.cores(ORIG) || ORIG);
 // fundo1 = base índigo, fundo2 = índigo das manchas, acento = violeta, texto, extra1 = ciano, extra2 = magenta
 const PAL = { base: COR[0], indigo: COR[1], violet: COR[2], texto: COR[3], cyan: COR[4], magenta: COR[5], blue: '#2F46F2', peri: '#8C8CFF' };
-if (PX.campos && window.MOTOR MORPH && window.MOTOR MORPH.cores) { PAL.blue = COR[2]; PAL.peri = COR[4]; }
+if (PX.campos && window.MOTOR MORPH && window.MOTOR_MORPH.cores) { PAL.blue = COR[2]; PAL.peri = COR[4]; }
 export const CORES = PAL;
 
 // manchas da aurora: caminhos de Bézier fechados (20–40 s por volta; a cena vê um trecho), em fração da tela

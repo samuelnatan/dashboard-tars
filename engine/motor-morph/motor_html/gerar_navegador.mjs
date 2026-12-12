@@ -1,6 +1,6 @@
 // PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
-// Gera imagem no ChatGPT ou no Google Flow pela conta de quem usa, num navegador com perfil próprio do MOTOR MORPH
+// Gera imagem no ChatGPT ou no Google Flow pela conta de quem usa, num navegador com perfil próprio do MOTOR_MORPH
 // (runtime/navegador_ia). O login NÃO passa por aqui: motor_morph/midia.py abre o navegador como programa comum (o Google
 // recusa login em navegador automatizado, achado 1.1 da Beta 2); aqui só se usa a sessão que ficou no perfil.
 // Uso: node gerar_navegador.mjs job.json   (job: {navegador, perfil, provedor, site, prompt, destino, conferir?, espera_s?, referencia?})

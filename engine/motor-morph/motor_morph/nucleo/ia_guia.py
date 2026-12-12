@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 """IA guia: qualquer IA conectada pelo MCP (Antigravity, Codex, Claude Code...) assume a produção.
 
-Com o modo "IA guia escreve" ligado (áreas com modelo "agente" em Configurar APIs), cada pedido de texto do MOTOR MORPH
+Com o modo "IA guia escreve" ligado (áreas com modelo "agente" em Configurar APIs), cada pedido de texto do MOTOR_MORPH
 (pesquisa, plano, roteiro, revisão, direção, avaliação) vira uma tarefa em cache/tarefas_ia/: a IA conectada pega,
 resolve com as próprias ferramentas e devolve no formato pedido. A produção espera a resposta. Os arquivos servem
 para o servidor web, o processo da produção e o servidor MCP ao mesmo tempo.

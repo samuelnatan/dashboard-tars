@@ -122,18 +122,18 @@ Regras:
 
    Proibido `Date.now`, `requestAnimationFrame` em laço próprio, `Math.random()` sem semente ou vídeo tocando sozinho: o
    motor vai a cada instante e tira a foto. Para variação, use aleatório com semente (mulberry32).
-2. **Duração.** A animação principal usa `MOTOR MORPH.dur`. Entra nos primeiros ~0,8 s, segura legível e pode sair
+2. **Duração.** A animação principal usa `MOTOR_MORPH.dur`. Entra nos primeiros ~0,8 s, segura legível e pode sair
    nos últimos ~0,4 s. Movimento contínuo e sutil no meio: nada de tela parada mais de 1 s.
 3. **Formato.** Funciona em 1920×1080 e em 1080×1920. Use unidades relativas (`vw`, `vh`, `vmin`) ou calcule pelo
    tamanho. Nada pode sair da tela: margem segura de 5%; no 9:16, nada importante nos 18% de baixo.
    **Faixa da legenda:** a legenda do vídeo é queimada por cima de TODAS as cenas. Nada de informação importante em
    16:9 entre 78% e 96% da altura, nem em 9:16 entre 64% e 86%. Rótulos "sobre a filmagem" ficam acima dessa faixa
    (16:9: base em até 75% da altura; 9:16: base em até 62%).
-4. **Texto do roteiro.** Leia de `MOTOR MORPH.campos`, nunca escreva texto fixo de demonstração. Textos longos diminuem
+4. **Texto do roteiro.** Leia de `MOTOR_MORPH.campos`, nunca escreva texto fixo de demonstração. Textos longos diminuem
    ou quebram linha para caber, sem cortar nem passar da borda. Acentos do português precisam aparecer.
-5. **Cores.** Paleta original do estilo por padrão. Se `MOTOR MORPH.cores` vier, aplique por variáveis CSS
+5. **Cores.** Paleta original do estilo por padrão. Se `MOTOR_MORPH.cores` vier, aplique por variáveis CSS
    (`--fundo1 … --extra2`).
-6. **Transparência.** Com `MOTOR MORPH.alpha = true`, `html, body` transparentes e só os elementos da cena desenhados.
+6. **Transparência.** Com `MOTOR_MORPH.alpha = true`, `html, body` transparentes e só os elementos da cena desenhados.
 7. **Fidelidade.** Antes de escrever, leia o guia do estilo e o código do demo original e grave o original com o
    validador (`--original`). Copie a técnica: curvas, tempos, camadas, texturas, filtros, tipografia. Não copie texto,
    marca nem história do demo. Código de aplicativo de terceiros nunca entra.

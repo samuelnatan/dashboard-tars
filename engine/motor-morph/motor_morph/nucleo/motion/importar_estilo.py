@@ -218,7 +218,7 @@ def importar(origem: str | Path, instalar: bool = False) -> dict:
             gravar_json(raiz / MARCA, {"data": time.strftime("%Y-%m-%d"), "origem": r["origem"], "licenca": r["licenca"]})
             try:
                 pj = json.loads((raiz / "pacote.json").read_text(encoding="utf-8-sig"))
-                if isinstance(pj.get("tela"), dict) and pj["tela"].pop("gratis", None) is not None:  # quem decide o que é gratuito é o MOTOR MORPH
+                if isinstance(pj.get("tela"), dict) and pj["tela"].pop("gratis", None) is not None:  # quem decide o que é gratuito é o MOTOR_MORPH
                     gravar_json(raiz / "pacote.json", pj)
                 shutil.move(str(raiz), str(pacotes.PASTA / r["id"]))
             except OSError as e:

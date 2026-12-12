@@ -11,7 +11,7 @@ const local = async (origem) => {
   try { const u = new URL(origem); return u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname) && u.port === (await porta).trim(); }
   catch { return false; }
 };
-// o cofre antigo guarda bytes (sal, iv e o texto cifrado): viram base64 para caber no JSON do MOTOR MORPH
+// o cofre antigo guarda bytes (sal, iv e o texto cifrado): viram base64 para caber no JSON do MOTOR_MORPH
 const b64 = (bytes) => {
   const v = new Uint8Array(bytes);
   let s = '';

@@ -34,7 +34,7 @@ O instalador **não instala nenhum item desta tabela**. Se faltar algo, ele para
 ## 2. O que o instalador baixa sozinho, para dentro da pasta
 
 Você **não precisa instalar nada** desta tabela antes. O instalador baixa das fontes oficiais e guarda dentro da pasta do
-MOTOR MORPH (em `runtime` e em `motion_pacotes`). Nada vai para o registro do Windows. **A única coisa que fica fora da
+MOTOR_MORPH (em `runtime` e em `motion_pacotes`). Nada vai para o registro do Windows. **A única coisa que fica fora da
 pasta é o atalho do MOTOR MORPH na área de trabalho.**
 
 | O que | Para que serve |
@@ -51,11 +51,11 @@ Endereços que o instalador acessa (útil se o antivírus ou a rede bloquear): `
 
 O instalador não pede administrador e **ninguém deve rodá-lo como administrador**.
 
-## 3. A pasta do MOTOR MORPH
+## 3. A pasta do MOTOR_MORPH
 
 | Regra | Por quê |
 |---|---|
-| Pasta **nova e vazia**, só do MOTOR MORPH. Exemplo: `C:\MOTOR MORPH`. | Misturar com outros arquivos complica a atualização e a limpeza. |
+| Pasta **nova e vazia**, só do MOTOR MORPH. Exemplo: `C:\MOTOR_MORPH`. | Misturar com outros arquivos complica a atualização e a limpeza. |
 | Num disco com **35 GB livres ou mais** (25 para instalar e 10 para os vídeos). | Veja a seção 1. |
 | **Caminho curto** (menos de 80 letras). | Em caminho comprido o Windows pode falhar ao instalar o navegador e os pacotes. |
 | **Fora do OneDrive.** | O instalador para: o OneDrive faz arquivos sumirem, ficarem só na nuvem ou travarem. |

@@ -7,8 +7,8 @@ barravam sites e DNS rebinding). Agora a API pede uma credencial aleatória dest
 - a página do estúdio recebe a credencial num cookie fechado (HttpOnly, SameSite=Strict) quando o servidor entrega a
   página; o navegador manda o cookie em todo pedido dela, inclusive <img> e <video>, sem mudar o JavaScript;
 - programas locais do próprio MOTOR MORPH (MCP da IA guia, o desligar do servidor) leem a credencial deste arquivo e mandam
-  no cabeçalho X-Motor MORPH-Chave;
-- a extensão usa um CÓDIGO curto e separado (cabeçalho X-Motor MORPH-Extensao), que a pessoa cola uma vez no painel dela
+  no cabeçalho X-Motor_MORPH-Chave;
+- a extensão usa um CÓDIGO curto e separado (cabeçalho X-Motor_MORPH-Extensao), que a pessoa cola uma vez no painel dela
   (Geração no navegador › Conectar a extensão). Outra extensão, sem o código, não recebe nada.
 O arquivo fica em cache/ (fora do git e da Beta): cada instalação gera a sua na primeira vez.
 """
@@ -22,8 +22,8 @@ from http.cookies import CookieError, SimpleCookie
 from .util import RAIZ, gravar_json, ler_json
 
 ARQ = RAIZ / "cache" / "credencial_local.json"
-CABECALHO = "X-Motor MORPH-Chave"
-CABECALHO_EXTENSAO = "X-Motor MORPH-Extensao"
+CABECALHO = "X-Motor_MORPH-Chave"
+CABECALHO_EXTENSAO = "X-Motor_MORPH-Extensao"
 _MEM: dict = {}
 
 

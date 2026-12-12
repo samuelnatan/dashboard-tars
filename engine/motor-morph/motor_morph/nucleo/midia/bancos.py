@@ -106,7 +106,7 @@ def _ua_wiki() -> dict:
     dele e a busca sobe de 10 para 200 por minuto. Sem ele vai a página pública do projeto: sem identificação nenhuma a
     Wikimedia recusou as 30 imagens do acervo de um vídeo de teste (10/12)."""
     contato = str(cfg().get("wikimedia_contato") or "").strip()
-    return {"User-Agent": f"MOTOR MORPH/2.0 ({contato or PAGINA_DO_PROJETO})"}
+    return {"User-Agent": f"MOTOR_MORPH/2.0 ({contato or PAGINA_DO_PROJETO})"}
 
 
 # Endereços que vêm da TELA (escolha manual, juiz sob demanda): só https, só do domínio do banco escolhido e só para

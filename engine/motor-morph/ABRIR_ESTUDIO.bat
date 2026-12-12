@@ -2,7 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
-title MOTOR MORPH
+title MOTOR_MORPH
 call "%~dp0instalador\achar_python.bat"
 if not exist "%PY%" (
   echo.

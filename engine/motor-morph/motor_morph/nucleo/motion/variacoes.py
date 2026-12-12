@@ -34,14 +34,14 @@ CONTRATO = """Contrato da cena (docs/MOTION-PACOTES.md, resumo):
 - Mesmo relógio da cena original: timeline GSAP PAUSADA em window.__timelines = {"cena": tl} com raiz id="root" data-composition-id="cena",
   ou window.renderAt = async t => {...} + window.DEMO = {duration} + window.__ready = true. Proibido Date.now, laço de requestAnimationFrame,
   Math.random sem semente (use mulberry32), vídeo tocando sozinho.
-- Entra nos primeiros ~0,8 s, segura legível, pode sair nos últimos ~0,4 s; movimento sutil contínuo, nunca mais de 1 s parado. Dura MOTOR MORPH.dur.
+- Entra nos primeiros ~0,8 s, segura legível, pode sair nos últimos ~0,4 s; movimento sutil contínuo, nunca mais de 1 s parado. Dura MOTOR_MORPH.dur.
 - Funciona em 16:9 e 9:16 (unidades relativas ou cálculo pelo tamanho). Margem segura de 5%. Faixa da legenda livre de informação:
   16:9 entre 78% e 96% da altura; 9:16 entre 64% e 86%. Cena sobre a filmagem: base em até 75% (16:9) / 62% (9:16).
-- Texto só de MOTOR MORPH.campos (mesmos nomes da original). Texto longo diminui ou quebra linha, sem cortar nem passar da borda. Acentos aparecem.
+- Texto só de MOTOR_MORPH.campos (mesmos nomes da original). Texto longo diminui ou quebra linha, sem cortar nem passar da borda. Acentos aparecem.
   Texto revelado por janela (overflow: hidden): depois de montado, o movimento contínuo (deriva, respiro) vai na JANELA, nunca no texto
   dentro dela, senão a palavra passa da janela e perde a ponta (o validador reprova).
   Letra do roteiro com corpo de pelo menos ~44 px no lado menor = 1080 (o validador lê por OCR e reprova menos que isso).
-- MOTOR MORPH.cores → variáveis CSS (--fundo1 --fundo2 --acento --texto --extra1 --extra2). MOTOR MORPH.alpha = true → html/body transparentes.
+- MOTOR_MORPH.cores → variáveis CSS (--fundo1 --fundo2 --acento --texto --extra1 --extra2). MOTOR_MORPH.alpha = true → html/body transparentes.
 - Em canvas/SVG com renderAt: display:none (não só opacidade) até a hora de aparecer.
 - Nada de código, arte ou fonte de terceiros sem licença compatível (sala limpa)."""
 

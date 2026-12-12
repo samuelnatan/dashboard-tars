@@ -1,5 +1,5 @@
-// Câmera do MOTOR MORPH por cima de qualquer cena de pacote (o motor_html/render.mjs carrega quando MOTOR MORPH.camera existe).
-// MOTOR MORPH.camera = { modo: "estatica" | "dinamica", n: índice da cena no vídeo, mov?: movimento escolhido }
+// Câmera do MOTOR MORPH por cima de qualquer cena de pacote (o motor_html/render.mjs carrega quando MOTOR_MORPH.camera existe).
+// MOTOR_MORPH.camera = { modo: "estatica" | "dinamica", n: índice da cena no vídeo, mov?: movimento escolhido }
 // Estática: zoom e deslize 2D, um movimento por cena e diferente da cena anterior.
 // Dinâmica: o módulo opcional window.__motorMorphCameraDinamica, se a instalação tiver; sem ele, a dinâmica própria abaixo
 // (guias/diretor_motion/camera-shorts.md: "parado ou voando", segura ~1,9 s, voa 0,6 s com curva de golpe, um voo a cada ~2,5 s).

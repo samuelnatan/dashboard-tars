@@ -11,7 +11,7 @@
 // Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
 import { ov, W, H, V, K, LIM, DUR, t, ORANGE, INK, objeto, camera, cena, w2s, etiqueta, linha, ponto, F, seg, eio, eo } from '/lemo.archive-lighttable/assets/mesa.js';
 
-const itens = (Array.isArray(MOTOR MORPH.campos?.itens) ? MOTOR MORPH.campos.itens : []).slice(0, 4).map(o => typeof o === 'string' ? { data: o, texto: '' } : { data: String(o.data ?? ''), texto: String(o.texto ?? '') });
+const itens = (Array.isArray(MOTOR_MORPH.campos?.itens) ? MOTOR_MORPH.campos.itens : []).slice(0, 4).map(o => typeof o === 'string' ? { data: o, texto: '' } : { data: String(o.data ?? ''), texto: String(o.texto ?? '') });
 const n = Math.max(1, itens.length);
 const POS = V ? [[1580, 620], [1980, 1080], [1580, 1540], [1980, 2000]] : [[650, 1350], [1400, 950], [2200, 1400], [2950, 1000]];
 const TIPOS = ['ficha', 'placa', 'folha', 'ficha'], ROT = [-4, 3, -2, 5];

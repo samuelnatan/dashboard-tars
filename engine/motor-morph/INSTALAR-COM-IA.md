@@ -14,7 +14,7 @@ instala, ajusta os números do programa para a sua máquina e confere o resultad
 | Memória RAM | 16 GB (com 13 GB grava, mas no limite) | Menos de 13 GB: o vídeo grava mesmo assim, mas devagar, e o PC pode travar enquanto grava. A IA avisa e pergunta se você quer instalar mesmo assim. |
 | Disco livre | 25 GB livres para instalar (a instalação ocupa cerca de 15 GB), mais 10 GB para os vídeos | Menos de 25 GB (10 GB no modo PC fraco): **a instalação para** até você liberar espaço. |
 | Windows | 10 ou 11, de 64 bits | Windows de 32 bits ou muito antigo: **não instala**. |
-| Onde fica a pasta | Fora do OneDrive, com caminho curto (ex.: `C:\MOTOR MORPH`) | A IA pede para mover a pasta antes de instalar. |
+| Onde fica a pasta | Fora do OneDrive, com caminho curto (ex.: `C:\MOTOR_MORPH`) | A IA pede para mover a pasta antes de instalar. |
 
 Todo o trabalho pesado roda na **placa de vídeo**. Numa placa fora dos requisitos o MOTOR MORPH instala no **modo PC fraco**:
 monta o vídeo no processador, sempre preso a 2 núcleos para o PC não travar, e grava o arquivo no chip de vídeo do PC
@@ -156,15 +156,15 @@ conte à pessoa, em palavras, o que vai fazer.
 1. Leia o `DEPENDENCIAS.md` e confira o que ele pede, só lendo.
 2. Liste os discos e o espaço livre (só leitura):
    `Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n='LivreGB';e={[math]::Round($_.Free / 1GB, 1)}}`
-3. Proponha `<disco>:\MOTOR MORPH` no disco com mais espaço livre, desde que tenha **35 GB livres ou mais** (25 para
-   instalar e 10 para os vídeos); se só existir o disco `C:`, proponha `C:\MOTOR MORPH`. Nenhum disco com 35 GB: não
+3. Proponha `<disco>:\MOTOR_MORPH` no disco com mais espaço livre, desde que tenha **35 GB livres ou mais** (25 para
+   instalar e 10 para os vídeos); se só existir o disco `C:`, proponha `C:\MOTOR_MORPH`. Nenhum disco com 35 GB: não
    crie nada, diga quanto falta e o que liberar. A pasta tem de ser **nova e vazia** (se já existir com arquivos,
    proponha outro nome; não apague nada), de **caminho curto**, **fora do OneDrive**, de Arquivos de Programas, da Área
    de Trabalho e de Downloads. Nome simples, sem acento nem espaço: é recomendação, o instalador não exige.
 4. Mostre à pessoa o caminho escolhido e o endereço de onde vai baixar (`https://origem.invalid/`), e **espere o "sim"**.
 5. Com o "sim", crie a pasta e baixe o MOTOR MORPH nela. Se o Git já estiver instalado (`Get-Command git`), use
    `git clone https://origem.invalid/ <pasta>` (a pasta ganha a atualização de um clique). Se não, baixe o ZIP
-   (`curl.exe -L -o MOTOR MORPH.zip https://origem.invalid/`, dentro da pasta nova) e abra com `tar -xf MOTOR MORPH.zip`: o ZIP
+   (`curl.exe -L -o MOTOR_MORPH.zip https://origem.invalid/`, dentro da pasta nova) e abra com `tar -xf MOTOR_MORPH.zip`: o ZIP
    traz uma pasta por dentro, então **mova o conteúdo dela para a pasta nova** e apague só o ZIP e a pasta vazia que
    sobrou. Não instale o Git sem o "sim" da pessoa (regra 3). Confira que `INSTALAR_MOTOR_MORPH.bat` está direto na pasta
    nova.
@@ -253,6 +253,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File instalador\diagnosticar.ps1 
 
 Sai um `.zip` na área de trabalho (relatório e registros, sem chaves nem senhas). Mostre o caminho: é ele que a
 pessoa usa para pedir ajuda. Instalou? Diga para abrir pelo atalho **MOTOR MORPH** na área de trabalho (se já existia um atalho MOTOR MORPH de outra
-instalação, o desta leva o nome da pasta entre parênteses, como **MOTOR MORPH (MOTOR MORPH-Studio)**: o instalador diz o nome no fim). Depois de abrir,
+instalação, o desta leva o nome da pasta entre parênteses, como **MOTOR MORPH (MOTOR_MORPH-Studio)**: o instalador diz o nome no fim). Depois de abrir,
 a pessoa vê a placa em Ajustes > Sistema e confere a IA na tela IA de texto (botão Testar minhas IAs); os vídeos ficam na pasta
 `projetos` do MOTOR MORPH.

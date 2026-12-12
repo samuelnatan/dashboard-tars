@@ -234,7 +234,7 @@ def _ffmpeg_codificadores() -> str:
 def diagnostico() -> dict:
     c = dict(cfg())
     from . import web  # import tardio: evita ciclo com o web
-    destino = Path.home() / "Desktop" / f"MOTOR MORPH-diagnostico-{time.strftime('%Y%m%d-%H%M')}.zip"
+    destino = Path.home() / "Desktop" / f"MOTOR_MORPH-diagnostico-{time.strftime('%Y%m%d-%H%M')}.zip"
     if not destino.parent.is_dir():
         destino = RAIZ / destino.name
     info = {"quando": time.strftime("%Y-%m-%d %H:%M:%S"), "windows": platform.platform(), "python": platform.python_version(),

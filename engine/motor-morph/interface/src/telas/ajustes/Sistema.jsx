@@ -44,7 +44,7 @@ export default function Sistema() {
       {perfil.dados && perfil.dados.onedrive && (
         <p className="aj-aviso" role="alert" data-fn="aj_aviso_onedrive">
           <TriangleAlert className="ico ico-p" aria-hidden="true" />
-          <span>A pasta do MOTOR MORPH está dentro do OneDrive: a sincronização trava arquivos durante a produção. Mova para fora (ex.: C:\MOTOR MORPH).</span>
+          <span>A pasta do MOTOR MORPH está dentro do OneDrive: a sincronização trava arquivos durante a produção. Mova para fora (ex.: C:\MOTOR_MORPH).</span>
         </p>
       )}
 

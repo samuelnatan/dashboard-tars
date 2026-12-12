@@ -162,7 +162,7 @@ def bloco_guias(e: dict, onde: str) -> str:
 def catalogo() -> dict:
     """Para a tela de skills: texto completo, origem e versão de cada skill; guias com disponibilidade."""
     from .producao.roteiro import SKILLS_INFO
-    # na tela, a Nerd mostra (e a cópia do usuário troca) a Parte 1; as Partes 2 e 3 seguem o texto do MOTOR MORPH
+    # na tela, a Nerd mostra (e a cópia do usuário troca) a Parte 1; as Partes 2 e 3 seguem o texto do MOTOR_MORPH
     skills = {k: {**{c: v[c] for c in ("nome", "momento", "web", "explicacao")},
                   **(_texto(*NERD["fatos"], None) if k == "motor_morph_nerd" else skill(k))} for k, v in SKILLS_INFO.items()}
     for k, v in skills.items():

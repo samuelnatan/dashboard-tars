@@ -6,7 +6,7 @@ Antigravity (Gemini) e OpenCode no lugar do Claude na maior parte.
 A premissa: essas IAs executam bem instrução detalhada e explícita, mas não criam bem do zero. Então, QUANDO QUEM
 RESPONDE NÃO É O CLAUDE, o pedido ganha um reforço (`reforco`): um exemplo completo de entrada → saída certa e, no plano do
 roteiro, um MOLDE pronto para preencher (o do canal imitado pelo Mímico, quando o projeto tem; senão um dos três do
-MOTOR MORPH). A direção também manda lotes menores (`LOTE_DIRECAO`). O Claude continua recebendo o pedido de sempre.
+MOTOR_MORPH). A direção também manda lotes menores (`LOTE_DIRECAO`). O Claude continua recebendo o pedido de sempre.
 
 O que fica no Claude no preset "economica" (llm.PRESETS): pesquisa na web, conferência de foto, o juiz (no modelo mais
 leve) e o motion (nos presets, o Claude forte). Com pouco motion, quem dá movimento são as coreografias de imagem (coreografia.py).

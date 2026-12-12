@@ -11,7 +11,7 @@ import { cx, W, H, V, MX, BASE, k, TH, RED, INK, PAPER, BEAT, txtc, slam, HITS, 
 await fontesProntas;
 
 const titulo = txtc('titulo').toUpperCase();
-const itens = (Array.isArray((window.MOTOR MORPH || {}).campos?.itens) ? window.MOTOR MORPH.campos.itens : []).slice(0, 5).map(x => typeof x === 'string' ? { data: x, texto: '' } : { data: String(x.data ?? ''), texto: String(x.texto ?? '').toUpperCase() });
+const itens = (Array.isArray((window.MOTOR MORPH || {}).campos?.itens) ? window.MOTOR_MORPH.campos.itens : []).slice(0, 5).map(x => typeof x === 'string' ? { data: x, texto: '' } : { data: String(x.data ?? ''), texto: String(x.texto ?? '').toUpperCase() });
 const n = Math.max(1, itens.length);
 const T0 = .5, PASSO = Math.min(BEAT * 1.5, 3.0 / n);
 const andarH = (V ? H * .1 : H * .145), base0 = BASE - 10 * k, lw = V ? W * .86 : W * .56, x0 = V ? MX + W * .02 : W * .2;

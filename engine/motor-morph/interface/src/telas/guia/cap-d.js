@@ -38,7 +38,7 @@ const ANTES = {
       ["Aviso da placa no Início", "Uma faixa com o botão **Ver os requisitos** aparece quando a placa não atende. Ela fica lá enquanto o problema existir."],
       ["Exportar diagnóstico", "Em Ajustes › Sistema: junta o registro do MOTOR MORPH num .zip, sem chaves nem senhas, para pedir ajuda."],
     ]),
-    nota("atencao", "Pasta no OneDrive", "Se a pasta do MOTOR MORPH estiver dentro do OneDrive, a sincronização trava arquivos durante a produção. O aviso aparece em Ajustes › Sistema. Mova a pasta para fora, por exemplo C:\\MOTOR MORPH."),
+    nota("atencao", "Pasta no OneDrive", "Se a pasta do MOTOR MORPH estiver dentro do OneDrive, a sincronização trava arquivos durante a produção. O aviso aparece em Ajustes › Sistema. Mova a pasta para fora, por exemplo C:\\MOTOR_MORPH."),
 
     h3("2. IA de texto"),
     p("A IA de texto escreve o roteiro, dirige a produção e conversa com você. Você só precisa de **uma**. É grátis: ela usa a sua própria assinatura e o MOTOR MORPH não cobra."),

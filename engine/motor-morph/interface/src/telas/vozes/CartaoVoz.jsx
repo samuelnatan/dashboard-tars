@@ -49,7 +49,7 @@ export default function CartaoVoz({ voz, i, entra, fav, escolhida, tocando, ocup
                   </div>
                 ) : (
                   <button type="button" role="menuitem" className="perigo" onClick={() => setConfirma(true)} disabled={ocupado === "tirar"} data-fn="vz_remover">
-                    <Trash2 className="ico" />Tirar da biblioteca do MOTOR MORPH
+                    <Trash2 className="ico" />Tirar da biblioteca do MOTOR_MORPH
                   </button>
                 )}
               </>

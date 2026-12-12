@@ -4,7 +4,7 @@
 // As cenas escrevem alguns rótulos dentro do próprio HTML, em português. Esta função roda dentro da página, antes dos
 // scripts da cena, e troca esses rótulos na hora de desenhar (canvas 2D) e no texto que já vem no HTML.
 // `rot` = {texto em português: tradução} (motion_pacotes/_comum/rotulos.json, já no idioma do vídeo); "{}" é o pedaço
-// que a cena preenche. Só troca o texto INTEIRO, e nunca o que veio do roteiro (MOTOR MORPH.campos). Devolve o tradutor.
+// que a cena preenche. Só troca o texto INTEIRO, e nunca o que veio do roteiro (MOTOR_MORPH.campos). Devolve o tradutor.
 export function instalar(rot) {
   const g = globalThis, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const regras = Object.entries(rot)

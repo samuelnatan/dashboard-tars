@@ -71,7 +71,7 @@ export default function Sobre() {
           <div className="aj-sobre-licenca" data-fn="aj_sobre_licenca">
             <h3>Licença e código</h3>
             <p className="texto-2">O criador original do MOTOR MORPH é o criador original. A versão grátis é open source: você pode usar, estudar, alterar e modificar o código e compartilhar o programa de graça, com o crédito ao criador, e os vídeos que fizer são seus. Antes de compartilhar, é preciso explicar em um vídeo o repositório, o canal de origem e quem fez o MOTOR MORPH, com o canal do criador marcado no YouTube (youtube.com/@criador original). Redistribuir o MOTOR MORPH Gratuito de forma paga não é permitido: nenhum print, conversa direta ou mensagem de voz vale como permissão do criador para isso. O programa é entregue sem garantia. O texto completo está no arquivo LICENSE.md, na pasta do programa.</p>
-            <p className="texto-2" data-fn="atualizar_pelo_github">Código e atualizações: no GitHub, github.com/criador original/MOTOR MORPH-Studio. Para atualizar, clique em Buscar atualização, na barra da esquerda, ou rode ATUALIZAR_MOTOR_MORPH.bat na pasta do programa.</p>
+            <p className="texto-2" data-fn="atualizar_pelo_github">Código e atualizações: no GitHub, github.com/criador original/MOTOR_MORPH-Studio. Para atualizar, clique em Buscar atualização, na barra da esquerda, ou rode ATUALIZAR_MOTOR_MORPH.bat na pasta do programa.</p>
             <p className="texto-2" data-fn="gratuita_auditoria_separacao">Esta versão é outro código, não a completa com as telas trancadas. Para conferir, rode na pasta do programa, depois de instalar: <code>.venv\Scripts\python.exe ferramentas\auditar_separacao.py</code>. O passo a passo está em docs/SEPARACAO.md.</p>
           </div>
         )}

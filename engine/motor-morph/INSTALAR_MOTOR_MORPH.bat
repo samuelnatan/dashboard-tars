@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title Instalando a MOTOR MORPH
+title Instalando a MOTOR_MORPH
 echo Instalando a MOTOR MORPH. Baixa uns 10 GB das fontes oficiais; pode levar de 10 min a 1 h.
 echo Se a internet cair, rode de novo: ele continua de onde parou.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0instalador\instalar.ps1" %*

@@ -264,7 +264,7 @@ export default function Painel({ fila, config, rota, movimento }) {
         {gratis && (
           <motion.button {...HOVER} type="button" className="menu-item" onClick={() => abrirConserte()}
             title="Conserte o MOTOR MORPH: confere o seu PC e oferece consertos que você confirma" data-fn="conserte_o_motor_morph">
-            <Mov><Wrench className="ico" /></Mov>Conserte o MOTOR MORPH
+            <Mov><Wrench className="ico" /></Mov>Conserte o MOTOR_MORPH
           </motion.button>
         )}
         {gratis && (

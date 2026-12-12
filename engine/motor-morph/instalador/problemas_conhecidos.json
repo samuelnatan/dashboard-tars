@@ -170,7 +170,7 @@
       "gravidade": "atrapalha",
       "sintoma": "O MOTOR MORPH está numa pasta do OneDrive: arquivos somem, ficam 'só na nuvem' ou travam durante a instalação.",
       "causa": "O OneDrive sincroniza milhares de arquivos dos ambientes e dos modelos enquanto eles são escritos.",
-      "correcao": "Mova a pasta do MOTOR MORPH para fora do OneDrive (ex.: C:\\MOTOR MORPH ou D:\\MOTOR MORPH) e rode de novo.",
+      "correcao": "Mova a pasta do MOTOR MORPH para fora do OneDrive (ex.: C:\\MOTOR_MORPH ou D:\\MOTOR_MORPH) e rode de novo.",
       "acao_da_ia": "Sugira uma pasta curta fora do OneDrive e pergunte antes de mover.",
       "precisa_permissao": true,
       "quando": [{"campo": "pasta.onedrive", "igual": true}]
@@ -180,8 +180,8 @@
       "gravidade": "atrapalha",
       "sintoma": "A pasta do MOTOR MORPH tem o caminho muito comprido: a instalação do navegador ou dos pacotes falha com 'caminho não encontrado'.",
       "causa": "Sem caminhos longos ligados, o Windows não abre arquivos com mais de 260 letras no caminho, e os pacotes têm pastas fundas.",
-      "correcao": "Mova a pasta para um caminho curto, como C:\\MOTOR MORPH.",
-      "acao_da_ia": "Sugira C:\\MOTOR MORPH e pergunte antes de mover. Não mude configuração do Windows (registro) para ligar caminhos longos.",
+      "correcao": "Mova a pasta para um caminho curto, como C:\\MOTOR_MORPH.",
+      "acao_da_ia": "Sugira C:\\MOTOR_MORPH e pergunte antes de mover. Não mude configuração do Windows (registro) para ligar caminhos longos.",
       "precisa_permissao": true,
       "quando": [{"campo": "pasta.tamanho", "maior": 80}, {"campo": "windows.caminhos_longos", "igual": false}],
       "log": "path too long|Filename too long|PathTooLongException|ENAMETOOLONG"

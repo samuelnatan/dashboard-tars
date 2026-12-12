@@ -38,7 +38,7 @@ from ..execucao import PASTA_PROJETOS, TRAVA_INICIAR as _TRAVA_INICIAR, pid_vivo
 from ..config_tela import CHAVES, CONFIG_EDITAVEL, MODELOS_IA, salvar as salvar_config_tela
 
 PORTA = 4330
-INICIO = time.time()  # o atalho compara com a data do código: servidor mais velho que o código é reiniciado (MOTOR MORPH.pyw)
+INICIO = time.time()  # o atalho compara com a data do código: servidor mais velho que o código é reiniciado (MOTOR_MORPH.pyw)
 PAGINA = PROGRAMA / "motor_morph" / "web" / "index.html"
 _cache_vozes: dict = {"t": 0, "dados": []}
 
@@ -1434,7 +1434,7 @@ class Handler(BaseHTTPRequestHandler):
         if origem_externa_ok(origem):
             self.send_header("Access-Control-Allow-Origin", origem)
             self.send_header("Access-Control-Allow-Methods", "GET, POST")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Motor MORPH-Extensao")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Motor_MORPH-Extensao")
             self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def do_OPTIONS(self):  # pré-autorização do navegador para o envio de imagens do ChatGPT/Flow

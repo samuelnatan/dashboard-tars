@@ -17,7 +17,7 @@ import { entrada, useFaixa } from "./comum.js";
 import "../../estilo/oraculo.css";
 import "../../estilo/oraculo-canais.css";
 
-// página inicial do Oráculo: a carteira de canais e os conteúdos, com os dados guardados na pasta do MOTOR MORPH
+// página inicial do Oráculo: a carteira de canais e os conteúdos, com os dados guardados na pasta do MOTOR_MORPH
 export default function Producao({ query, ir }) {
   const oraculo = useOraculo(query);
   const reduzir = useReducedMotionConfig();
