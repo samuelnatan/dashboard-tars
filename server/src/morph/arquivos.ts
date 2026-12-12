@@ -76,9 +76,9 @@ export class Arquivos {
     for (const pasta of nomes.sort()) {
       try {
         if ((await lstat(join(base, pasta))).isSymbolicLink()) continue;
-        const dna = objeto(await lerJson(join(base, pasta), 'canal/canal-dna.json'));
+        const dna = objeto(await lerJson(join(base, pasta), 'canal/canal-dna.json').catch(() => lerJson(join(base, pasta), 'canal/canal.json')));
         const id = texto(dna?.channel_id);
-        if (id && ID.test(id)) achados.push({ id, nome: texto(dna?.name) ?? id, pasta });
+        if (id && ID.test(id)) achados.push({ id, nome: texto(dna?.name) ?? texto(dna?.nome) ?? id, pasta });
       } catch { /* pasta sem DNA: não é canal */ }
     }
     return achados;
