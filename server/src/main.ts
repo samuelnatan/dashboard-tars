@@ -20,6 +20,9 @@ import { ErroReview, FeedbackReview, type AutorReview } from './review-service.j
 import { postarDecisao } from './review-webhook.js';
 import { Execucao, ExecucaoErro, portaDeExecucao, validarPedido } from './morph/execucao.js';
 import { rotasExecucao } from '../../shared/morph-execucao.js';
+import { rotasCanais } from '../../shared/morph-canais.js';
+import { Canais, CanaisErro } from './morph/canais.js';
+import { BrainArquivos } from './morph/brain-port.js';
 import { criarMorph } from './morph/index.js';
 import { criarRender } from './morph/render.js';
 import { rotasRender } from './morph/fila-http.js';
@@ -77,6 +80,7 @@ const foco = new Foco(db, eventos);
 export const portaExecucao = portaDeExecucao();
 const execucao = new Execucao(db, portaExecucao);
 const youtube = new YouTube(db);
+const canais = new Canais(new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '')), db, youtube, execucao);
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -210,6 +214,31 @@ export const server = createServer(async (req, res) => {
         }
       }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
+      if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
+        try {
+          const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);
+          const ler = async () => req.method === 'POST' ? await lerCorpo(req) : {};
+          if (!p.length) {
+            if (req.method === 'GET') return json(200, { canais: await canais.listar() });
+            if (req.method === 'POST') return json(201, await canais.criar(await lerCorpo(req) as { nome: unknown }));
+          } else if (p[0] === 'rascunhos') {
+            if (p.length === 1 && req.method === 'POST') return json(202, await canais.iniciarAssistente(await lerCorpo(req)));
+            if (p.length === 2 && req.method === 'GET') return json(200, await canais.obterRascunho(p[1]!));
+            if (p.length === 3 && p[2] === 'perfil' && req.method === 'POST') return json(200, canais.atualizarRascunho(p[1]!, await lerCorpo(req)));
+            if (p.length === 3 && p[2] === 'confirmar' && req.method === 'POST') return json(201, await canais.confirmarRascunho(p[1]!, await lerCorpo(req)));
+          } else {
+            const id = p[0]!;
+            if (p.length === 1 && req.method === 'GET') return json(200, await canais.obter(id));
+            if (p.length === 2 && req.method === 'POST' && p[1] === 'atualizar') return json(200, await canais.atualizar(id, await ler()));
+            if (p.length === 2 && req.method === 'POST' && p[1] === 'renomear') return json(200, await canais.renomear(id, await ler()));
+            if (p.length === 2 && req.method === 'POST' && p[1] === 'vinculo-youtube') return json(200, await canais.vincularYoutube(id, (await lerCorpo(req)).contaId));
+            if (p.length === 3 && req.method === 'POST' && p[1] === 'vinculo-youtube' && p[2] === 'remover') return json(200, await canais.desvincularYoutube(id));
+          }
+        } catch (error) {
+          if (error instanceof CanaisErro || error instanceof ExecucaoErro) return json(error.status, { erro: error.message });
+          throw error;
+        }
+      }
       if (path === rotasExecucao.capacidades || path.startsWith(rotasExecucao.execucoes)) {
         try {
           if (req.method === 'GET' && path === rotasExecucao.capacidades) return json(200, await execucao.capacidades());
