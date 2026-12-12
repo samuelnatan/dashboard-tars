@@ -237,6 +237,9 @@ export const server = createServer(async (req, res) => {
           }
         } catch (error) {
           if (error instanceof CanaisErro || error instanceof ExecucaoErro) return json(error.status, { erro: error.message });
+          throw error;
+        }
+      }
       if (path === rotasExecucao.modo || path === rotasExecucao.trocas || path === rotasExecucao.reconciliacao) {
         if (!(portaExecucao instanceof PortaRoteadora)) return json(503, { erro: 'Modo Standalone e contingência exigem MORPH_EXECUCAO=standalone ou roteado.' });
         try {
