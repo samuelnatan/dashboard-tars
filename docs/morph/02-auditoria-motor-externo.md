@@ -263,7 +263,7 @@ Pontos a acompanhar:
 2. A direção e o roteiro exigem uma IA; isso se encaixa na Execution port
    (modo "IA guia" já existe no motor).
 3. Hardware: o motor foi medido em AMD RX 7600 (8 GB). O Samnote não atinge o
-   mínimo; o SamPC é desconhecido (pendente). Ver
+   mínimo; o SamPC (GTX 1060 6 GB) roda o modo GPU, medido. Ver
    [relatório de hardware](05-hardware.md).
 4. O motor não tem token local nem proteção contra outro processo local; o
    Dashboard precisa ser o único cliente (M01-FND).

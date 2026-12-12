@@ -21,3 +21,5 @@ decisões, nunca como reescrita silenciosa.
 | D-13 | Direção e roteiro no baseline respondidos pelo agente da sessão no modo "IA guia", sem chamadas pagas | Direção exige IA; o modo "IA guia escreve" existe no motor | Sim | OCE-53 |
 | D-14 | Motor falará só com o Dashboard (loopback, token local) e nunca será exposto por Tailscale | O motor não tem autenticação | Não aplicável | OCE-47 |
 | D-15 | Issues filhas criadas no projeto "TARS \| Engenharia e automações", com prefixo `[Mxx]`; migrar depois para o projeto dedicado sem duplicar | Complemento E | Sim | OCE-44 |
+| D-16 | Teste de referência (bloco d) passa para o SamPC por SSH; o baseline do Samnote fica como evidência do modo PC fraco, interrompido no render por falta de RAM | Samuel autorizou o SamPC; o Samnote não tem RAM livre para o render | Sim, via coordenador | OCE-69 |
+| D-17 | Venv principal do SamPC usa Python 3.12 baixado por `uv` dentro da pasta de trabalho; venv da GPU fica em 3.11 com PyTorch cu126 | `requirements.txt` exige numpy 2.5.4 (Python 3.12+); a GTX 1060 (Pascal) exige cu126 | Sim | OCE-69 |

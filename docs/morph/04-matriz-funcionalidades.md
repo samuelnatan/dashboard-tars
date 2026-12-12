@@ -30,24 +30,24 @@ A coluna "Baseline" resume a evidência do [baseline](03-baseline.md):
 | F04 | Roteiros de referência (colar ou link de vídeo com transcrição) | `roteiro_fontes.py`, `yt-dlp` | Experimental | OCE-61 | n/e | Depende de baixar áudio do YouTube; revisar termos antes |
 | F05 | Skills e guias de roteiro | `guias/roteiro/*` | Adaptar | OCE-61 | n/e | Humanizer e ECC (MIT); só como referência |
 | F06 | Locução importada (wav/mp3) | `voz/narracao.py` | Disponível | OCE-59 | OK | Caminho do baseline |
-| F07 | Tempos de palavra (Whisper) | `voz/tempos.py`, `gpu/whisper_gpu.py` | Disponível | OCE-59 | ver 03 | No Samnote: Whisper pequeno na CPU |
-| F08 | Legenda por palavra ou frase, `.srt` | `producao/legenda.py` | Disponível | OCE-58 | ver 03 | A partir dos tempos reais |
-| F09 | Direção de cenas por IA com validação por regras | `producao/direcao.py` | Adaptar | OCE-53 | ver 03 | Respostas pela IA guia; ligar à Execution port |
+| F07 | Tempos de palavra (Whisper) | `voz/tempos.py`, `gpu/whisper_gpu.py` | Disponível | OCE-59 | OK | Whisper pequeno: 209 s na CPU do Samnote (PC fraco), 16 s na GPU do SamPC; 74 palavras |
+| F08 | Legenda por palavra ou frase, `.srt` | `producao/legenda.py` | Disponível | OCE-58 | OK | Legenda por palavra no vídeo; `.srt` não verificado |
+| F09 | Direção de cenas por IA com validação por regras | `producao/direcao.py` | Adaptar | OCE-53 | OK | Respostas pela IA guia (eu mesmo, sem IA paga); regras recusaram bancos fora do tema |
 | F10 | Mistura real, gerado e motion (padrão 40/20) | `producao/mistura.py` | Adaptar | OCE-58 | n/e | Configurável por canal e etapa |
-| F11 | Mídia: bancos livres (Wikimedia, Pexels, Pixabay, Unsplash, Openverse, Europeana, Archive, NASA) | `midia/bancos.py` | Adaptar | OCE-58 | ver 03 | Chaves opcionais ficam no Dashboard, nunca no motor |
+| F11 | Mídia: bancos livres (Wikimedia, Pexels, Pixabay, Unsplash, Openverse, Europeana, Archive, NASA) | `midia/bancos.py` | Adaptar | OCE-58 | OK | Wikimedia e Archive; sem chaves (Pixabay/Pexels); limite de 10 buscas por minuto sem contato do canal |
 | F12 | Mídia: vídeo do YouTube por `yt-dlp` (modo cc) | `midia/youtube.py` | Experimental | OCE-58 | n/e | Conferir licença por clipe; manter desligado por padrão |
 | F13 | Imagens geradas (Pollinations) | `midia/geracao.py` | Experimental | OCE-58 | n/e | Serviço público sem contrato; uso pendente de decisão |
 | F14 | Imagens geradas por chave (OpenAI, Gemini) | `midia/geracao.py` | Bloqueada | OCE-55 | n/e | Gasto; sem autorização |
-| F15 | Juiz visual (SigLIP 2) e revisor visual por IA | `gpu/juiz_gpu.py`, `revisor_visual.py` | Bloqueada | OCE-69 | bloq. | Exige GPU com 4 GB+; Samnote não atinge |
+| F15 | Juiz visual (SigLIP 2) e revisor visual por IA | `gpu/juiz_gpu.py`, `revisor_visual.py` | Bloqueada | OCE-69 | bloq. | Samnote não atinge; no SamPC (GTX 1060 6 GB) o juiz rodou, mas o controle de qualidade falhou sem `facenet_pytorch` |
 | F16 | Motion: 18 pacotes de estilo (documentário, dados, editorial) | `motion_pacotes/*` | Disponível | OCE-63 | OK | Licenças MIT, Apache-2.0 e próprias |
 | F17 | Motor HTML (navegador sem janela, Playwright/Puppeteer) | `motor_html/*` | Disponível | OCE-68 | OK | Render das cenas de motion |
 | F18 | "História de palito" (vídeo 100% animado, three.js) | `motores/palito-historia` | Experimental | OCE-63 | n/e | Código incluído "com autorização do dono"; precisa Claude Code; fora do caminho crítico |
-| F19 | Render de cenas e codificação (AMF, NVENC, QuickSync, `libx264`) | `gpu/render_gpu.py`, `pc_fraco.py` | Adaptar | OCE-68 | ver 03 | Vira executor da Render Farm |
-| F20 | Montagem final com trilha, efeitos e créditos | `producao/montagem.py` | Disponível | OCE-58 | ver 03 | |
+| F19 | Render de cenas e codificação (AMF, NVENC, QuickSync, `libx264`) | `gpu/render_gpu.py`, `pc_fraco.py` | Adaptar | OCE-68 | OK | SamPC: 8 cenas em 44 s na GPU; Samnote: render parado esperando RAM (5 GB) no PC fraco |
+| F20 | Montagem final com trilha, efeitos e créditos | `producao/montagem.py` | Disponível | OCE-58 | OK | Montagem em 16 s no SamPC; vídeo 42,7 s H.264 + AAC |
 | F21 | Trilha e efeitos sonoros, mixagem e prévia de mix | `musica_online.py`, `sons.py` | Adaptar | OCE-58 | n/e | Trilha Kevin MacLeod exige crédito CC BY 4.0 |
 | F22 | Miniaturas (capas) com ficha de conferência | `producao/miniatura*.py` | Adaptar | OCE-58 | n/e | Depende de gerador de imagem autorizado |
 | F23 | Entrega do canal (descrição, links, pasta) | `entrega_canal.py` | Adaptar | OCE-58 | n/e | Publicação continua separada (OCE-75) |
-| F24 | Exportar H.264, `.srt`, créditos, narração | `rotas_entrega.py` | Disponível | OCE-58 | ver 03 | |
+| F24 | Exportar H.264, `.srt`, créditos, narração | `rotas_entrega.py` | Disponível | OCE-58 | OK | MP4 H.264 1080p30 e AAC 48 kHz; demais exportações não exercitadas |
 | F25 | Versões em outros idiomas (EN, ES) | `shorts/idiomas.py` | Experimental | OCE-58 | n/e | Módulo mora na pasta de funções pagas; verificar |
 | F26 | Estimativa de créditos antes de produzir | `estudios/longo/creditos.py` | Disponível | OCE-55 | n/e | Útil ao orçamento do spec |
 | F27 | Prévia de 10 s antes de gravar tudo | `estudios/longo/gaveta.json` (`pr_previa_10s`) | Disponível | OCE-58 | n/e | |

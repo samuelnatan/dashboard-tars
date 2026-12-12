@@ -67,24 +67,68 @@ Conclusões para a Render Farm:
 3. O baseline do Samnote mede o piso de desempenho, não o desempenho de
    produção.
 
-## 2. SamPC (pendente)
+## 2. SamPC (medido em 12/12/2026, acesso por SSH com chave já configurada)
 
-Estado verificado: `tailscale status` mostra `sampc` (100.97.74.91) **offline**,
-visto pela última vez há cerca de 9 horas. O Orca tem um ambiente remoto salvo
-chamado `sampc`, mas a conexão (`ws://127.0.0.1:64525/`) recusou a conexão.
-Nenhuma medição foi feita.
+Trabalho feito só em `C:\Users\Sam-PC\morph-trabalho` (clone, ambientes, caches
+e evidências). Nada fora dessa pasta foi alterado.
 
-Ficam pendentes para a issue OCE-69 (SamPC como executor): GPU, driver, CUDA,
-NVENC e AMF, FFmpeg, navegador headless, Whisper, memória, disco e codecs. O
-relatório do Samnote acima serve de modelo de campos.
+| Item | Valor |
+| --- | --- |
+| Sistema | Windows 11 Pro 10.0.26300, PowerShell remoto |
+| CPU | Intel Core i9-9900K, 8 núcleos / 16 threads |
+| Memória | 31,9 GB (2 × 16 GB, 2400 MHz); livre durante o baseline: 6,5 a 17 GB |
+| GPU | NVIDIA GeForce GTX 1060 6 GB, driver 582.28, CUDA 13.0 (driver), pstate P8 em repouso, 120 W |
+| CUDA no PyTorch | 2.9.1+cu126, cuDNN 9.10, capacidade 6.1 (Pascal): funciona |
+| Discos | C: NVMe Kingston 932 GB (≈135 GB livres); HDD HGST 932 GB; Seagate Expansion 1,8 TB |
+| FFmpeg | 2023-09-07 gyan full build; encoders `h264_nvenc`, `hevc_nvenc`, `av1_nvenc`, `h264_qsv`, `h264_mf`, `libx264`; decoders `h264_cuvid`, `hevc_cuvid` |
+| Python / Node / git | 3.11.9 (venv da GPU); Python 3.12.14 baixado por `uv` para o venv principal; Node 24.13.1; git 2.53 |
+| Navegador headless | Chrome Headless Shell 159 (Playwright 1.65.1): renderizou as 8 cenas |
 
-Comando de coleta sugerido (somente leitura), para rodar no SamPC quando
-estiver ligado:
+### Codificação de 20 s de vídeo 1080p30 a 12 Mb/s (`testsrc2`)
 
-```powershell
-Get-CimInstance Win32_VideoController | Select Name,DriverVersion,AdapterRAM
-Get-CimInstance Win32_Processor | Select Name,NumberOfCores,NumberOfLogicalProcessors
-(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
-nvidia-smi
-ffmpeg -hide_banner -encoders | Select-String "nvenc|amf|qsv"
-```
+| Encoder | Tempo | Velocidade |
+| --- | --- | --- |
+| `h264_nvenc` (p5) | 3,3 s | 6,1× tempo real |
+| `hevc_nvenc` (p5) | 1,6 s | 12,3× |
+| `libx264` (medium) | 3,7 s | 5,4× |
+| `h264_mf` | 2,1 s | 9,7× |
+
+A fonte sintética pesa mais que o vídeo real; os números servem só de ordem de
+grandeza. O motor chama o caminho de hardware de "AMF" no log; na NVIDIA ele
+mapeia para NVENC (`util.py`, tabela de placas).
+
+### Whisper pequeno (`openai/whisper-small`), narração de 41 s
+
+| Dispositivo | Carga | Transcrição | Pico de VRAM |
+| --- | --- | --- | --- |
+| GTX 1060 (fp16) | 0,9 s | 6,4 s | 2,0 GB |
+| CPU i9-9900K (fp32) | 0,2 s | 22,6 s | — |
+
+No pipeline do motor, a etapa `tempos` levou 16 s na GPU, contra 209 s na CPU do
+Samnote.
+
+### Tempos por etapa do baseline (mesmo projeto, SamPC em modo GPU)
+
+| Etapa | Tempo | Observação |
+| --- | --- | --- |
+| roteiro | 0 s | roteiro pronto |
+| voz | 4 s | locução importada, normalizada em −14 LUFS |
+| tempos | 16 s | Whisper pequeno na GPU |
+| direção | 60 s | respondida pela IA guia (eu) |
+| mídia | 1.929 s | ≈ 7 min de trabalho do motor; o resto foi espera pela conferência da IA guia |
+| render das cenas | 44 s | 8 cenas, GPU |
+| montagem | 16 s | vídeo de 42,7 s |
+
+### Conclusões para a Render Farm (OCE-68, OCE-69)
+
+1. O SamPC é o executor principal: GPU com NVENC, 6 GB de VRAM (Whisper pequeno
+   usa 2 GB), 16 threads e disco rápido. O baseline completo levou cerca de 1 min
+   de máquina em render e montagem.
+2. A GTX 1060 (Pascal) exige PyTorch cu126; builds cu128 em diante removem esse
+   chip. Fixar a versão no executor.
+3. Faltam no executor `onnxruntime` (detector de cabeças) e `facenet_pytorch`
+   (controle de qualidade da GPU). Ambos são avisos não fatais; instalar só se o
+   critério visual exigir.
+4. O limite de RAM do motor (85 % por padrão) funcionou sem espera no SamPC.
+5. A medição não cobre OmniVoice (excluído), cortes 9:16 (trava paga) nem Whisper
+   médio ou grande; a validação vertical fica em OCE-70.
