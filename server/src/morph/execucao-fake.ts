@@ -40,6 +40,12 @@ export class ExecucaoFalsa implements PortaExecucao {
     this.chamadas.push(`answer:${decisao}`);
     this.pergunta = null;
   }
+  reconciliacoes: string[] = [];
+  async reconciliar(info: { videoId: string; etapa: string; executor: string; token: number; resumo: string }) {
+    this.vivo();
+    this.chamadas.push(`reconciliar:${info.videoId}:${info.etapa}`);
+    this.reconciliacoes.push(`${info.executor}#${info.token}:${info.resumo}`);
+  }
   async cancel(_ref: ReferenciaExecucao, _item: number | null, motivo: string) {
     this.vivo();
     this.chamadas.push(`cancel:${motivo}`);
