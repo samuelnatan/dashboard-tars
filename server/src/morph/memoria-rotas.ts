@@ -10,7 +10,7 @@ type Resposta = (status: number, dados: unknown) => void;
  * POST /aprendizados | /aprendizados/<id>/(editar|desativar|reativar|desfazer) | /promocoes | /promocoes/<id>/decisao | /decisoes-review | /indice
  * Devolve true quando tratou o pedido.
  */
-export async function tratarMemoria(s: Memoria, req: IncomingMessage, path: string, busca: URLSearchParams, json: Resposta, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+export async function tratarMemoria(s: Memoria, req: IncomingMessage, path: string, busca: URLSearchParams, json: Resposta, identificar: (req: IncomingMessage) => string | null = () => null, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
   if (path !== rotasMemoria.base && !path.startsWith(rotasMemoria.base + '/')) return false;
   const r = path.slice(rotasMemoria.base.length).split('/').filter(Boolean).map(decodeURIComponent);
   const escopoDaBusca = () => s.validarEscopo(Object.fromEntries(['tipo', 'canal', 'producao', 'estilo', 'etapa'].map(k => [k, busca.get(k) ?? undefined])));
@@ -31,8 +31,8 @@ export async function tratarMemoria(s: Memoria, req: IncomingMessage, path: stri
       else if (r[0] === 'aprendizados' && r.length === 3 && r[2] === 'desativar') json(200, await s.desativar(r[1]!, corpo));
       else if (r[0] === 'aprendizados' && r.length === 3 && r[2] === 'reativar') json(200, await s.reativar(r[1]!, corpo));
       else if (r[0] === 'aprendizados' && r.length === 3 && r[2] === 'desfazer') json(200, await s.desfazer(r[1]!, corpo));
-      else if (r[0] === 'promocoes' && r.length === 1) json(201, await s.solicitarPromocao(corpo));
-      else if (r[0] === 'promocoes' && r.length === 3 && r[2] === 'decisao') json(200, await s.decidirPromocao(r[1]!, corpo));
+      else if (r[0] === 'promocoes' && r.length === 1) json(201, await s.solicitarPromocao(corpo, identificar(req)));
+      else if (r[0] === 'promocoes' && r.length === 3 && r[2] === 'decisao') json(200, await s.decidirPromocao(r[1]!, corpo, identificar(req)));
       else if (r[0] === 'decisoes-review' && r.length === 1) {
         json(201, await s.registrarDecisaoReview({
           canal: String(corpo.canal ?? ''), producao: String(corpo.producao ?? ''), escolha: String(corpo.escolha ?? ''), revisaoId: String(corpo.revisaoId ?? ''),

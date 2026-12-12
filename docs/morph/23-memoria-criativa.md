@@ -23,7 +23,15 @@ Largura para promoção: produção, estilo e etapa (1) < canal (2) < global MOR
 
 ## Promoção com aprovação
 
-`POST /promocoes` só registra o pedido (`pendente`, com a versão do aprendizado); não promove. `POST /promocoes/<id>/decisao` exige: aprovador da lista `MORPH_APROVADORES` (sem lista, 503: tudo fica pendente), `confirmado: true`, `aprovadoPor` diferente de quem pediu e a `versao` exata do aprendizado que foi vista. Se o aprendizado mudou depois do pedido, o pedido velho é superado e a decisão dá 409. Aprovar cria uma cópia no escopo de destino (origem `promocao`, com `promovidoDe` e aprovador); rejeitar não muda nada. Nenhuma decisão é registrada em nome de ninguém. Limite: sem autenticação de identidade, a lista de aprovadores é um controle de processo, não criptográfico; autenticar o aprovador entra com o shell (OCE-51).
+`POST /promocoes` só registra o pedido (`pendente`, com a versão do aprendizado); não promove. Pedidos do mesmo aprendizado e destino são serializados e há restrição única no SQLite (índice parcial sobre pedidos pendentes, em decisão ou aprovados): pedidos simultâneos viram um só, e pedir de novo depois de aprovado devolve o aprovado. Se o aprendizado mudou depois do pedido, o pedido velho é superado.
+
+`POST /promocoes/<id>/decisao` exige:
+
+- **Identidade autenticada.** O aprovador é a identidade que o Dashboard autentica (o cabeçalho do Tailscale Serve, aceito só na origem pública `*.ts.net` configurada em `PAINEL_PUBLIC_URL`; é o mesmo mecanismo do Review Center). Um nome no corpo não prova nada: sem identidade autenticada a promoção fica **fechada por padrão** (403 `IDENTIDADE_NAO_AUTENTICADA`) até a identidade autenticada do shell (OCE-51) existir; um `aprovadoPor` no corpo que difira da identidade dá 403 `IDENTIDADE_DIVERGENTE`; o cabeçalho enviado fora da origem pública é ignorado.
+- Identidade na lista `MORPH_APROVADORES` (sem lista, 503; tudo fica pendente), `confirmado: true`, aprovador diferente de quem pediu (quando o pedido veio autenticado, `solicitadoPor` é a identidade) e a `versao` exata do aprendizado vista.
+- **Uma decisão por pedido.** As decisões do mesmo pedido são serializadas e a transição `pendente → decidindo` é condicional antes de escrever no destino; decisões simultâneas resultam em uma aprovação e as demais recebem 409 `JA_DECIDIDA`, sem cópia duplicada (a cópia também carrega a chave `promocao:<id>`).
+
+Aprovar cria uma cópia no escopo de destino (origem `promocao`, com `promovidoDe` e aprovador); rejeitar não muda nada. Nenhuma decisão é registrada em nome de ninguém.
 
 ## Review Center
 
@@ -39,11 +47,11 @@ Base `/api/morph/memoria` (atrás da validação de Host; POST exige `x-painel`,
 
 ## Testes
 
-`server/test/morph-memoria.test.ts`, pela API HTTP com TARS-BRAIN de fixture: aprendizado de canal não vaza (listagem, contexto e arquivo); validações; editar, desativar e desfazer em cadeia; promoção sem aprovação recusada (sem confirmação, aprovador não autorizado, autoaprovação, versão velha, sem aprovadores configurados); aprovação válida chegando ao global e visível a outro canal; rejeição; Review Center com tipo, origem e idempotência; índice somente leitura e escrita desligada por padrão.
+`server/test/morph-memoria.test.ts`, pela API HTTP com TARS-BRAIN de fixture: aprendizado de canal não vaza (listagem, contexto e arquivo); validações; editar, desativar e desfazer em cadeia; promoção sem aprovação recusada (sem identidade autenticada, nome no corpo, cabeçalho em origem local, sem confirmação, aprovador não autorizado, autoaprovação, versão velha, sem aprovadores configurados); decisões e pedidos simultâneos sem duplicar; aprovação válida chegando ao global e visível a outro canal; rejeição; Review Center com tipo, origem e idempotência; índice somente leitura e escrita desligada por padrão.
 
 ## Pendências
 
 - Criar o `MORPH.md` e os arquivos globais no TARS-BRAIN real: migração (OCE-76).
-- Identidade autenticada do aprovador e tela de aprovação: shell (OCE-51).
+- Tela de aprovação e identidade autenticada do shell (OCE-51); até lá a decisão só funciona pela origem pública autenticada do Tailscale Serve.
 - Mapear o `canal_id` do Review Center para o canal do MORPH quando diferirem (por exemplo, o Jardim Vertical legado, até a migração).
 - Consumo da memória pelo DNA e pelos prompts das etapas (`GET /contexto`): OCE-57 e etapas.

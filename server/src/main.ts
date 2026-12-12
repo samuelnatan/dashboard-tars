@@ -123,6 +123,15 @@ function autorReview(req: import('node:http').IncomingMessage, host: string | un
       login.toLowerCase() !== reviewOwner || !/^[a-z0-9][a-z0-9._@-]{1,63}$/i.test(login)) return null;
   return { kind: 'humana', id: login.toLowerCase(), name: login, role: 'dono' };
 }
+/**
+ * Identidade autenticada do Dashboard: o cabeçalho do Tailscale Serve, só aceito na origem pública (*.ts.net) configurada.
+ * É o mesmo mecanismo do Review Center. Fora dela (loopback, sem cabeçalho) não há identidade.
+ */
+function identidadeAutenticada(req: import('node:http').IncomingMessage, host: string | undefined): string | null {
+  const login = req.headers['tailscale-user-login'];
+  if (!publicUrl || host !== publicUrl.host.toLowerCase() || typeof login !== 'string' || !/^[a-z0-9][a-z0-9._@-]{1,63}$/i.test(login)) return null;
+  return login.toLowerCase();
+}
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
   [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
@@ -238,7 +247,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
-      try { if (await tratarMemoria(memoria, req, path, searchParams, json)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
+      try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {

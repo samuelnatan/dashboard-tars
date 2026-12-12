@@ -24,24 +24,30 @@ test('API de memória criativa: escopos sem vazamento, promoção só com aprova
   process.env.BRAIN_ROOT = brain;
   process.env.PAINEL_DADOS = dados;
   process.env.PAINEL_PORTA = String(PORTA);
-  process.env.PAINEL_PUBLIC_URL = '';
+  process.env.PAINEL_PUBLIC_URL = 'https://painel-teste.example.ts.net';
   process.env.PAINEL_REVIEW_TEST = '0';
   process.env.MORPH_MOTOR = 'desligado';
   process.env.MORPH_APROVADORES = 'aprovador-x, aprovador-y';
   delete process.env.MORPH_INDICE_ESCRITA;
   const { server } = await import('../src/main.js');
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>(resolve => server.listen(0, 'localhost', resolve));
   t.after(async () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
     for (const p of [brain, dados]) await rm(p, { recursive: true, force: true }).catch(() => undefined);
   });
   const porta = (server.address() as { port: number }).port;
-  const host = `127.0.0.1:${PORTA}`;
-  const pedir = (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host) => new Promise<Resp>((resolve, reject) => {
+  const host = `localhost:${PORTA}`;
+  const publico = 'painel-teste.example.ts.net';
+  // `como`: identidade autenticada (cabeçalho do Tailscale Serve, só aceito na origem pública configurada).
+  const pedir = (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host, como?: string) => new Promise<Resp>((resolve, reject) => {
     const dado = corpo === undefined ? undefined : JSON.stringify(corpo);
     const req = request({
-      host: '127.0.0.1', port: porta, path, method: metodo,
-      headers: { host: hostHeader, ...(dado ? { 'content-type': 'application/json', 'x-painel': '1', origin: `http://${host}`, 'content-length': Buffer.byteLength(dado) } : {}) },
+      host: 'localhost', port: porta, path, method: metodo,
+      headers: {
+        host: como && !como.startsWith('!') ? publico : hostHeader,
+        ...(como ? { 'tailscale-user-login': como.replace(/^!/, '') } : {}),
+        ...(dado ? { 'content-type': 'application/json', 'x-painel': '1', origin: como && !como.startsWith('!') ? `https://${publico}` : `http://${host}`, 'content-length': Buffer.byteLength(dado) } : {}),
+      },
     }, res => {
       let texto = '';
       res.setEncoding('utf8');
@@ -123,14 +129,19 @@ test('API de memória criativa: escopos sem vazamento, promoção só com aprova
   assert.equal(repetido.corpo.id, pedido.corpo.id, 'pedido repetido não duplica');
   const globalVazio = async () => (await pedir('GET', `${b}/aprendizados${q({ tipo: 'global_morph' })}`)).corpo.aprendizados.length;
   assert.equal(await globalVazio(), 0, 'pendente não promove');
-  const decidir = (corpo: Record<string, unknown>) => pedir('POST', `${b}/promocoes/${pedido.corpo.id}/decisao`, corpo);
-  assert.equal((await decidir({ aprovadoPor: 'aprovador-x', decisao: 'aprovada', versao: 1 })).corpo.codigo, 'SEM_CONFIRMACAO');
-  assert.equal((await decidir({ aprovadoPor: 'ana', decisao: 'aprovada', confirmado: true, versao: 1 })).corpo.codigo, 'APROVADOR_NAO_AUTORIZADO', 'o próprio agente não aprova');
-  assert.equal((await decidir({ decisao: 'aprovada', confirmado: true, versao: 1 })).corpo.codigo, 'AUTOR_INVALIDO');
+  const decidir = (corpo: Record<string, unknown>, como?: string) => pedir('POST', `${b}/promocoes/${pedido.corpo.id}/decisao`, corpo, host, como);
+  assert.equal((await decidir({ decisao: 'aprovada', versao: 1 }, 'aprovador-x')).corpo.codigo, 'SEM_CONFIRMACAO');
+  assert.equal((await decidir({ decisao: 'aprovada', confirmado: true, versao: 1 }, 'ana')).corpo.codigo, 'APROVADOR_NAO_AUTORIZADO', 'o próprio agente não aprova');
+  // Identidade: sem autenticação a promoção fica fechada; nome no corpo ou cabeçalho forjado em origem local não valem.
+  assert.equal((await decidir({ decisao: 'aprovada', confirmado: true, versao: 1 })).corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA');
+  assert.equal((await decidir({ aprovadoPor: 'aprovador-x', decisao: 'aprovada', confirmado: true, versao: 1 })).status, 403, 'o nome no corpo não prova nada');
+  assert.equal((await decidir({ decisao: 'aprovada', confirmado: true, versao: 1 }, '!aprovador-x')).corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA', 'cabeçalho em origem não pública é ignorado');
+  assert.equal((await decidir({ aprovadoPor: 'aprovador-y', decisao: 'aprovada', confirmado: true, versao: 1 }, 'aprovador-x')).corpo.codigo, 'IDENTIDADE_DIVERGENTE');
+  assert.equal(await globalVazio(), 0);
   const pAuto = await pedir('POST', `${b}/promocoes`, { aprendizadoId: pid, destino: { tipo: 'global_tars' }, solicitadoPor: 'aprovador-x' });
-  assert.equal((await pedir('POST', `${b}/promocoes/${pAuto.corpo.id}/decisao`, { aprovadoPor: 'aprovador-x', decisao: 'aprovada', confirmado: true, versao: 1 })).corpo.codigo, 'AUTOAPROVACAO');
+  assert.equal((await pedir('POST', `${b}/promocoes/${pAuto.corpo.id}/decisao`, { decisao: 'aprovada', confirmado: true, versao: 1 }, host, 'aprovador-x')).corpo.codigo, 'AUTOAPROVACAO');
   await pedir('POST', `${b}/aprendizados/${pid}/editar`, { autor: 'ana', texto: 'Abrir com a pergunta do problema do espectador.' });
-  assert.equal((await decidir({ aprovadoPor: 'aprovador-x', decisao: 'aprovada', confirmado: true, versao: 1 })).corpo.codigo, 'VERSAO_DIVERGENTE', 'a decisão vale para a versão que foi vista');
+  assert.equal((await decidir({ decisao: 'aprovada', confirmado: true, versao: 1 }, 'aprovador-x')).corpo.codigo, 'VERSAO_DIVERGENTE', 'a decisão vale para a versão que foi vista');
   assert.equal(await globalVazio(), 0);
   assert.equal((await pedir('GET', `${b}/promocoes?estado=pendente`)).corpo.promocoes.length, 2);
 
@@ -142,21 +153,21 @@ test('API de memória criativa: escopos sem vazamento, promoção só com aprova
   const nova2 = await pedir('POST', `${b}/promocoes`, { aprendizadoId: pid, destino: { tipo: 'global_morph' }, solicitadoPor: 'ana' });
   assert.equal(nova2.corpo.versao, 2);
   assert.notEqual(nova2.corpo.id, pedido.corpo.id, 'texto mudou: novo pedido');
-  assert.equal((await decidir({ aprovadoPor: 'aprovador-x', decisao: 'aprovada', confirmado: true, versao: 2 })).corpo.codigo, 'JA_DECIDIDA', 'o pedido velho foi superado');
+  assert.equal((await decidir({ decisao: 'aprovada', confirmado: true, versao: 2 }, 'aprovador-x')).corpo.codigo, 'JA_DECIDIDA', 'o pedido velho foi superado');
   const p2 = await pedir('POST', `${b}/promocoes`, { aprendizadoId: pid, destino: { tipo: 'global_tars' }, solicitadoPor: 'ana' });
-  const ok = await pedir('POST', `${b}/promocoes/${p2.corpo.id}/decisao`, { aprovadoPor: 'Aprovador-Y', decisao: 'aprovada', confirmado: true, versao: 2, nota: 'ok' });
+  const ok = await pedir('POST', `${b}/promocoes/${p2.corpo.id}/decisao`, { decisao: 'aprovada', confirmado: true, versao: 2, nota: 'ok' }, host, 'aprovador-y');
   assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
-  assert.deepEqual([ok.corpo.estado, ok.corpo.decididoPor], ['aprovada', 'Aprovador-Y']);
+  assert.deepEqual([ok.corpo.estado, ok.corpo.decididoPor], ['aprovada', 'aprovador-y']);
   const globalTars = (await pedir('GET', `${b}/aprendizados${q({ tipo: 'global_tars' })}`)).corpo.aprendizados;
   assert.equal(globalTars.length, 1);
-  assert.deepEqual([globalTars[0].origem.tipo, globalTars[0].origem.aprovadoPor, globalTars[0].promovidoDe.id], ['promocao', 'Aprovador-Y', pid]);
-  assert.equal((await pedir('POST', `${b}/promocoes/${p2.corpo.id}/decisao`, { aprovadoPor: 'aprovador-x', decisao: 'aprovada', confirmado: true, versao: 2 })).corpo.codigo, 'JA_DECIDIDA');
+  assert.deepEqual([globalTars[0].origem.tipo, globalTars[0].origem.aprovadoPor, globalTars[0].promovidoDe.id], ['promocao', 'aprovador-y', pid]);
+  assert.equal((await pedir('POST', `${b}/promocoes/${p2.corpo.id}/decisao`, { decisao: 'aprovada', confirmado: true, versao: 2 }, host, 'aprovador-x')).corpo.codigo, 'JA_DECIDIDA');
   const ctxOutro = (await pedir('GET', `${b}/contexto${q({ canal: 'canal-b' })}`)).corpo;
   assert.equal(ctxOutro.grupos.find((g: any) => g.escopo.tipo === 'global_tars').aprendizados.length, 1, 'o global aprovado vale para outro canal');
   assert.equal(ctxOutro.grupos.find((g: any) => g.escopo.tipo === 'canal').aprendizados.length, 0);
   // Rejeição não promove. Regra global não se edita direto; desativar e desfazer seguem possíveis.
   const p3 = await pedir('POST', `${b}/promocoes`, { aprendizadoId: pid, destino: { tipo: 'global_morph' }, solicitadoPor: 'ana' });
-  assert.equal((await pedir('POST', `${b}/promocoes/${p3.corpo.id}/decisao`, { aprovadoPor: 'aprovador-x', decisao: 'rejeitada', confirmado: true, versao: 2 })).corpo.estado, 'rejeitada');
+  assert.equal((await pedir('POST', `${b}/promocoes/${p3.corpo.id}/decisao`, { decisao: 'rejeitada', confirmado: true, versao: 2 }, host, 'aprovador-x')).corpo.estado, 'rejeitada');
   assert.equal(await globalVazio(), 0);
   assert.equal((await pedir('POST', `${b}/aprendizados/${globalTars[0].id}/editar`, { autor: 'ana', texto: 'mudar' })).corpo.codigo, 'EDICAO_GLOBAL_EXIGE_APROVACAO');
   assert.equal((await pedir('POST', `${b}/aprendizados/${globalTars[0].id}/desativar`, { autor: 'ana' })).corpo.ativo, false);
@@ -164,7 +175,7 @@ test('API de memória criativa: escopos sem vazamento, promoção só com aprova
   // Sem aprovadores configurados, nada é decidido.
   delete process.env.MORPH_APROVADORES;
   const p4 = await pedir('POST', `${b}/promocoes`, { aprendizadoId: prod.corpo.id, destino: { tipo: 'canal', canal: 'canal-a' }, solicitadoPor: 'ana' });
-  assert.equal((await pedir('POST', `${b}/promocoes/${p4.corpo.id}/decisao`, { aprovadoPor: 'aprovador-x', decisao: 'aprovada', confirmado: true, versao: 1 })).corpo.codigo, 'SEM_APROVADOR_CONFIGURADO');
+  assert.equal((await pedir('POST', `${b}/promocoes/${p4.corpo.id}/decisao`, { decisao: 'aprovada', confirmado: true, versao: 1 }, host, 'aprovador-x')).corpo.codigo, 'SEM_APROVADOR_CONFIGURADO');
   process.env.MORPH_APROVADORES = 'aprovador-x';
 
   // Review Center: aprovação, rejeição e correção entram no escopo local da produção, com tipo e origem; idempotente.
@@ -192,4 +203,17 @@ test('API de memória criativa: escopos sem vazamento, promoção só com aprova
   assert.equal((await pedir('POST', `${b}/indice`, { confirmado: true })).status, 201);
   assert.ok((await readFile(join(brain, 'MORPH.md'), 'utf8')).startsWith('# MORPH'));
   delete process.env.MORPH_INDICE_ESCRITA;
+
+  // Concorrência: duas decisões simultâneas do mesmo pedido promovem uma vez só; pedidos simultâneos viram um.
+  const conc = await nova({ escopo: { tipo: 'canal', canal: 'canal-a' }, texto: 'Regra concorrente.' });
+  const pedidos = await Promise.all([1, 2, 3, 4].map(() => pedir('POST', `${b}/promocoes`, { aprendizadoId: conc.corpo.id, destino: { tipo: 'global_morph' }, solicitadoPor: 'ana' })));
+  assert.equal(new Set(pedidos.map(x => x.corpo.id)).size, 1, 'pedidos simultâneos do mesmo aprendizado e destino geram um só');
+  const idc = pedidos[0]!.corpo.id;
+  const decisoes = await Promise.all([1, 2, 3].map(() => pedir('POST', `${b}/promocoes/${idc}/decisao`, { decisao: 'aprovada', confirmado: true, versao: 1 }, host, 'aprovador-x')));
+  assert.deepEqual(decisoes.map(x => x.status).sort(), [200, 409, 409]);
+  assert.ok(decisoes.filter(x => x.status === 409).every(x => x.corpo.codigo === 'JA_DECIDIDA'));
+  const copias = (await pedir('GET', `${b}/aprendizados${q({ tipo: 'global_morph' })}`)).corpo.aprendizados.filter((a: any) => a.promovidoDe?.id === conc.corpo.id);
+  assert.equal(copias.length, 1, 'uma única cópia no global MORPH');
+  const outra = await pedir('POST', `${b}/promocoes`, { aprendizadoId: conc.corpo.id, destino: { tipo: 'global_morph' }, solicitadoPor: 'ana' });
+  assert.deepEqual([outra.corpo.id, outra.corpo.estado], [idc, 'aprovada'], 'pedir de novo depois de aprovada devolve a aprovada, sem duplicar');
 });

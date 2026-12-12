@@ -58,6 +58,7 @@ export class Memoria {
         id TEXT PRIMARY KEY, aprendizado_id TEXT NOT NULL, origem_escopo TEXT NOT NULL, destino TEXT NOT NULL, versao INTEGER NOT NULL,
         texto_sha TEXT NOT NULL, motivo TEXT, solicitado_por TEXT NOT NULL, solicitado_em TEXT NOT NULL, estado TEXT NOT NULL,
         decidido_por TEXT, decidido_em TEXT, nota TEXT, destino_id TEXT);
+      CREATE UNIQUE INDEX IF NOT EXISTS morph_memoria_promocao_unica ON morph_memoria_promocoes (aprendizado_id, destino) WHERE estado IN ('pendente', 'decidindo', 'aprovada');
     `);
   }
 
@@ -295,15 +296,20 @@ export class Memoria {
   // ---------- promoção com aprovação ----------
   private aprovadores(): string[] { return (this.opcoes.aprovadores?.() ?? []).map(s => s.trim().toLowerCase()).filter(Boolean); }
 
-  async solicitarPromocao(corpo: Record<string, unknown>) {
-    const por = this.autor(corpo.solicitadoPor, 'solicitadoPor');
+  /** `identidade`: quem pede, quando autenticado; senão vale `solicitadoPor` (um agente, por exemplo). Pedidos do mesmo aprendizado e destino são serializados. */
+  solicitarPromocao(corpo: Record<string, unknown>, identidade: string | null = null) {
+    const por = identidade ?? this.autor(corpo.solicitadoPor, 'solicitadoPor');
+    return this.serializar('promocoes', () => this.solicitarSerializado(corpo, por));
+  }
+
+  private async solicitarSerializado(corpo: Record<string, unknown>, por: string) {
     const a = await this.obter(String(corpo.aprendizadoId ?? ''));
     if (a.desfeito || !a.ativo) throw new MemoriaErro(409, 'Só aprendizado ativo pode ser promovido.');
     const destino = this.validarEscopo(corpo.destino);
     if (locais.includes(destino.tipo) && destino.tipo !== 'canal') throw new MemoriaErro(400, 'O destino deve ser canal, global_morph ou global_tars.', 'DESTINO_INVALIDO');
     if (largura[destino.tipo] <= largura[a.escopo.tipo]) throw new MemoriaErro(400, 'A promoção vai para um escopo mais amplo que o de origem.', 'DESTINO_INVALIDO');
     if (destino.tipo === 'canal' && destino.canal !== a.escopo.canal) throw new MemoriaErro(400, 'Promover para canal só vale dentro do mesmo canal.', 'DESTINO_INVALIDO');
-    const existente = this.db.prepare("SELECT id FROM morph_memoria_promocoes WHERE aprendizado_id = ? AND destino = ? AND estado = 'pendente'").get(a.id, JSON.stringify(destino)) as { id: string } | undefined;
+    const existente = this.db.prepare("SELECT id FROM morph_memoria_promocoes WHERE aprendizado_id = ? AND destino = ? AND estado IN ('pendente', 'decidindo', 'aprovada')").get(a.id, JSON.stringify(destino)) as { id: string } | undefined;
     if (existente) {
       const atual = this.promocao(existente.id);
       if (atual.versao === a.versao) return atual;
@@ -311,9 +317,16 @@ export class Memoria {
       this.db.prepare("UPDATE morph_memoria_promocoes SET estado = 'superada', decidido_em = ? WHERE id = ?").run(agora(), existente.id);
     }
     const id = `pr-${randomBytes(5).toString('hex')}`;
-    this.db.prepare(`INSERT INTO morph_memoria_promocoes (id, aprendizado_id, origem_escopo, destino, versao, texto_sha, motivo, solicitado_por, solicitado_em, estado)
-      VALUES (?,?,?,?,?,?,?,?,?,'pendente')`)
-      .run(id, a.id, JSON.stringify(a.escopo), JSON.stringify(destino), a.versao, hash(a.texto), typeof corpo.motivo === 'string' ? corpo.motivo.slice(0, 500) : null, por, agora());
+    try {
+      this.db.prepare(`INSERT INTO morph_memoria_promocoes (id, aprendizado_id, origem_escopo, destino, versao, texto_sha, motivo, solicitado_por, solicitado_em, estado)
+        VALUES (?,?,?,?,?,?,?,?,?,'pendente')`)
+        .run(id, a.id, JSON.stringify(a.escopo), JSON.stringify(destino), a.versao, hash(a.texto), typeof corpo.motivo === 'string' ? corpo.motivo.slice(0, 500) : null, por, agora());
+    } catch {
+      // A restrição única venceu uma corrida: devolve o pedido que já existe.
+      const ja = this.db.prepare("SELECT id FROM morph_memoria_promocoes WHERE aprendizado_id = ? AND destino = ? AND estado IN ('pendente', 'decidindo', 'aprovada')").get(a.id, JSON.stringify(destino)) as { id: string } | undefined;
+      if (!ja) throw new MemoriaErro(409, 'Não foi possível registrar o pedido.');
+      return this.promocao(ja.id);
+    }
     return this.promocao(id);
   }
 
@@ -334,12 +347,22 @@ export class Memoria {
   }
 
   /**
-   * Decisão sobre uma promoção. Nunca é automática nem em nome de quem não decidiu: exige aprovador da lista configurada
-   * (MORPH_APROVADORES), diferente de quem pediu, `confirmado: true` e a versão exata do aprendizado que foi vista.
+   * Decisão sobre uma promoção. A identidade vem da autenticação do Dashboard (`identidade`), nunca do corpo do pedido:
+   * sem identidade autenticada a promoção fica fechada (403). Exige ainda aprovador da lista MORPH_APROVADORES,
+   * `confirmado: true`, aprovador diferente de quem pediu e a versão exata do aprendizado que foi vista.
+   * Decisões do mesmo pedido são serializadas e a transição `pendente → decidindo` é condicional: só uma vence.
    */
-  async decidirPromocao(id: string, corpo: Record<string, unknown>) {
+  decidirPromocao(id: string, corpo: Record<string, unknown>, identidade: string | null) {
+    return this.serializar(`promocao:${id}`, () => this.decidirSerializado(id, corpo, identidade));
+  }
+
+  private async decidirSerializado(id: string, corpo: Record<string, unknown>, identidade: string | null) {
     const p = this.promocao(id);
-    const por = this.autor(corpo.aprovadoPor, 'aprovadoPor');
+    if (!identidade) throw new MemoriaErro(403, 'Decidir promoção exige identidade autenticada do aprovador (OCE-51); sem ela a promoção fica fechada.', 'IDENTIDADE_NAO_AUTENTICADA');
+    const por = identidade;
+    if (corpo.aprovadoPor !== undefined && String(corpo.aprovadoPor).toLowerCase() !== por.toLowerCase()) {
+      throw new MemoriaErro(403, 'O nome informado não é o da identidade autenticada.', 'IDENTIDADE_DIVERGENTE');
+    }
     const decisao = corpo.decisao;
     if (decisao !== 'aprovada' && decisao !== 'rejeitada') throw new MemoriaErro(400, 'decisao: aprovada ou rejeitada.', 'DECISAO_INVALIDA');
     if (corpo.confirmado !== true) throw new MemoriaErro(400, 'A decisão exige confirmado: true, dado por quem decide.', 'SEM_CONFIRMACAO');
@@ -352,16 +375,24 @@ export class Memoria {
     if (corpo.versao !== origem.versao || origem.versao !== p.versao) {
       throw new MemoriaErro(409, 'O aprendizado mudou desde o pedido: a decisão se refere à versão vista.', 'VERSAO_DIVERGENTE', { versao: origem.versao, pedida: p.versao });
     }
+    if (decisao === 'aprovada' && (origem.desfeito || !origem.ativo)) throw new MemoriaErro(409, 'O aprendizado foi desativado ou desfeito.');
+    // Reserva a decisão antes de escrever no destino: quem não conseguir a transição não grava nada.
+    const reservou = this.db.prepare("UPDATE morph_memoria_promocoes SET estado = 'decidindo' WHERE id = ? AND estado = 'pendente'").run(id).changes;
+    if (reservou !== 1) throw new MemoriaErro(409, 'Esta promoção já foi decidida.', 'JA_DECIDIDA');
     const nota = typeof corpo.nota === 'string' ? corpo.nota.slice(0, 500) : null;
     let destinoId: string | null = null;
-    if (decisao === 'aprovada') {
-      if (origem.desfeito || !origem.ativo) throw new MemoriaErro(409, 'O aprendizado foi desativado ou desfeito.');
-      const em = agora();
-      const novo = await this.inserir(p.destino, instantaneo(origem), { tipo: 'promocao', por: p.solicitadoPor, aprovadoPor: por, aprovadoEm: em },
-        { id: origem.id, escopo: origem.escopo, versao: origem.versao });
-      destinoId = novo.id;
+    try {
+      if (decisao === 'aprovada') {
+        const em = agora();
+        const novo = await this.inserir(p.destino, instantaneo(origem), { tipo: 'promocao', por: p.solicitadoPor, aprovadoPor: por, aprovadoEm: em, chave: `promocao:${id}` },
+          { id: origem.id, escopo: origem.escopo, versao: origem.versao });
+        destinoId = novo.id;
+      }
+    } catch (erro) {
+      this.db.prepare("UPDATE morph_memoria_promocoes SET estado = 'pendente' WHERE id = ? AND estado = 'decidindo'").run(id);
+      throw erro;
     }
-    this.db.prepare("UPDATE morph_memoria_promocoes SET estado = ?, decidido_por = ?, decidido_em = ?, nota = ?, destino_id = ? WHERE id = ? AND estado = 'pendente'")
+    this.db.prepare("UPDATE morph_memoria_promocoes SET estado = ?, decidido_por = ?, decidido_em = ?, nota = ?, destino_id = ? WHERE id = ? AND estado = 'decidindo'")
       .run(decisao, por, agora(), nota, destinoId, id);
     return this.promocao(id);
   }
