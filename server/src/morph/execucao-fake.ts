@@ -40,6 +40,17 @@ export class ExecucaoFalsa implements PortaExecucao {
     this.chamadas.push(`answer:${decisao}`);
     this.pergunta = null;
   }
+  reconciliacoes: string[] = [];
+  chavesRecebidas: string[] = [];
+  /** Simula a falha ambígua: o Orca aceita a mensagem e a conexão cai antes da resposta. */
+  falharDepoisDeAceitar = false;
+  async reconciliar(info: { videoId: string; etapa: string; executor: string; token: number; resumo: string; chave: string; tentativa: number }) {
+    this.vivo();
+    this.chamadas.push(`reconciliar:${info.videoId}:${info.etapa}`);
+    if (!this.chavesRecebidas.includes(info.chave)) this.reconciliacoes.push(`${info.executor}#${info.token}:${info.resumo}`); // o receptor ignora chave repetida
+    this.chavesRecebidas.push(info.chave);
+    if (this.falharDepoisDeAceitar) { this.falharDepoisDeAceitar = false; throw new OrcaIndisponivel('resposta perdida'); }
+  }
   async cancel(_ref: ReferenciaExecucao, _item: number | null, motivo: string) {
     this.vivo();
     this.chamadas.push(`cancel:${motivo}`);

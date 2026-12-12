@@ -1,0 +1,149 @@
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { CapacidadesExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../../shared/morph-execucao.js';
+import { CLIS, SEM_LOGIN, detectarTodas, localizar, type CliDef, type CliDetectada, type CliId } from './clis.js';
+
+export class ErroStandalone extends Error {
+  constructor(readonly status: number, mensagem: string) { super(mensagem); }
+}
+
+export type Lancador = (exe: string, args: string[], opcoes: SpawnOptions) => ChildProcess;
+
+/** Ponte com o lease: a CLI só segue e só grava enquanto a execução ainda é dona da etapa. */
+export interface GuardaDoLease {
+  /** Batida: renova o lease; false = perdeu (venceu ou outro assumiu). */
+  renovar(): boolean;
+  /** Confirma o resultado de forma atômica; false = não pode gravar nada. */
+  finalizar(): boolean;
+}
+
+export interface OpcoesStandalone {
+  /** Intervalo da batida que renova o lease enquanto a CLI roda (padrão: 5 min, 1/3 do prazo do lease). */
+  batidaMs?: number;
+  /** Pasta onde cada execução grava sua saída (dentro dos dados do Dashboard; nunca no git). */
+  dados: string;
+  /** Execução real de CLI consome a assinatura da pessoa: só liga com MORPH_STANDALONE_EXECUTAR=1. */
+  executar: boolean;
+  env?: NodeJS.ProcessEnv;
+  /** Fixa a CLI (MORPH_STANDALONE_CLI); senão, a primeira pronta. */
+  preferida?: CliId | null;
+  detectar?: () => Promise<CliDetectada[]>;
+  lancar?: Lancador;
+  /** Onde está o executável da CLI (testes trocam; o padrão procura no PC). */
+  localizarExe?: (def: CliDef) => string | null;
+  prazoMs?: number;
+}
+
+/** Só o necessário para o CLI achar a própria sessão de login. Nada do ambiente do Dashboard (chaves, tokens) passa adiante. */
+const REPASSE = ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'ComSpec', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA',
+  'ProgramData', 'ProgramFiles', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'USER', 'USERNAME'];
+export function ambienteMinimo(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const saida: NodeJS.ProcessEnv = {};
+  for (const k of REPASSE) if (env[k] !== undefined) saida[k] = env[k];
+  return saida;
+}
+
+export function promptDoPedido(p: PedidoDeEtapa): string {
+  const h = p.handoff;
+  return [
+    `Você executa a etapa "${p.etapa}" do vídeo ${p.videoId} no MORPH. Faça só o que o handoff pede e responda com o resultado.`,
+    `IDs: ${h.ids.join(', ') || '—'}`, `Caminhos: ${h.caminhos.join('; ') || '—'}`, `Delta: ${h.delta}`,
+    `Pronto quando: ${h.criterioDePronto}`, `Limites: ${h.limites || '—'}`, `Destino: ${h.destino}`,
+  ].join('\n');
+}
+
+interface Rodada { estado: StatusExecucao['estado']; detalhe: string | null; cli: CliDef; proc: ChildProcess | null }
+
+/** Adaptador Standalone da Execution port: uma CLI de IA autenticada pela própria pessoa executa a etapa, sem Orca. */
+export class AdaptadorStandalone implements PortaExecucao {
+  private readonly rodadas = new Map<string, Rodada>();
+  constructor(private readonly o: OpcoesStandalone) {}
+
+  private detectadas(): Promise<CliDetectada[]> { return (this.o.detectar ?? (() => detectarTodas(this.o.env ?? process.env)))(); }
+
+  /** Qual CLI executaria agora; é também o "executor" do lease. */
+  async escolher(): Promise<CliId> {
+    const lista = await this.detectadas();
+    const prontas = lista.filter(c => c.prontaParaExecutar);
+    const alvo = this.o.preferida ? prontas.find(c => c.id === this.o.preferida) : prontas[0];
+    if (!alvo) throw new ErroStandalone(503, 'Nenhuma CLI pronta para executar (Codex, Claude Code ou Antigravity). Instale e entre pelo fluxo oficial da CLI.');
+    return alvo.id;
+  }
+
+  async capabilities(): Promise<CapacidadesExecucao> {
+    const lista = await this.detectadas();
+    const prontas = lista.filter(c => c.prontaParaExecutar);
+    return {
+      modo: 'standalone', disponivel: prontas.length > 0 && this.o.executar,
+      agenteCentral: { nome: 'CLI direta', encontrado: lista.some(c => c.instalado), pausado: null },
+      versaoCli: prontas[0]?.versao ?? lista.find(c => c.instalado)?.versao ?? null,
+      comandos: lista.map(c => ({ comando: c.nome, disponivel: c.prontaParaExecutar, flags: c.flagsPresentes })),
+      clis: lista,
+      limites: [
+        'O login é o fluxo oficial de cada CLI, feito por você no terminal. O MORPH nunca pede, lê, guarda nem repassa senha, token ou arquivo de credencial.',
+        'Detectar só roda --version e --help. Executar uma etapa consome a assinatura da CLI e só liga com MORPH_STANDALONE_EXECUTAR=1.',
+        'Sem pergunta ao Samuel no meio da etapa: a CLI roda não interativa; dúvida vira falha com o motivo.',
+      ],
+      ...(this.o.executar ? {} : { aviso: 'Execução real desligada (MORPH_STANDALONE_EXECUTAR). Só a detecção funciona.' }),
+    };
+  }
+
+  async run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao, guarda?: GuardaDoLease): Promise<{ item: number | null; mensagem: string | null }> {
+    if (!this.o.executar) throw new ErroStandalone(403, 'A execução real de CLI está desligada (MORPH_STANDALONE_EXECUTAR). Nada foi enviado à CLI.');
+    const id = await this.escolher();
+    const def = CLIS.find(c => c.id === id)!;
+    const exe = (this.o.localizarExe ?? (d => localizar(d, this.o.env ?? process.env)))(def);
+    if (!exe) throw new ErroStandalone(503, `${def.nome} não está mais instalado.`);
+    const pasta = join(this.o.dados, 'standalone', ref.id);
+    await mkdir(pasta, { recursive: true });
+    const proc = (this.o.lancar ?? ((e, a, op) => spawn(e, a, op)))(exe, def.argsDeExecucao, {
+      cwd: pasta, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: ambienteMinimo(this.o.env ?? process.env),
+    });
+    const r: Rodada = { estado: 'rodando', detalhe: null, cli: def, proc };
+    this.rodadas.set(ref.id, r);
+    let saida = '', erro = '';
+    proc.stdout?.on('data', (d: Buffer) => { if (saida.length < 1_000_000) saida += d.toString('utf8'); });
+    proc.stderr?.on('data', (d: Buffer) => { if (erro.length < 100_000) erro += d.toString('utf8'); });
+    const perder = () => { if (r.estado === 'rodando') { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: a CLI foi encerrada e nada foi gravado.'; } try { proc.kill(); } catch { /* já saiu */ } };
+    const batida = guarda ? setInterval(() => { if (r.estado === 'rodando' && !guarda.renovar()) perder(); }, this.o.batidaMs ?? 5 * 60_000) : null;
+    batida?.unref();
+    const prazo = setTimeout(() => { if (r.estado === 'rodando') { r.estado = 'falhou'; r.detalhe = 'A CLI estourou o prazo.'; proc.kill(); } }, this.o.prazoMs ?? 20 * 60_000);
+    prazo.unref();
+    proc.once('error', e => { clearTimeout(prazo); if (batida) clearInterval(batida); r.estado = 'falhou'; r.detalhe = `Falha ao abrir ${def.nome}: ${e.message.slice(0, 120)}`; r.proc = null; });
+    proc.once('close', code => {
+      clearTimeout(prazo);
+      if (batida) clearInterval(batida);
+      r.proc = null;
+      if (r.estado !== 'rodando') return; // cancelada ou já falhou por prazo
+      const texto = `${erro}\n${saida}`.slice(-4000);
+      if (code === 0) {
+        if (guarda && !guarda.finalizar()) { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: o resultado foi descartado e nada foi gravado.'; return; }
+        r.estado = 'concluida'; r.detalhe = saida.trim().slice(0, 500) || null;
+        void writeFile(join(pasta, 'saida.txt'), saida).catch(() => undefined);
+      } else if (SEM_LOGIN.test(texto)) {
+        r.estado = 'falhou'; r.detalhe = `${def.nome} sem login válido. Entre pelo fluxo oficial: ${def.loginOficial}. O MORPH não faz login.`;
+      } else {
+        r.estado = 'falhou'; r.detalhe = `${def.nome} terminou com código ${code ?? 'sinal'}.`;
+      }
+    });
+    proc.stdin?.on('error', () => undefined);
+    proc.stdin?.end(promptDoPedido(pedido));
+    return { item: null, mensagem: null };
+  }
+
+  async status(ref: ReferenciaExecucao): Promise<Omit<StatusExecucao, 'ref'>> {
+    const r = this.rodadas.get(ref.id);
+    if (!r) return { estado: 'falhou', item: null, pergunta: null, detalhe: 'O Dashboard reiniciou e perdeu esta execução da CLI. Rode a etapa de novo.', workers: [] };
+    return { estado: r.estado, item: null, pergunta: null, detalhe: r.detalhe, workers: [{ id: r.cli.id, estado: r.estado, encerrado: !r.proc || r.proc.exitCode !== null || r.proc.signalCode !== null }] };
+  }
+
+  async answer(): Promise<void> { throw new ErroStandalone(409, 'O Standalone não faz perguntas no meio da etapa.'); }
+
+  async cancel(ref: ReferenciaExecucao): Promise<void> {
+    const r = this.rodadas.get(ref.id);
+    if (!r) return;
+    if (r.estado === 'rodando') { r.estado = 'cancelada'; r.detalhe = 'Cancelada no MORPH.'; }
+    try { r.proc?.kill(); } catch { /* já saiu */ }
+  }
+}
