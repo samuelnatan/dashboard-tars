@@ -1,0 +1,32 @@
+{
+  "schema": "morph-backlog-editorial-v1",
+  "raiz_dos_ponteiros": "TARS-BRAIN",
+  "itens": [
+    {
+      "id": "prevenidos-peru",
+      "nome": "Prevenidos Perú",
+      "idioma": "es-PE",
+      "estado": "backlog",
+      "fora_do_escopo_da_1_0": true,
+      "canal_criado": false,
+      "producao_iniciada": false,
+      "linear": { "origem": "OCE-77", "revalidacao": "OCE-81", "spec": "OCE-43 (história 126)" },
+      "resumo": "Canal de preparação familiar e emergência para o Peru, a partir do piloto técnico de novembro de 2026 (combo de supervivência do INDECI). A evidência da época não prova demanda, vistas nem vendas.",
+      "ponteiros": [
+        { "papel": "piloto-readme", "caminho": "02-projetos/CANAIS/03-prevenidos-peru/README.md" },
+        { "papel": "piloto-identidade", "caminho": "02-projetos/CANAIS/03-prevenidos-peru/marca/IDENTIDAD.md" },
+        { "papel": "piloto-roteiro", "caminho": "02-projetos/CANAIS/03-prevenidos-peru/roteiros/01-combo-supervivencia.md" },
+        { "papel": "piloto-timeline", "caminho": "02-projetos/CANAIS/03-prevenidos-peru/VIDEOS/timeline.json" },
+        { "papel": "piloto-qa", "caminho": "02-projetos/CANAIS/03-prevenidos-peru/RENDERS/QA.md" },
+        { "papel": "pesquisa-oportunidade", "caminho": "02-projetos/CANAIS/pesquisas/pesquisa-el-nino-prevenidos-2026-11-10.md" },
+        { "papel": "pesquisa-foco", "caminho": "02-projetos/CANAIS/pesquisas/pesquisa-foco-preparacao-conexoes-2026-11-10.md" },
+        { "papel": "pesquisa-direcao", "caminho": "02-projetos/CANAIS/pesquisas/2026-11-11-direcao-proximo-canal/RELATORIO-DECISAO.md" },
+        { "papel": "pesquisa-canais-peru", "caminho": "02-projetos/CANAIS/pesquisas/pesquisa-canais-peru-2026-11-11.md" },
+        { "papel": "pesquisa-peru-chile", "caminho": "02-projetos/CANAIS/pesquisas/relatorio-comparativo-peru-chile-2026-11-11.md" },
+        { "papel": "pesquisa-peru-chile-bloqueio", "caminho": "02-projetos/CANAIS/pesquisas/pesquisa-canais-peru-chile-2026-11-11-bloqueio.md" },
+        { "papel": "pesquisa-latam", "caminho": "02-projetos/CANAIS/pesquisas/comparativo-latam-preparacao-familiar-2026-11-13.md" },
+        { "papel": "pesquisa-ranking-mercados", "caminho": "02-projetos/CANAIS/pesquisas/ranking-preparacao-familiar-mercados-2026-11-13.md" }
+      ]
+    }
+  ]
+}
