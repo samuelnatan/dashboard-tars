@@ -161,3 +161,24 @@ test('HTTP do servidor com SQLite temporário e o motor real em processo: saúde
   assert.deepEqual((cap.corpo.estilos as { id: string }[]).map(e => e.id), ['documentario', 'misterio']);
   assert.ok(!JSON.stringify(saude.corpo).includes(morph.supervisor!.token), 'o token nunca aparece na resposta');
 });
+
+test('o aviso de saúde não vaza token, caminhos nem variáveis de ambiente do stderr do motor', async t => {
+  const vaza = resolve('server', 'test', 'fixtures', 'motor-vaza.mjs');
+  const { pasta, supervisor } = await montar(t, {
+    comando: [process.execPath, vaza], maxReinicios: 1, prontoMs: 3000, env: { SEGREDO_X: 'valor-super-secreto' },
+  });
+  const registros: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => { registros.push(args.join(' ')); };
+  t.after(() => { console.error = original; });
+  await supervisor.iniciar().catch(() => undefined);
+  await esperar(() => supervisor.saude().estado === 'falhou');
+  console.error = original;
+  const token = (await readFile(join(pasta, 'token'), 'utf8')).trim();
+  const resposta = JSON.stringify(supervisor.saude());
+  assert.match(resposta, /Detalhes no log do servidor/);
+  for (const segredo of [token, 'valor-super-secreto', 'segredo', 'alguem', 'motor.py']) assert.ok(!resposta.includes(segredo), `resposta vazou ${segredo}`);
+  const log = registros.join('\n');
+  assert.ok(log.includes('[token]') || log.includes('[caminho]'), 'o log guarda o detalhe redigido');
+  for (const segredo of [token, 'valor-super-secreto', 'alguem']) assert.ok(!log.includes(segredo), `log vazou ${segredo}`);
+});

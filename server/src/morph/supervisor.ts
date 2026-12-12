@@ -147,6 +147,19 @@ export class SupervisorMotor {
     filho.kill();
   }
 
+  /** Remove token, caminhos absolutos e valores de variáveis de ambiente de um texto vindo do motor. */
+  private redigir(texto: string): string {
+    let saida = texto.split(this._token).join('[token]');
+    for (const [chave, valor] of Object.entries({ ...process.env, ...this.opcoes.env })) {
+      if (valor && valor.length >= 8 && /(TOKEN|KEY|CHAVE|SECRET|SENHA|PASS)/i.test(chave)) saida = saida.split(valor).join('[env]');
+    }
+    return saida
+      .replace(/[A-Za-z]:[\\/][^\s'"]*/g, '[caminho]')
+      .replace(/(?<![\w.:])\/(?:[\w.-]+\/)+[\w.-]*/g, '[caminho]')
+      .replace(/\b[A-Z][A-Z0-9_]{3,}=\S+/g, '[env]')
+      .slice(0, 300);
+  }
+
   private async responde(): Promise<boolean> {
     try {
       const resposta = await fetch(`http://127.0.0.1:${this._porta}/api/versao`, {
@@ -164,15 +177,16 @@ export class SupervisorMotor {
     const janela = this.opcoes.janelaMs ?? 60_000;
     this.quedas = [...this.quedas.filter(t => agora - t < janela), agora];
     const ultima = this.saidas.at(-1);
+    if (ultima) console.error(`[morph] saída do motor: ${this.redigir(ultima)}`); // detalhe só no log, já redigido
     if (this.quedas.length > (this.opcoes.maxReinicios ?? 3)) {
       this.estado = 'falhou';
-      this.aviso = `O Motor MORPH caiu ${this.quedas.length} vezes em ${Math.round(janela / 1000)} s (código ${codigo ?? 'sinal'})${ultima ? `: ${ultima.slice(0, 200)}` : '.'}`;
+      this.aviso = `O Motor MORPH caiu ${this.quedas.length} vezes em ${Math.round(janela / 1000)} s (código ${codigo ?? 'sinal'}). Detalhes no log do servidor.`;
       return;
     }
     this.estado = 'reiniciando';
     this.reinicios += 1;
     const espera = (this.opcoes.esperaReinicio ?? (n => Math.min(500 * 2 ** (n - 1), 5000)))(this.quedas.length);
-    this.temporizador = setTimeout(() => { void this.subir().catch(erro => { this.estado = 'falhou'; this.aviso = (erro as Error).message; }); }, espera);
+    this.temporizador = setTimeout(() => { void this.subir().catch(erro => { this.estado = 'falhou'; console.error(`[morph] falha ao subir: ${this.redigir((erro as Error).message)}`); this.aviso = 'O Motor MORPH não conseguiu iniciar. Detalhes no log do servidor.'; }); }, espera);
     this.temporizador.unref();
   }
 }
