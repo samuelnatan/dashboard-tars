@@ -18,6 +18,8 @@ import { enviarArtefato, Revisoes } from './revisoes.js';
 import { carregarWebhookReview } from './review-config.js';
 import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
 import { postarDecisao } from './review-webhook.js';
+import { Execucao, ExecucaoErro, portaDeExecucao, validarPedido } from './morph/execucao.js';
+import { rotasExecucao } from '../../shared/morph-execucao.js';
 import { criarMorph } from './morph/index.js';
 import { criarRender } from './morph/render.js';
 import { rotasRender } from './morph/fila-http.js';
@@ -69,6 +71,8 @@ const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], proj
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
+export const portaExecucao = portaDeExecucao();
+const execucao = new Execucao(db, portaExecucao);
 const youtube = new YouTube(db);
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
@@ -202,6 +206,23 @@ export const server = createServer(async (req, res) => {
         }
       }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
+      if (path === rotasExecucao.capacidades || path.startsWith(rotasExecucao.execucoes)) {
+        try {
+          if (req.method === 'GET' && path === rotasExecucao.capacidades) return json(200, await execucao.capacidades());
+          if (req.method === 'POST' && path === rotasExecucao.execucoes) return json(202, await execucao.run(validarPedido(await lerCorpo(req))));
+          const m = /^\/api\/morph\/execucao\/execucoes\/([^/]+)(?:\/(resposta|cancelamento|decisoes))?$/.exec(path);
+          if (m) {
+            const id = decodeURIComponent(m[1]!);
+            if (req.method === 'GET' && !m[2]) return json(200, await execucao.status(id));
+            if (req.method === 'GET' && m[2] === 'decisoes') return json(200, { decisoes: execucao.decisoes(id) });
+            if (req.method === 'POST' && m[2] === 'resposta') return json(200, await execucao.answer(id, String((await lerCorpo(req)).decisao ?? '')));
+            if (req.method === 'POST' && m[2] === 'cancelamento') return json(200, await execucao.cancel(id, String((await lerCorpo(req)).motivo ?? '')));
+          }
+        } catch (error) {
+          if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message });
+          throw error;
+        }
+      }
       if (req.method === 'GET' && path === '/api/saude/review-webhook') return json(200, { configurado: reviewWebhook !== null });
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());
