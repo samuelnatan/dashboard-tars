@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { Linha } from '../src/fontes.js';
+import { AdaptadorOrca, marcadorDoVideo, OrcaIndisponivel } from '../src/morph/execucao-orca.js';
+import type { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
+
+const pedido = (extra: Record<string, unknown> = {}) => ({
+  videoId: 'jvc-ep002', etapa: 'roteiro', titulo: 'Jardim EP02',
+  handoff: { ids: ['jvc-ep002'], caminhos: ['episodios/V002/DOCS/ROTEIRO.md'], delta: 'Escrever o roteiro rev01', criterioDePronto: 'Roteiro aprovado no Review Center', limites: 'Sem publicar', destino: 'episodios/V002/DOCS' },
+  ...extra,
+});
+
+test('API de execução com a Execution port fake: run, status, pergunta espelhada, resposta e cancelamento', async t => {
+  const dados = await mkdtemp(join(tmpdir(), 'painel-execucao-'));
+  process.env.BRAIN_ROOT = dados;
+  process.env.PAINEL_DADOS = dados;
+  process.env.PAINEL_PORTA = '4414';
+  process.env.PAINEL_PUBLIC_URL = '';
+  process.env.PAINEL_REVIEW_TEST = '0';
+  process.env.MORPH_MOTOR = 'desligado';
+  process.env.MORPH_EXECUCAO = 'fake';
+  const { server, portaExecucao } = await import('../src/main.js');
+  const fake = portaExecucao as ExecucaoFalsa;
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await rm(dados, { recursive: true, force: true }).catch(() => undefined);
+  });
+  const endereco = server.address();
+  assert.ok(endereco && typeof endereco !== 'string');
+  const pedir = (metodo: string, path: string, corpo?: unknown, host = '127.0.0.1:4414', escrita = true) => new Promise<{ status: number; corpo: any }>((resolve, reject) => {
+    const dado = corpo === undefined ? undefined : JSON.stringify(corpo);
+    const headers: Record<string, string> = { host };
+    if (metodo === 'POST' && escrita) Object.assign(headers, { 'x-painel': '1', origin: `http://${host}`, 'content-type': 'application/json' });
+    const req = request({ host: '127.0.0.1', port: endereco.port, path, method: metodo, headers }, res => {
+      let texto = '';
+      res.setEncoding('utf8');
+      res.on('data', p => { texto += p; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, corpo: JSON.parse(texto) }));
+    });
+    req.on('error', reject);
+    req.end(dado);
+  });
+  const base = '/api/morph/execucao';
+
+  assert.equal((await pedir('GET', `${base}/capacidades`, undefined, 'example.test:4414')).status, 403);
+  assert.equal((await pedir('GET', `${base}/capacidades`)).corpo.modo, 'orca');
+  assert.equal((await pedir('POST', `${base}/execucoes`, pedido(), '127.0.0.1:4414', false)).status, 403, 'escrita sem cabeçalhos do painel é recusada');
+
+  // Pedido inválido: nada chega à porta.
+  for (const ruim of [pedido({ videoId: '../x' }), pedido({ etapa: 'Roteiro!' }), pedido({ handoff: { ...pedido().handoff, caminhos: ['../fora'] } }), pedido({ handoff: { ids: [] } })]) {
+    assert.equal((await pedir('POST', `${base}/execucoes`, ruim)).status, 400);
+  }
+  assert.ok(!fake.chamadas.some(c => c.startsWith('run:')));
+
+  // run cria; repetir o pedido da mesma etapa reaproveita a execução (um Item por vídeo, sem duplicar).
+  const criada = await pedir('POST', `${base}/execucoes`, pedido());
+  assert.equal(criada.status, 202);
+  assert.equal(criada.corpo.estado, 'na_fila');
+  const id = criada.corpo.ref.id as string;
+  assert.equal(typeof criada.corpo.item, 'number');
+  const repetida = await pedir('POST', `${base}/execucoes`, pedido());
+  assert.equal(repetida.corpo.ref.id, id);
+  assert.equal(fake.chamadas.filter(c => c.startsWith('run:')).length, 1);
+  const outraEtapa = await pedir('POST', `${base}/execucoes`, pedido({ etapa: 'voz' }));
+  assert.equal(outraEtapa.corpo.item, criada.corpo.item, 'mesmo Item principal para o mesmo vídeo');
+
+  assert.equal((await pedir('GET', `${base}/execucoes/${id}`)).corpo.estado, 'rodando');
+  assert.equal((await pedir('GET', `${base}/execucoes/nao-existe`)).status, 404);
+
+  // Pergunta de worker espelhada; resposta enviada e registrada; sem pergunta, recusa.
+  assert.equal((await pedir('POST', `${base}/execucoes/${id}/resposta`, { decisao: 'Sim' })).status, 409);
+  fake.pergunta = { texto: 'Aprova o roteiro?', opcoes: ['Sim', 'Não'] };
+  const comPergunta = (await pedir('GET', `${base}/execucoes/${id}`)).corpo;
+  assert.equal(comPergunta.estado, 'aguardando_resposta');
+  assert.equal(comPergunta.pergunta.texto, 'Aprova o roteiro?');
+  assert.deepEqual((await pedir('GET', `${base}/execucoes/${id}/decisoes`)).corpo.decisoes, [{ pergunta: 'Aprova o roteiro?', decisao: null }]);
+  assert.equal((await pedir('POST', `${base}/execucoes/${id}/resposta`, { decisao: '' })).status, 400);
+  assert.equal((await pedir('POST', `${base}/execucoes/${id}/resposta`, { decisao: 'Sim' })).status, 200);
+  assert.ok(fake.chamadas.includes('answer:Sim'));
+  assert.deepEqual((await pedir('GET', `${base}/execucoes/${id}/decisoes`)).corpo.decisoes, [{ pergunta: 'Aprova o roteiro?', decisao: 'Sim' }]);
+
+  // Orca indisponível: erro explícito e nada marcado como feito.
+  fake.indisponivel = true;
+  const queda = await pedir('POST', `${base}/execucoes`, pedido({ videoId: 'jvc-ep003' }));
+  assert.equal(queda.status, 503);
+  assert.match(queda.corpo.erro, /Nada foi marcado como feito/);
+  assert.equal((await pedir('POST', `${base}/execucoes/${id}/cancelamento`, { motivo: 'teste' })).status, 503);
+  assert.notEqual((await pedir('GET', `${base}/execucoes/${id}`)).status, 200, 'status também falha explicitamente');
+  fake.indisponivel = false;
+  assert.equal((await pedir('GET', `${base}/execucoes/${id}`)).corpo.estado, 'rodando', 'o cancelamento que falhou não alterou o estado');
+  const retry = await pedir('POST', `${base}/execucoes`, pedido({ videoId: 'jvc-ep003' }));
+  assert.equal(retry.status, 202, 'a falha não deixou execução presa');
+
+  // Cancelamento.
+  const cancelada = await pedir('POST', `${base}/execucoes/${id}/cancelamento`, { motivo: 'desistência' });
+  assert.equal(cancelada.corpo.estado, 'cancelada');
+  assert.ok(fake.chamadas.includes('cancel:desistência'));
+  assert.equal((await pedir('POST', `${base}/execucoes/${id}/cancelamento`, { motivo: 'de novo' })).status, 409);
+});
+
+test('adaptador Orca: comandos montados a partir do CLI e descoberta por --help', async () => {
+  const ajuda: Record<string, string> = {
+    '--version': '1.4.287\n',
+    'bot list --help': 'orca bot list\n\nUsage: orca bot list [--json]\n',
+    'bot item list --help': 'Usage: orca bot item list [--bot <name>] [--all] [--link <ref>]\n',
+    'bot item show --help': 'Usage: orca bot item show <id> [--json]\n',
+    'bot work list --help': 'Usage: orca bot work list [--bot <name>]\n',
+    'orchestration send --help': 'Usage: orca orchestration send --subject <t> [--to x] [--item <n>] [--type <t>] [--body <t>]\n',
+    'orchestration worker-show --help': 'Usage: orca orchestration worker-show --dispatch <id>\n',
+    // worker-stop ausente: a capacidade precisa cair, nunca ser presumida.
+  };
+  const chamadas: string[][] = [];
+  const cli = async (...args: string[]): Promise<Linha> => {
+    chamadas.push(args);
+    if (args[0] === 'bot' && args[1] === 'list') return { bots: [{ name: 'TARS', paused: false }] };
+    if (args[1] === 'item' && args[2] === 'list') return { items: [{ number: 7, title: `MORPH — Jardim ${marcadorDoVideo('jvc-ep002')}`, status: 'in_progress' }] };
+    if (args[1] === 'item' && args[2] === 'show') return { item: { number: 7, status: 'needs_you', question: { text: 'Aprova?', decisions: [{ replies: [{ label: 'Sim' }, { label: 'Não' }] }] }, links: [{ kind: 'dispatch', ref: 'ctx_a', latest: 'ctx_b' }] } };
+    if (args[1] === 'worker-show') return { state: 'working' };
+    return { messageId: 'msg_1' };
+  };
+  const texto = async (...args: string[]) => { const v = ajuda[args.join(' ')]; if (v === undefined) throw new Error('sem comando'); return v; };
+  const orca = new AdaptadorOrca({ agenteCentral: 'TARS', cli, texto });
+
+  const cap = await orca.capabilities();
+  assert.equal(cap.disponivel, false);
+  assert.equal(cap.comandos.find(c => c.comando === 'orchestration worker-stop')?.disponivel, false);
+  assert.equal(cap.comandos.find(c => c.comando === 'orchestration send')?.disponivel, true);
+  assert.deepEqual(cap.agenteCentral, { nome: 'TARS', encontrado: true, pausado: false });
+
+  const ref = { id: 'x1', videoId: 'jvc-ep002', etapa: 'roteiro' };
+  const r = await orca.run(pedido() as never, ref);
+  assert.equal(r.item, 7);
+  const envio = chamadas.find(c => c[1] === 'send')!;
+  assert.deepEqual(envio.slice(0, 8), ['orchestration', 'send', '--to', 'bot:TARS', '--type', 'handoff', '--subject', 'MORPH roteiro — jvc-ep002']);
+  assert.ok(envio.includes('--item') && envio.includes('7'));
+  assert.match(envio[envio.indexOf('--body') + 1]!, /Pronto quando: Roteiro aprovado/);
+
+  const s = await orca.status(ref, 7);
+  assert.equal(s.estado, 'aguardando_resposta');
+  assert.deepEqual(s.pergunta, { texto: 'Aprova?', opcoes: ['Sim', 'Não'] });
+  assert.deepEqual(s.workers, [{ id: 'ctx_b', estado: 'working' }]);
+
+  // Orca fora do ar: erro explícito.
+  const fora = new AdaptadorOrca({ agenteCentral: 'TARS', cli: async () => { throw new Error('x'); }, texto: async () => { throw new Error('x'); } });
+  await assert.rejects(fora.run(pedido() as never, ref), OrcaIndisponivel);
+  const capFora = await fora.capabilities();
+  assert.equal(capFora.disponivel, false);
+  assert.equal(capFora.agenteCentral.encontrado, false);
+});
