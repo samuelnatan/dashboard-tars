@@ -120,3 +120,25 @@ export interface EstadoDespachante {
   ultimo_erro: string | null;
   lancamentos: number;
 }
+
+// ---- Arquivo trazido ao Samnote e registrado no manifesto (OCE-69) ----
+export interface RecebidoRender {
+  job_id: string;
+  nome: string;
+  sha256: string;
+  bytes: number;
+  /** Caminho relativo à pasta de recebidos do Samnote (com `/`). */
+  caminho: string;
+  recebido_em: string;
+}
+
+/** Entrada de manifesto: o ativo no formato de `versao.json` (`asset_id`, `sha256`, `path`) mais a proveniência do render. */
+export interface ManifestoRecebido {
+  contract: 'morph-render-recebido';
+  schema_version: 1;
+  asset: { asset_id: string; sha256: string; path: string };
+  job: { id: string; chave: string; etapa: string; entradas: Record<string, unknown> };
+  arquivo: { nome: string; bytes: number; duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null };
+  origem: { executor: string; caminho: string; validado_em: string };
+  recebido_em: string;
+}

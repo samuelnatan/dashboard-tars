@@ -201,7 +201,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
-      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, token: render.token }, json)) return;
+      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (req.method === 'GET' && path === '/api/saude/review-webhook') return json(200, { configurado: reviewWebhook !== null });
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());

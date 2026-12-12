@@ -15,3 +15,4 @@ modelos neste repositório.
 | [07-proveniencia-e-licencas.md](07-proveniencia-e-licencas.md) | Origem, licenças, restrições |
 | [08-registro-de-decisoes.md](08-registro-de-decisoes.md) | Decisões D-01 em diante |
 | [14-render-farm.md](14-render-farm.md) | Render Farm: fila no Samnote, executor sem IA no SamPC por SSH, validação e evidência real (OCE-68) |
+| [16-sampc-executor.md](16-sampc-executor.md) | SamPC como executor: fatos medidos, configuração do farm, recebimento do arquivo e evidência (OCE-69) |

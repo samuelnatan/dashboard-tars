@@ -204,7 +204,8 @@ test('a fila usa o próprio SQLite: dados persistem entre instâncias do mesmo b
 test('modo ssh exige RENDER_SAMPC_BASE: sem a variável o Dashboard não sobe e diz o motivo (sem caminho padrão)', async () => {
   const { criarRender } = await import('../src/morph/render.js');
   const db = new DatabaseSync(':memory:');
-  assert.throws(() => criarRender(db, 4411, tmpdir(), { RENDER_EXECUTOR: 'ssh' }), /RENDER_SAMPC_BASE/);
-  assert.equal(criarRender(db, 4411, tmpdir(), { RENDER_EXECUTOR: 'ssh', RENDER_SAMPC_BASE: 'D:\\morph-trabalho' }).modo, 'ssh');
+  assert.throws(() => criarRender(db, 4411, tmpdir(), { RENDER_EXECUTOR: 'ssh', RENDER_SSH_ALVO: 'alvo-teste' }), /RENDER_SAMPC_BASE/);
+  assert.throws(() => criarRender(db, 4411, tmpdir(), { RENDER_EXECUTOR: 'ssh', RENDER_SAMPC_BASE: 'D:\\base' }), /RENDER_SSH_ALVO/);
+  assert.equal(criarRender(db, 4411, tmpdir(), { RENDER_EXECUTOR: 'ssh', RENDER_SSH_ALVO: 'alvo-teste', RENDER_SAMPC_BASE: 'D:\\base' }).modo, 'ssh');
   db.close();
 });
