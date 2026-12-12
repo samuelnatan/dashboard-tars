@@ -45,18 +45,18 @@ test('Channel Intelligence: proveniência em toda métrica, cache, orçamento de
   const { server, clienteYouTubeFalso } = await import('../src/main.js');
   const fake = clienteYouTubeFalso as ClienteYouTubeFalso;
   assert.ok(fake);
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>(resolve => server.listen(0, 'localhost', resolve));
   t.after(async () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
     for (const p of [brain, dados]) await rm(p, { recursive: true, force: true }).catch(() => undefined);
   });
   const endereco = server.address();
   assert.ok(endereco && typeof endereco !== 'string');
-  const host = '127.0.0.1:4419';
+  const host = 'localhost:4419';
   const pedir = (metodo: string, path: string, corpo?: unknown) => new Promise<{ status: number; corpo: any }>((resolve, reject) => {
     const headers: Record<string, string> = { host };
     if (metodo !== 'GET') Object.assign(headers, { 'x-painel': '1', origin: `http://${host}`, 'content-type': 'application/json' });
-    const req = request({ host: '127.0.0.1', port: endereco.port, path, method: metodo, headers }, res => {
+    const req = request({ host: 'localhost', port: endereco.port, path, method: metodo, headers }, res => {
       let texto = '';
       res.setEncoding('utf8');
       res.on('data', p => { texto += p; });
