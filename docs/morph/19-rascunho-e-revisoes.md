@@ -30,7 +30,7 @@ Um por produção e autor (`PRIMARY KEY canal, episodio, autor`). `POST rascunho
 
 ## Aprovações e comentários
 
-Nada é registrado automaticamente nem em nome de alguém. Toda decisão exige `autor` explícito, `confirmado: true` e o `hash` exato da revisão vista (senão 409 `HASH_DIVERGENTE`). Comentários e decisões são recusados (409 `REVISAO_ADULTERADA`) se o registro da revisão não confere com o próprio hash. Comentários aceitam cena, posição (x, y) e timecode e também exigem o hash. Ao salvar ou restaurar, a resposta lista `aprovacoesSuperadas` da cabeça anterior; elas permanecem na revisão que foi vista e não passam à nova.
+Nada é registrado automaticamente nem em nome de alguém. Toda decisão exige a identidade autenticada do Dashboard (sem ela, 403; o autor gravado é a identidade, ver doc 27), `confirmado: true` e o `hash` exato da revisão vista (senão 409 `HASH_DIVERGENTE`). Comentários e decisões são recusados (409 `REVISAO_ADULTERADA`) se o registro da revisão não confere com o próprio hash. Comentários aceitam cena, posição (x, y) e timecode e também exigem o hash. Ao salvar ou restaurar, a resposta lista `aprovacoesSuperadas` da cabeça anterior; elas permanecem na revisão que foi vista e não passam à nova.
 
 ## API
 
@@ -48,5 +48,5 @@ Base `/api/morph/revisoes/<canal>/<episodio>`, atrás da validação de Host; es
 - Autosave periódico no cliente (debounce) enviando o `seq` recebido, com aviso de conflito e banner de recuperação usando `integro` e `defasado`.
 - Vista lado a lado com previews: a API devolve as timelines e os ativos (hash) de cada lado; a renderização dos previews é da interface/Render Farm.
 - Invalidação de dependências afetadas e atualização do estado da esteira ao salvar revisão (história 79) dependem da esteira e do motor; esta entrega expõe `resumoDiff` e `aprovacoesSuperadas` para isso.
-- Integração do feedback por cena/timecode com o Review Center (OCE-71) e identidade autenticada do autor (hoje o autor é informado pelo cliente).
+- Integração do feedback por cena/timecode com o Review Center (OCE-71) (feita no doc 27). A identidade autenticada do autor agora é exigida nas rotas de pessoa (doc 27).
 - A pasta `revisoes/` e o `_ASSETS` entram no plano de migração da OCE-76.

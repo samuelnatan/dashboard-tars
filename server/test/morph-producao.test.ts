@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -75,7 +76,7 @@ const todas = (modo: string, extra: Record<string, Record<string, unknown>> = {}
 });
 
 test('Autopilot nunca atravessa portão: para em cada um, nada é aprovado sozinho e a publicação nunca roda', async t => {
-  const { pedir, canal, episodio, fake, motor } = await montar(t);
+  const { pedir, canal, episodio, fake, motor, brain, pasta } = await montar(t);
   await episodio('ep-001');
   const B = `/api/morph/producao/canais/${canal}`;
   const V = `${B}/videos/ep-001`;
@@ -118,7 +119,21 @@ test('Autopilot nunca atravessa portão: para em cada um, nada é aprovado sozin
       aprovacoes++;
     } else if (motivo === 'etapa_sem_integracao') {
       assert.equal((await pedir('POST', `${V}/etapas/${etapa}/rodar`, { confirmado: true })).status, 409);
-      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/concluir`, { confirmado: true, referencia: `arquivo validado de ${etapa}` }, 'aprovador-x')).status, 200);
+      // A prévia 480p entra no Review Center: precisa de uma revisão do episódio e do manifesto da prévia (com áudio).
+      let previa: Record<string, unknown> | undefined;
+      if (etapa === 'previa_480p') {
+        const rev = (await pedir('POST', `/api/morph/revisoes/${canal}/ep-001/revisoes`, { origem: 'IMPORTACAO', autor: 'ana', timeline: { cenas: [{ id: 's1' }] } })).corpo.revisao;
+        const caixa = (tipo: string, ...p: Buffer[]) => { const c = Buffer.concat(p); const h = Buffer.alloc(8); h.writeUInt32BE(8 + c.length, 0); h.write(tipo, 4, 'latin1'); return Buffer.concat([h, c]); };
+        const mp4 = Buffer.concat([caixa('ftyp', Buffer.from('isom0000')), caixa('moov', caixa('trak', caixa('mdia', caixa('hdlr', Buffer.concat([Buffer.alloc(8), Buffer.from('soun'), Buffer.alloc(12)]))))), caixa('mdat', Buffer.from('x'))]);
+        const dirPrevia = join(brain, '02-projetos', 'CANAIS', pasta, 'episodios', 'ep-001', '_PREVIEWS');
+        await mkdir(dirPrevia, { recursive: true });
+        await writeFile(join(dirPrevia, 'previa.mp4'), mp4);
+        previa = { arquivo: 'episodios/ep-001/_PREVIEWS/previa.mp4', sha256: createHash('sha256').update(mp4).digest('hex'), altura: 480, duracaoS: 5, revisaoHash: rev.hash,
+          camadas: { narracao: true, animacao: true, soundDesign: true }, audio: { codec: 'aac', canais: 2, picoDb: -9 } };
+      }
+      const concluida = await pedir('POST', `${V}/etapas/${etapa}/concluir`, { confirmado: true, referencia: `arquivo validado de ${etapa}`, ...(previa ? { previa } : {}) }, 'aprovador-x');
+      assert.equal(concluida.status, 200, JSON.stringify(concluida.corpo));
+      if (previa) assert.equal(concluida.corpo.reviewEntrada.hash, previa.revisaoHash, 'a prévia entrou no Review Center com a revisão exata');
     } else if (motivo === 'publicacao_manual') break;
     else assert.fail(`parada inesperada: ${etapa}:${motivo}`);
   }

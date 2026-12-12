@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { catalogoEtapas, type EtapaCatalogo, type Esteira, type FormatoProducao, type ModoProducao, type ParadaAutopilot, type PassoDoVideo, type PassoEsteira, type ResultadoRodada, type SituacaoPasso } from '../../../shared/morph-producao.js';
+import { catalogoEtapas, type EntradaReviewDoPasso, type EtapaCatalogo, type Esteira, type FormatoProducao, type ModoProducao, type ParadaAutopilot, type PassoDoVideo, type PassoEsteira, type ResultadoRodada, type SituacaoPasso } from '../../../shared/morph-producao.js';
 import { etapasDna } from '../../../shared/morph-dna.js';
 import type { EtapaMotor } from '../../../shared/morph.js';
 import type { Arquivos } from './arquivos.js';
@@ -10,7 +10,13 @@ import { canonico } from './dna-compilador.js';
 import type { Conexoes } from './conexoes.js';
 import { DnaErro, validarAutor, type DnaDosCanais } from './dna.js';
 import { ExecucaoErro, type Execucao } from './execucao.js';
+import { RevisoesErro } from './revisoes.js';
 import { MotorIndisponivel, MotorRecusou, type PortaMotor } from './porta.js';
+
+/** Porta do Review Center (OCE-71): o passo com portão concluído coloca ali a revisão exata. */
+export interface ReviewDaEsteira {
+  entrarDoPasso(canal: string, episodio: string, p: { etapa: string; revisao?: unknown; previa?: unknown; registradoPor?: string | null }): Promise<{ id: number; revisaoId: string; hash: string; situacao: string; link: { api: string; caminho: string } } | null>;
+}
 
 export class ProducaoErro extends Error {
   constructor(readonly status: number, mensagem: string, readonly codigo?: string) { super(mensagem); }
@@ -45,7 +51,7 @@ export class Producao {
   constructor(
     private readonly db: DatabaseSync, private readonly canais: Canais, private readonly arquivos: Arquivos, private readonly brain: PortaBrain,
     private readonly motor: PortaMotor, private readonly dna: DnaDosCanais, private readonly execucao: Execucao,
-    private readonly conexoes: Conexoes, private readonly opcoes: { aprovadores?: () => string[] } = {},
+    private readonly conexoes: Conexoes, private readonly opcoes: { aprovadores?: () => string[]; reviewCenter?: ReviewDaEsteira } = {},
   ) {
     db.exec(`CREATE TABLE IF NOT EXISTS morph_prod_videos (video_id TEXT PRIMARY KEY, canal_id TEXT NOT NULL, formato TEXT NOT NULL, projeto_motor TEXT, titulo TEXT NOT NULL, criado_em TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS morph_prod_etapas (video_id TEXT NOT NULL, etapa TEXT NOT NULL, estado TEXT NOT NULL, entrada_hash TEXT, saida_hash TEXT, execucao_id TEXT, contexto TEXT, atualizado_em TEXT NOT NULL, PRIMARY KEY (video_id, etapa));
@@ -189,6 +195,10 @@ export class Producao {
       if (s.estado === 'concluida') {
         this.db.prepare("UPDATE morph_prod_etapas SET estado = 'concluida', saida_hash = ?, atualizado_em = ? WHERE video_id = ? AND etapa = ?").run(sha({ entrada: l.entrada_hash, execucao: l.execucao_id }), new Date().toISOString(), videoId, l.etapa);
         this.registrar(videoId, l.etapa, 'concluida', null, `execução ${l.execucao_id}`);
+        // Passo com portão concluído por execução: se já há revisão, ela entra na fila do Review Center (melhor esforço; nunca decide).
+        if (catalogo.get(l.etapa)?.portao && l.etapa !== 'previa_480p') {
+          try { await this.entrarNoReview(this.video(videoId).canal_id, videoId, l.etapa, {}, null); } catch { /* a esteira segue; a entrada pode ser registrada depois */ }
+        }
       } else if (s.estado === 'falhou' || s.estado === 'cancelada') {
         this.db.prepare("UPDATE morph_prod_etapas SET estado = 'falhou', atualizado_em = ? WHERE video_id = ? AND etapa = ?").run(new Date().toISOString(), videoId, l.etapa);
         this.registrar(videoId, l.etapa, 'falhou', null, `execução ${l.execucao_id}: ${s.estado}`);
@@ -373,13 +383,29 @@ export class Producao {
       const def = catalogo.get(etapa)!;
       if (def.executor === 'motor') throw new ProducaoErro(409, 'Etapa do motor: rode pela Engine port.', 'ETAPA_DO_MOTOR');
       this.exigirAnterior(anterior);
-      const ctx: Contexto = { extra: { concluidoPor: autor, referencia }, blocos: {} };
+      // Passo com portão: a revisão exata entra na fila do Review Center antes de concluir. Prévia inválida (muda, 720p…) recusa a conclusão.
+      const reviewEntrada = def.portao ? await this.entrarNoReview(canalId, videoId, etapa, corpo, autor) : null;
+      const ctx: Contexto = { extra: { concluidoPor: autor, referencia, ...(reviewEntrada ? { revisaoHash: reviewEntrada.hash } : {}) }, blocos: {} };
       const hash = await this.entradaHash(v, def, anterior?.saidaHash ?? null, ctx);
       this.db.prepare('INSERT INTO morph_prod_etapas (video_id, etapa, estado, entrada_hash, saida_hash, execucao_id, contexto, atualizado_em) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(video_id, etapa) DO UPDATE SET estado = excluded.estado, entrada_hash = excluded.entrada_hash, saida_hash = excluded.saida_hash, execucao_id = NULL, contexto = excluded.contexto, atualizado_em = excluded.atualizado_em')
         .run(videoId, etapa, 'concluida', hash, sha({ entrada: hash, referencia }), null, JSON.stringify(ctx), new Date().toISOString());
       this.registrar(videoId, etapa, 'concluida_por_pessoa', null, `${autor}: ${referencia.slice(0, 120)}`);
-      return (await this.estado(canalId, videoId)).passos.find(p => p.id === etapa)!;
+      return { ...(await this.estado(canalId, videoId)).passos.find(p => p.id === etapa)!, ...(def.portao ? { reviewEntrada } : {}) };
     });
+  }
+
+  private async entrarNoReview(canalId: string, videoId: string, etapa: string, corpo: Record<string, unknown>, autor: string | null): Promise<EntradaReviewDoPasso | null> {
+    const rc = this.opcoes.reviewCenter;
+    if (!rc) return null;
+    try {
+      const e = await rc.entrarDoPasso(canalId, videoId, { etapa, revisao: corpo.revisao, previa: corpo.previa, registradoPor: autor });
+      if (!e) return null;
+      this.registrar(videoId, etapa, 'review_entrada', null, `${e.revisaoId}#${e.hash.slice(0, 12)}`);
+      return { id: e.id, revisaoId: e.revisaoId, hash: e.hash, situacao: e.situacao, link: { api: e.link.api, caminho: e.link.caminho } };
+    } catch (erro) {
+      if (erro instanceof RevisoesErro) throw new ProducaoErro(erro.status, erro.message, erro.codigo);
+      throw erro;
+    }
   }
 
   /** Aprovação de portão: só uma pessoa, com confirmação, sobre a entrada exata que ela viu. Nada daqui roda sozinho. */

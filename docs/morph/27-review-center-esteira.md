@@ -35,12 +35,23 @@ Ambos exigem identidade autenticada do Dashboard (a mesma do Review Center e da 
 
 Hash ausente: 400 `HASH_AUSENTE`. Hash diferente do da revisão: **409 `HASH_OBSOLETO`**, com o hash exato e a revisão atual na resposta. Nada migra para outra revisão: decisões e comentários ficam presos ao hash em que foram dados, e a UI deve enviar de volta o hash que mostrou.
 
+## Ligação com o Production Studio
+
+O Production Studio (doc 25) chama a entrada sozinho, pela porta `ReviewDaEsteira` (`reviewCenter` nas opções do `Producao`, ligada em `main.ts`). Ao concluir um passo com portão (`POST …/etapas/<passo>/concluir`), a revisão indicada em `revisao` (ou a atual do episódio) entra na fila do Review Center antes de a conclusão ser gravada. A resposta traz `reviewEntrada` (`id`, `revisaoId`, `hash`, `situacao`, `link`) e o hash da revisão entra no hash de entrada do passo, de modo que uma revisão nova deixa o passo desatualizado.
+
+- `previa_480p` exige `previa` (o manifesto acima) e uma revisão do episódio: sem revisão, 409 `SEM_REVISAO`; sem manifesto, 422 `PREVIA_OBRIGATORIA`; prévia muda, incompleta ou de outra resolução, o erro do contrato e o passo continua pendente.
+- Passos com portão concluídos por execução (agente ou motor) entram na fila quando já existe revisão; sem revisão, nada a revisar e o passo segue.
+- A entrada não aprova nada: o portão do Production Studio continua sendo aprovado só por pessoa autenticada, e a decisão sobre a revisão é do Review Center.
+
+## Rotas da OCE-67 fechadas por identidade
+
+As rotas de `/api/morph/revisoes/...` (doc 19) deixaram de aceitar `autor` do corpo como verdade. Rascunho (autosave, descartar, leitura), revisão `MANUAL`, restauração, decisão e comentário exigem a identidade autenticada do Dashboard: sem ela, 403 `IDENTIDADE_NAO_AUTENTICADA`; com ela, um `autor` (ou `?autor=`) diferente dá 403 `IDENTIDADE_DIVERGENTE` e o autor gravado é sempre a identidade. Revisões `IA` e `IMPORTACAO`, feitas por agentes da esteira, continuam aceitas sem identidade e levam o `autor` como proveniência; elas não carregam decisão. A leitura (lista, revisão, comparação, verificação) segue aberta.
+
 ## Pendências
 
 - Interface do Review Center sobre estas rotas (parte da OCE-71, fora de `Revisao.tsx` nesta entrega) e smoke móvel 390 px por Tailscale.
-- Chamar `POST …/entradas` ao concluir passos com portão no Production Studio, quando o PR do doc 25 estiver integrado.
-- As rotas antigas `/api/morph/revisoes/.../decisoes` e `/comentarios` (doc 19) seguem aceitando `autor` no corpo; a UI deve usar as rotas deste doc.
+- Passos de renderização e de agente ainda dependem de a pessoa registrar a conclusão com o manifesto da prévia; a integração do render com a esteira é de outra issue.
 
 ## Testes
 
-`server/test/morph-review-esteira.test.ts` (HTTP): aprovação e comentário com hash obsoleto dão conflito; feedback com timecode fica na revisão certa e não migra; prévia sem áudio (sem faixa, silenciosa ou sem declaração), incompleta, de outra resolução, alterada ou de outra revisão é recusada; decisão e feedback sem identidade dão 403 e ignoram o autor do corpo.
+`server/test/morph-review-esteira.test.ts` (HTTP): aprovação e comentário com hash obsoleto dão conflito; feedback com timecode fica na revisão certa e não migra; prévia sem áudio (sem faixa, silenciosa ou sem declaração), incompleta, de outra resolução, alterada ou de outra revisão é recusada; decisão e feedback sem identidade dão 403 e ignoram o autor do corpo; concluir `previa_480p` no Production Studio recusa prévia muda e, com prévia válida, coloca a revisão exata na fila. `server/test/morph-revisoes.test.ts` cobre o fechamento por identidade das rotas da OCE-67.

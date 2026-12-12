@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { catalogoEtapas } from '../../shared/morph-producao.js';
 
 type Resp = { status: number; corpo: any; bruto?: Buffer };
 const PORTA = 4438;
@@ -182,4 +183,48 @@ test('Review Center na esteira: hash obsoleto, feedback preso à revisão, prév
   // --- O módulo de revisões e o Review Center legado seguem no ar ---
   assert.equal((await pedir('GET', `${rev}/revisoes`)).corpo.total, 2);
   assert.equal((await pedir('GET', `${rv}/revisoes/inexistente`)).status, 404);
+
+  // --- Production Studio: o passo com portão coloca a revisão exata na fila do Review Center ---
+  const criado = await pedir('POST', '/api/morph/canais', { nome: 'Canal Produção' });
+  assert.equal(criado.status, 201, JSON.stringify(criado.corpo));
+  const canalP: string = criado.corpo.id;
+  const pastaP = (await readdir(join(brain, '02-projetos', 'CANAIS'))).find(n => n !== '01-canal-a')!;
+  const dirP = join(brain, '02-projetos', 'CANAIS', pastaP, 'episodios', 'ep-p1');
+  await mkdir(join(dirP, '_PREVIEWS'), { recursive: true });
+  await writeFile(join(dirP, 'episodio.json'), JSON.stringify({ schema_version: 1, channel_id: canalP, episode_id: 'ep-p1', title: 'Produção 1' }));
+  const B = `/api/morph/producao/canais/${canalP}`;
+  const V = `${B}/videos/ep-p1`;
+  const soPrevia = { autor: 'Samuel', confirmado: true, versao: 0, modo: 'manual', etapas: catalogoEtapas.map(e => ({ id: e.id, ativa: e.id === 'previa_480p' || e.id === 'publicacao' })) };
+  assert.equal((await pedir('POST', `${B}/esteiras/16x9`, soPrevia)).status, 200);
+  assert.equal((await pedir('POST', `${V}/iniciar`, {})).status, 201);
+  const concluirPrevia = (corpo: Record<string, unknown>, como: string | undefined = 'revisora-1') => pedir('POST', `${V}/etapas/previa_480p/concluir`, { confirmado: true, referencia: 'prévia 480p validada', ...corpo }, como);
+  assert.equal((await concluirPrevia({})).corpo.codigo, 'SEM_REVISAO', 'sem revisão não há o que a prévia mostrar');
+  const revP = (await pedir('POST', `/api/morph/revisoes/${canalP}/ep-p1/revisoes`, { origem: 'IMPORTACAO', autor: 'ana', timeline: timeline('Abertura') })).corpo.revisao as { id: string; hash: string };
+  assert.ok(revP?.hash, 'revisão do episódio criada');
+  const rvP = `/api/morph/review/${canalP}/ep-p1`;
+  const mpP = mp4(['vide', 'soun']);
+  await writeFile(join(dirP, '_PREVIEWS', 'previa.mp4'), mpP);
+  const mudoP = mp4(['vide'], 'mudo');
+  await writeFile(join(dirP, '_PREVIEWS', 'muda.mp4'), mudoP);
+  const manP = (extra: Record<string, unknown> = {}) => ({
+    arquivo: 'episodios/ep-p1/_PREVIEWS/previa.mp4', sha256: sha(mpP), altura: 480, duracaoS: 9, revisaoHash: revP.hash,
+    camadas: { narracao: true, animacao: true, soundDesign: true }, audio: { codec: 'aac', canais: 2, picoDb: -6 }, ...extra,
+  });
+  assert.equal((await concluirPrevia({})).corpo.codigo, 'PREVIA_OBRIGATORIA', 'a etapa previa_480p exige o manifesto');
+  const muda = await concluirPrevia({ previa: manP({ arquivo: 'episodios/ep-p1/_PREVIEWS/muda.mp4', sha256: sha(mudoP) }) });
+  assert.equal(muda.status, 422);
+  assert.equal(muda.corpo.codigo, 'PREVIA_MUDA', 'a esteira não conclui o passo com prévia muda');
+  assert.equal((await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'previa_480p').situacao, 'pendente');
+  assert.equal((await pedir('GET', `${rvP}/fila`)).corpo.entradas.length, 0);
+  assert.equal((await concluirPrevia({ previa: manP() }, '')).status, 403, 'concluir exige identidade');
+  const concluida = await concluirPrevia({ previa: manP() });
+  assert.equal(concluida.status, 200, JSON.stringify(concluida.corpo));
+  assert.equal(concluida.corpo.situacao, 'concluida');
+  assert.equal(concluida.corpo.reviewEntrada.hash, revP.hash);
+  assert.equal(concluida.corpo.reviewEntrada.revisaoId, revP.id);
+  const filaP = (await pedir('GET', `${rvP}/fila`)).corpo;
+  assert.equal(filaP.entradas.length, 1);
+  assert.deepEqual([filaP.entradas[0].etapa, filaP.entradas[0].hash, filaP.entradas[0].registradoPor, filaP.entradas[0].situacao], ['previa_480p', revP.hash, 'revisora-1', 'pendente']);
+  assert.equal((await pedir('POST', `${rvP}/revisoes/${revP.id}/decisoes`, { hash: revP.hash, decisao: 'aprovada', confirmado: true }, 'revisora-1')).status, 201, 'a decisão é do Review Center, por pessoa autenticada');
+  assert.equal((await pedir('GET', `${rvP}/fila`)).corpo.entradas[0].situacao, 'aprovada');
 });

@@ -107,8 +107,8 @@ export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYou
 const dna = new DnaDosCanais(brainCanais, db, canais, execucao);
 export const memoria = new Memoria(brainCanais, arquivos, db,
   { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
-const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
 const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
+const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira });
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -244,7 +244,7 @@ export const server = createServer(async (req, res) => {
       }
       if (await tratarVoz(voz, req, path, searchParams, json)) return;
       if (await tratarInteligencia(inteligencia, req.method, path, searchParams, json)) return;
-      if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json)) return;
+      if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return;
       if (await tratarReviewEsteira(reviewEsteira, req, res, path, json, req2 => identidadeAutenticada(req2, host))) return;
       try { if (await tratarConexoes(conexoes, req, path, searchParams, json,
         id => execucao.podeRetomar(id) ? i => execucao.retomar(id, i) : undefined)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message }); throw error; }

@@ -160,6 +160,21 @@ export class ReviewEsteira {
     return { criada: nova, entrada: await this.paraEntrada(canal, episodio, linha, aberta.atual ? { id: rev.id, hash: rev.hash } : await this.cabeca(canal, episodio)) };
   }
 
+  /**
+   * Chamada pelo Production Studio quando um passo com portão é concluído: coloca na fila a revisão exata (a indicada ou a atual).
+   * Sem revisão ainda, `null` (nada a revisar); a etapa `previa_480p` exige revisão e prévia válida. Não decide nada.
+   */
+  async entrarDoPasso(canal: string, episodio: string, p: { etapa: string; revisao?: unknown; previa?: unknown; registradoPor?: string | null }) {
+    let ref = typeof p.revisao === 'string' && p.revisao ? p.revisao : null;
+    if (!ref) ref = (await this.cabeca(canal, episodio))?.id ?? null;
+    if (!ref) {
+      if (p.etapa === 'previa_480p') throw erro(409, 'Não há revisão do episódio para a prévia 480p se prender.', 'SEM_REVISAO');
+      return null;
+    }
+    const v = await this.registrarEntrada(canal, episodio, { etapa: p.etapa, revisao: ref, ...(p.previa !== undefined ? { previa: p.previa } : {}), ...(p.registradoPor ? { registradoPor: p.registradoPor } : {}) });
+    return v.entrada;
+  }
+
   private async cabeca(canal: string, episodio: string): Promise<{ id: string; hash: string } | null> {
     const l = await this.revisoes.listar(canal, episodio);
     const c = l.revisoes.find(r => r.id === l.cabeca);
