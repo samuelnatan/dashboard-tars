@@ -20,6 +20,7 @@ import { ErroReview, FeedbackReview, type AutorReview } from './review-service.j
 import { postarDecisao } from './review-webhook.js';
 import { criarMorph } from './morph/index.js';
 import { MotorIndisponivel } from './morph/porta.js';
+import { Arquivos, ArquivosErro, rotasArquivos } from './morph/arquivos.js';
 import { rotasMorph } from '../../shared/morph.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
@@ -56,6 +57,7 @@ if (reviewTest && (!isAbsolute(process.env.BRAIN_ROOT ?? '') || !isAbsolute(proc
 }
 const db = abrirBanco();
 export const morph = criarMorph();
+const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
@@ -171,6 +173,21 @@ export const server = createServer(async (req, res) => {
         } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Falha no upload.' }); }
       }
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
+      if (req.method === 'GET' && path.startsWith(rotasArquivos.canais)) {
+        const partes = path.slice(rotasArquivos.canais.length).split('/').filter(Boolean).map(decodeURIComponent);
+        try {
+          const hashes = searchParams.get('hashes') === '1';
+          if (!partes.length) return json(200, { canais: await arquivos.canais() });
+          const [canal, quadro, id, sub] = partes as [string, string?, string?, string?];
+          if (quadro === 'episodios' && !id) return json(200, await arquivos.episodios(canal));
+          if (quadro === 'episodios' && id && !sub) return json(200, await arquivos.episodio(canal, id));
+          if (quadro === 'episodios' && id && sub === 'validacao') return json(200, await arquivos.validar(canal, id, { hashes }));
+          if (quadro === 'episodios' && id && sub === 'plano-migracao') return json(200, await arquivos.planoMigracao(canal, id, searchParams.get('destino'), { hashes }));
+        } catch (error) {
+          if (error instanceof ArquivosErro) return json(error.status, { erro: error.message });
+          return json(500, { erro: 'Falha ao ler os arquivos do canal.' });
+        }
+      }
       if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
       if (req.method === 'GET' && path === rotasMorph.capacidades) {
         try { return json(200, await morph.porta.capacidades()); } catch (error) {
