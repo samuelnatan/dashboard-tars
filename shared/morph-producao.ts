@@ -14,25 +14,27 @@ export interface EtapaCatalogo {
   etapaMotor?: string;
   /** Portão padrão: depois de concluída, nada avança até uma pessoa aprovar. */
   portao: boolean;
+  /** Etapa de preset (modelo e esforço, doc 21) que este passo consome; o preset efetivo entra no hash de entrada. */
+  presetEtapa?: string;
 }
 
 /** Esteira padrão do spec OCE-43 (história 62), do briefing à publicação. */
 export const catalogoEtapas: readonly EtapaCatalogo[] = [
-  { id: 'briefing', nome: 'Briefing e estratégia', executor: 'agente', portao: false },
-  { id: 'titulos', nome: 'Títulos', executor: 'agente', portao: false },
-  { id: 'roteiro', nome: 'Roteiro', executor: 'agente', portao: true },
-  { id: 'storyboard', nome: 'Storyboard', executor: 'agente', portao: false },
+  { id: 'briefing', nome: 'Briefing e estratégia', executor: 'agente', portao: false, presetEtapa: 'pesquisa' },
+  { id: 'titulos', nome: 'Títulos', executor: 'agente', portao: false, presetEtapa: 'roteiro' },
+  { id: 'roteiro', nome: 'Roteiro', executor: 'agente', portao: true, presetEtapa: 'roteiro' },
+  { id: 'storyboard', nome: 'Storyboard', executor: 'agente', portao: false, presetEtapa: 'storyboard' },
   { id: 'miniaturas', nome: 'Miniaturas', executor: 'motor', etapaMotor: 'miniatura', portao: true },
   { id: 'narracao', nome: 'Narração', executor: 'motor', etapaMotor: 'voz', portao: false },
   { id: 'sincronia', nome: 'Sincronia', executor: 'motor', etapaMotor: 'tempos', portao: false },
-  { id: 'direcao_visual', nome: 'Direção visual', executor: 'motor', etapaMotor: 'direcao', portao: false },
-  { id: 'ativos', nome: 'Geração e seleção de ativos', executor: 'motor', etapaMotor: 'midia', portao: false },
-  { id: 'folha_contato', nome: 'Folha de contato', executor: 'agente', portao: false },
-  { id: 'montagem', nome: 'Montagem e motion', executor: 'motor', etapaMotor: 'montagem', portao: false },
-  { id: 'trilha_mix', nome: 'Música, efeitos e mix', executor: 'agente', portao: false },
+  { id: 'direcao_visual', nome: 'Direção visual', executor: 'motor', etapaMotor: 'direcao', portao: false, presetEtapa: 'direcao_visual' },
+  { id: 'ativos', nome: 'Geração e seleção de ativos', executor: 'motor', etapaMotor: 'midia', portao: false, presetEtapa: 'selecao_midia' },
+  { id: 'folha_contato', nome: 'Folha de contato', executor: 'agente', portao: false, presetEtapa: 'analise_visual' },
+  { id: 'montagem', nome: 'Montagem e motion', executor: 'motor', etapaMotor: 'montagem', portao: false, presetEtapa: 'motion' },
+  { id: 'trilha_mix', nome: 'Música, efeitos e mix', executor: 'agente', portao: false, presetEtapa: 'engenharia' },
   { id: 'legendas', nome: 'Legendas', executor: 'motor', etapaMotor: 'legenda', portao: false },
   { id: 'previa_480p', nome: 'Prévia 480p', executor: 'render', portao: true },
-  { id: 'qa', nome: 'QA', executor: 'agente', portao: false },
+  { id: 'qa', nome: 'QA', executor: 'agente', portao: false, presetEtapa: 'qa' },
   { id: 'master', nome: 'Master', executor: 'render', portao: true },
   { id: 'publicacao', nome: 'Publicação', executor: 'humano', portao: true },
 ];

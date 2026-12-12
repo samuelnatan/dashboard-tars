@@ -16,11 +16,22 @@ async function montar(t: import('node:test').TestContext) {
   process.env.BRAIN_ROOT = brain;
   process.env.PAINEL_DADOS = dados;
   process.env.PAINEL_PORTA = PORTA;
-  process.env.PAINEL_PUBLIC_URL = '';
+  process.env.PAINEL_PUBLIC_URL = 'https://painel-teste.example.ts.net';
+  process.env.MORPH_APROVADORES = 'aprovador-x, aprovador-y';
+  process.env.MORPH_CONEXOES = 'fake';
   process.env.PAINEL_REVIEW_TEST = '0';
   process.env.MORPH_MOTOR = 'fake';
   process.env.MORPH_EXECUCAO = 'fake';
-  const { server, portaExecucao, morph } = await import('../src/main.js');
+  const { server, portaExecucao, morph, conexoes } = await import('../src/main.js');
+  conexoes.registrar({
+    id: 'claude', nome: 'CLAUDE', cobranca: 'assinatura',
+    async descobrir() {
+      return {
+        disponivel: true, autenticado: true, versao: '1.0', aviso: null, esforcos: ['low', 'medium', 'high'],
+        modelos: ['haiku', 'sonnet', 'opus'].map(id => ({ id, nome: id, esforcos: ['low', 'medium', 'high'], origem: 'catalogo' as const, oculto: false })),
+      };
+    },
+  });
   await new Promise<void>(resolve => server.listen(0, 'localhost', resolve));
   t.after(async () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
@@ -29,9 +40,12 @@ async function montar(t: import('node:test').TestContext) {
   const endereco = server.address();
   assert.ok(endereco && typeof endereco !== 'string');
   const host = `localhost:${PORTA}`;
-  const pedir = (metodo: string, path: string, corpo?: unknown) => new Promise<{ status: number; corpo: any }>((resolve, reject) => {
-    const headers: Record<string, string> = { host };
-    if (metodo !== 'GET') Object.assign(headers, { 'x-painel': '1', origin: `http://${host}`, 'content-type': 'application/json' });
+  const publico = 'painel-teste.example.ts.net';
+  // `como`: identidade autenticada (cabeçalho do Tailscale Serve, só aceito na origem pública configurada).
+  const pedir = (metodo: string, path: string, corpo?: unknown, como?: string) => new Promise<{ status: number; corpo: any }>((resolve, reject) => {
+    const headers: Record<string, string> = { host: como ? publico : host };
+    if (como) headers['tailscale-user-login'] = como;
+    if (metodo !== 'GET') Object.assign(headers, { 'x-painel': '1', origin: como ? `https://${publico}` : `http://${host}`, 'content-type': 'application/json' });
     const req = request({ host: 'localhost', port: endereco.port, path, method: metodo, headers }, res => {
       let texto = '';
       res.setEncoding('utf8');
@@ -52,6 +66,7 @@ async function montar(t: import('node:test').TestContext) {
   };
   const dna = await pedir('POST', `/api/morph/canais/${canal}/dna/versoes`, { baseVersao: 0, mudancas: { tom: { texto: 'Direto e claro' } }, autor: 'Samuel', confirmado: true });
   assert.equal(dna.status, 201, JSON.stringify(dna.corpo));
+  await pedir('POST', '/api/morph/conexoes/testes', {});
   return { pedir, canal, episodio, fake: portaExecucao as ExecucaoFalsa, motor: morph.porta as MotorFalso, brain, pasta };
 }
 
@@ -93,15 +108,17 @@ test('Autopilot nunca atravessa portão: para em cada um, nada é aprovado sozin
       const de_novo = await pedir('POST', `${V}/autopilot`, {});
       assert.deepEqual(de_novo.corpo.parou, r.corpo.parou);
       assert.equal(motor.chamadas.length, antes, 'repetir o autopilot num portão aberto não chama o motor');
-      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/aprovar`, { autor: 'autopilot', confirmado: true })).status, 400, 'automação não aprova');
-      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/aprovar`, { autor: 'Samuel' })).status, 400, 'sem confirmação');
-      const ok = await pedir('POST', `${V}/etapas/${etapa}/aprovar`, { autor: 'Samuel', confirmado: true, entradaHash: passos[indice]!.entradaHash });
+      const hashVisto = passos[indice]!.entradaHash;
+      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/aprovar`, { confirmado: true, entradaHash: hashVisto }, undefined)).corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA', 'sem identidade o portão fica fechado');
+      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/aprovar`, { confirmado: true }, 'aprovador-x')).corpo.codigo, 'ENTRADA_HASH_OBRIGATORIO');
+      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/aprovar`, { entradaHash: hashVisto }, 'aprovador-x')).corpo.codigo, 'SEM_CONFIRMACAO');
+      const ok = await pedir('POST', `${V}/etapas/${etapa}/aprovar`, { confirmado: true, entradaHash: hashVisto }, 'aprovador-x');
       assert.equal(ok.status, 201, JSON.stringify(ok.corpo));
-      assert.equal(ok.corpo.aprovacao.autor, 'Samuel');
+      assert.equal(ok.corpo.aprovacao.autor, 'aprovador-x', 'o autor é a identidade autenticada');
       aprovacoes++;
     } else if (motivo === 'etapa_sem_integracao') {
       assert.equal((await pedir('POST', `${V}/etapas/${etapa}/rodar`, { confirmado: true })).status, 409);
-      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/concluir`, { autor: 'Samuel', confirmado: true, referencia: `arquivo validado de ${etapa}` })).status, 200);
+      assert.equal((await pedir('POST', `${V}/etapas/${etapa}/concluir`, { confirmado: true, referencia: `arquivo validado de ${etapa}` }, 'aprovador-x')).status, 200);
     } else if (motivo === 'publicacao_manual') break;
     else assert.fail(`parada inesperada: ${etapa}:${motivo}`);
   }
@@ -116,7 +133,7 @@ test('Autopilot nunca atravessa portão: para em cada um, nada é aprovado sozin
   assert.equal(rodarPublicacao.corpo.codigo, 'PUBLICACAO_MANUAL');
   const historico = (await pedir('GET', `${V}/historico`)).corpo.historico as { evento: string; detalhe: string | null }[];
   assert.equal(historico.filter(h => h.evento === 'portao_aprovado').length, aprovacoes);
-  assert.ok(historico.filter(h => h.evento === 'portao_aprovado').every(h => h.detalhe === 'Samuel'), 'toda aprovação tem uma pessoa');
+  assert.ok(historico.filter(h => h.evento === 'portao_aprovado').every(h => h.detalhe === 'aprovador-x'), 'toda aprovação tem a identidade autenticada');
 });
 
 test('modos Manual, Copilot e Autopilot por canal e por etapa; esteira configurável e publicação fixa', async t => {
@@ -146,12 +163,12 @@ test('modos Manual, Copilot e Autopilot por canal e por etapa; esteira configur�
   // Manual: a IA não executa; copilot exige confirmação; ambos param o autopilot.
   assert.equal((await pedir('POST', `${V}/etapas/briefing/rodar`, { confirmado: true })).corpo.codigo, 'MODO_MANUAL');
   assert.equal((await pedir('POST', `${V}/autopilot`, {})).corpo.parou.motivo, 'modo_manual');
-  assert.equal((await pedir('POST', `${V}/etapas/briefing/concluir`, { autor: 'Samuel', confirmado: true })).status, 400, 'concluir exige a referência');
-  assert.equal((await pedir('POST', `${V}/etapas/briefing/concluir`, { autor: 'Samuel', confirmado: true, referencia: 'briefing escrito à mão' })).status, 200);
+  assert.equal((await pedir('POST', `${V}/etapas/briefing/concluir`, { confirmado: true }, 'aprovador-x')).status, 400, 'concluir exige a referência');
+  assert.equal((await pedir('POST', `${V}/etapas/briefing/concluir`, { confirmado: true, referencia: 'briefing escrito à mão' }, 'aprovador-x')).status, 200);
   assert.equal((await pedir('POST', `${V}/etapas/titulos/rodar`, {})).corpo.codigo, 'CONFIRMACAO_NECESSARIA');
   assert.equal((await pedir('POST', `${V}/autopilot`, {})).corpo.parou.motivo, 'modo_copilot');
   assert.equal((await pedir('POST', `${V}/etapas/narracao/rodar`, {})).corpo.codigo, 'ETAPA_ANTERIOR_PENDENTE', 'ordem da esteira respeitada');
-  assert.equal((await pedir('POST', `${V}/etapas/titulos/concluir`, { autor: 'Samuel', confirmado: true, referencia: 'títulos aprovados no papel' })).status, 200);
+  assert.equal((await pedir('POST', `${V}/etapas/titulos/concluir`, { confirmado: true, referencia: 'títulos aprovados no papel' }, 'aprovador-x')).status, 200);
 
   // Narração e sincronia estão em autopilot: rodam; a sincronia é portão e o autopilot para nela.
   const base = motor.chamadas.length;
@@ -171,7 +188,7 @@ test('retomada por hash de entrada e regeneração parcial por bloco', async t =
     ...todas('copilot'), versao: 0, etapas: ['briefing', 'roteiro', 'narracao', 'sincronia', 'publicacao'].map(id => ({ id, portao: id === 'publicacao' })),
   })).status, 200);
   assert.equal((await pedir('POST', `${V}/iniciar`, {})).status, 201);
-  await pedir('POST', `${V}/etapas/briefing/concluir`, { autor: 'Samuel', confirmado: true, referencia: 'briefing' });
+  await pedir('POST', `${V}/etapas/briefing/concluir`, { confirmado: true, referencia: 'briefing' }, 'aprovador-x');
 
   // Agente por bloco: a primeira vez gera tudo; mudando um bloco, só ele é regenerado e o outro é reaproveitado.
   const blocos1 = [{ id: 'cena-1', entrada: 'Abertura' }, { id: 'cena-2', entrada: 'Meio' }];
@@ -187,6 +204,10 @@ test('retomada por hash de entrada e regeneração parcial por bloco', async t =
   assert.match(fake.pedidos.at(-1)!.handoff.delta, /Regenerar só os blocos: cena-2/);
   assert.match(fake.pedidos.at(-1)!.handoff.delta, /Manter os blocos: cena-1/);
   assert.match(fake.pedidos.at(-1)!.handoff.delta, /DNA do canal v1/, 'o DNA vigente entra no handoff pela esteira');
+  // O agente recebe o conteúdo novo do bloco alterado e não o do bloco reaproveitado.
+  assert.match(fake.pedidos.at(-1)!.handoff.delta, /--- bloco cena-2 ---\nMeio reescrito/);
+  assert.ok(!fake.pedidos.at(-1)!.handoff.delta.includes('Abertura'), 'bloco reaproveitado não vai de novo');
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/rodar`, { confirmado: true, blocos: [{ id: 'cena-9', entrada: 'x'.repeat(4001) }] })).corpo.codigo, 'BLOCO_GRANDE', 'nada é cortado em silêncio');
 
   // Motor por hash: mesma entrada não chama o motor; entrada nova roda de novo e deixa o que vem depois desatualizado.
   await pedir('GET', V); // sincroniza a execução do roteiro
@@ -232,4 +253,69 @@ test('manifesto único reconcilia episodio.json, projeto do motor e esteira', as
   assert.ok(d.divergencias.some((x: any) => x.codigo === 'PROJETO_AUSENTE_NO_MOTOR'));
   assert.equal((await pedir('GET', `${B}/videos/ep-004`)).status, 200);
   assert.equal((await pedir('GET', `/api/morph/producao/canais/outro-canal/videos/ep-004`)).status >= 400, true);
+});
+
+test('o preset efetivo (modelo e esforço) entra no hash de entrada, no handoff e no registro da execução', async t => {
+  const { pedir, canal, episodio, fake } = await montar(t);
+  await episodio('ep-006');
+  const B = `/api/morph/producao/canais/${canal}`;
+  const V = `${B}/videos/ep-006`;
+  fake.estado = 'concluida';
+  assert.equal((await pedir('POST', `${B}/esteiras/16x9`, { ...todas('copilot'), versao: 0, etapas: ['briefing', 'titulos', 'publicacao'].map(id => ({ id })) })).status, 200);
+  assert.equal((await pedir('POST', `${V}/iniciar`, {})).status, 201);
+  const antes = (await pedir('POST', `${V}/etapas/briefing/rodar`, { confirmado: true })).corpo;
+  assert.equal(antes.resultado, 'em_execucao');
+  assert.match(fake.pedidos.at(-1)!.handoff.limites, /Modelo efetivo: claude\/sonnet, esforço medium/);
+  const exec = (await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'briefing');
+  assert.equal(exec.situacao, 'concluida');
+  const registro = (await pedir('GET', `/api/morph/conexoes/execucoes/${exec.execucaoId}`)).corpo;
+  assert.equal(registro.efetivo.modelo, 'sonnet');
+  assert.equal((await pedir('POST', `${V}/etapas/briefing/rodar`, { confirmado: true })).corpo.resultado, 'pulada', 'mesmo preset, mesma entrada');
+  const hashAntes = exec.entradaHash;
+
+  // Só o preset muda (a entrada enviada é a mesma): a etapa deixa de valer e roda de novo com o modelo novo.
+  const salvo = await pedir('POST', '/api/morph/conexoes/presets', { autor: 'aprovador-x', escopo: 'canal', canal, provedor: 'claude', modelo: 'haiku', esforco: 'low' });
+  assert.equal(salvo.status, 201, JSON.stringify(salvo.corpo));
+  const depois = (await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'briefing');
+  assert.equal(depois.situacao, 'desatualizada');
+  const rodou = (await pedir('POST', `${V}/etapas/briefing/rodar`, { confirmado: true })).corpo;
+  assert.equal(rodou.resultado, 'em_execucao');
+  assert.match(fake.pedidos.at(-1)!.handoff.limites, /claude\/haiku, esforço low/);
+  const novo = (await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'briefing');
+  assert.notEqual(novo.entradaHash, hashAntes);
+});
+
+test('aprovação de portão: identidade autenticada, aprovador configurado, hash visto obrigatório e hash obsoleto dá conflito', async t => {
+  const { pedir, canal, episodio, fake } = await montar(t);
+  await episodio('ep-007');
+  const B = `/api/morph/producao/canais/${canal}`;
+  const V = `${B}/videos/ep-007`;
+  fake.estado = 'concluida';
+  assert.equal((await pedir('POST', `${B}/esteiras/16x9`, { ...todas('copilot'), versao: 0, etapas: ['briefing', 'roteiro', 'publicacao'].map(id => ({ id })) })).status, 200);
+  await pedir('POST', `${V}/iniciar`, {});
+  await pedir('POST', `${V}/etapas/briefing/concluir`, { confirmado: true, referencia: 'v1' }, 'aprovador-x');
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/rodar`, { confirmado: true, entrada: { texto: 'v1' } })).corpo.resultado, 'em_execucao');
+  const visto = (await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'roteiro');
+  assert.equal(visto.situacao, 'concluida');
+
+  // Quem pode: só a identidade autenticada e listada; o nome do corpo nunca vale.
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true, entradaHash: visto.entradaHash, autor: 'aprovador-x' })).corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA', 'nome no corpo não é identidade');
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true, entradaHash: visto.entradaHash, autor: 'aprovador-y' }, 'aprovador-x')).corpo.codigo, 'IDENTIDADE_DIVERGENTE');
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true, entradaHash: visto.entradaHash }, 'qualquer-um')).corpo.codigo, 'APROVADOR_NAO_AUTORIZADO');
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/concluir`, { confirmado: true, referencia: 'x', autor: 'aprovador-x' })).corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA');
+
+  // Hash obrigatório e exato; a entrada mudou depois da revisão: conflito, nada gravado.
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true }, 'aprovador-x')).corpo.codigo, 'ENTRADA_HASH_OBRIGATORIO');
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true, entradaHash: 'abc' }, 'aprovador-x')).status, 400);
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/rodar`, { confirmado: true, entrada: { texto: 'v2' } })).corpo.resultado, 'em_execucao');
+  await pedir('GET', V);
+  const conflito = await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true, entradaHash: visto.entradaHash }, 'aprovador-x');
+  assert.equal(conflito.status, 409);
+  assert.equal(conflito.corpo.codigo, 'ENTRADA_MUDOU');
+  assert.equal((await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'roteiro').aprovacao, null);
+  const atual = (await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'roteiro');
+  const ok = await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true, entradaHash: atual.entradaHash }, 'Aprovador-X');
+  assert.equal(ok.status, 201, JSON.stringify(ok.corpo));
+  assert.equal(ok.corpo.aprovacao.autor, 'aprovador-x');
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/aprovar`, { confirmado: true, entradaHash: atual.entradaHash }, 'aprovador-y')).status, 409, 'o portão já foi aprovado');
 });

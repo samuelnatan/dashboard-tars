@@ -13,7 +13,7 @@ type Resposta = (status: number, dados: unknown) => void;
  * Rotas do Production Studio sob /api/morph/producao. Nenhuma rota aprova portão sem `autor` e `confirmado: true`,
  * e nenhuma publica.
  */
-export async function tratarProducao(prod: Producao, req: IncomingMessage, path: string, json: Resposta): Promise<boolean> {
+export async function tratarProducao(prod: Producao, req: IncomingMessage, path: string, json: Resposta, identidade: (req: IncomingMessage) => string | null = () => null): Promise<boolean> {
   if (path !== rotasProducao.base && !path.startsWith(rotasProducao.base + '/')) return false;
   const p = path.slice(rotasProducao.base.length).split('/').filter(Boolean).map(decodeURIComponent);
   const get = req.method === 'GET', post = req.method === 'POST';
@@ -35,8 +35,8 @@ export async function tratarProducao(prod: Producao, req: IncomingMessage, path:
     if (post && p.length === 7 && p[4] === 'etapas') {
       const etapa = p[5]!;
       if (p[6] === 'rodar') { json(200, await prod.rodar(canal, video, etapa, await lerCorpo(req))); return true; }
-      if (p[6] === 'concluir') { json(200, await prod.concluir(canal, video, etapa, await lerCorpo(req))); return true; }
-      if (p[6] === 'aprovar') { json(201, await prod.aprovar(canal, video, etapa, await lerCorpo(req))); return true; }
+      if (p[6] === 'concluir') { json(200, await prod.concluir(canal, video, etapa, await lerCorpo(req), identidade(req))); return true; }
+      if (p[6] === 'aprovar') { json(201, await prod.aprovar(canal, video, etapa, await lerCorpo(req), identidade(req))); return true; }
     }
   } catch (erro) {
     if (erro instanceof ProducaoErro || erro instanceof DnaErro) { json(erro.status, { erro: erro.message, ...(erro.codigo ? { codigo: erro.codigo } : {}) }); return true; }

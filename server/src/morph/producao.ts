@@ -7,6 +7,7 @@ import type { Arquivos } from './arquivos.js';
 import type { PortaBrain } from './brain-port.js';
 import { Trancas, type Canais } from './canais.js';
 import { canonico } from './dna-compilador.js';
+import type { Conexoes } from './conexoes.js';
 import { DnaErro, validarAutor, type DnaDosCanais } from './dna.js';
 import { ExecucaoErro, type Execucao } from './execucao.js';
 import { MotorIndisponivel, MotorRecusou, type PortaMotor } from './porta.js';
@@ -44,6 +45,7 @@ export class Producao {
   constructor(
     private readonly db: DatabaseSync, private readonly canais: Canais, private readonly arquivos: Arquivos, private readonly brain: PortaBrain,
     private readonly motor: PortaMotor, private readonly dna: DnaDosCanais, private readonly execucao: Execucao,
+    private readonly conexoes: Conexoes, private readonly opcoes: { aprovadores?: () => string[] } = {},
   ) {
     db.exec(`CREATE TABLE IF NOT EXISTS morph_prod_videos (video_id TEXT PRIMARY KEY, canal_id TEXT NOT NULL, formato TEXT NOT NULL, projeto_motor TEXT, titulo TEXT NOT NULL, criado_em TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS morph_prod_etapas (video_id TEXT NOT NULL, etapa TEXT NOT NULL, estado TEXT NOT NULL, entrada_hash TEXT, saida_hash TEXT, execucao_id TEXT, contexto TEXT, atualizado_em TEXT NOT NULL, PRIMARY KEY (video_id, etapa));
@@ -153,7 +155,8 @@ export class Producao {
 
   /** Hash da entrada de um passo: passo, executor, formato, DNA da etapa, saída do passo anterior, entrada pedida e blocos. */
   private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto): Promise<string> {
-    return sha({ v: 1, etapa: def.id, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: await this.hashDna(v.canal_id, def.etapaMotor ?? def.id), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
+    const preset = def.presetEtapa ? this.conexoes.resolver(v.canal_id, def.presetEtapa).preset : null;
+    return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: await this.hashDna(v.canal_id, def.etapaMotor ?? def.id), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
   }
 
   private blocosArmazenados(videoId: string, etapa: string): { id: string; entradaHash: string; estado: string }[] {
@@ -253,17 +256,22 @@ export class Producao {
     if (a.portao && !a.aprovacao) throw new ProducaoErro(409, `O portão da etapa ${a.nome} espera a aprovação de uma pessoa.`, 'PORTAO_ABERTO');
   }
 
-  private contexto(corpo: Record<string, unknown>, anterior: string | null): { ctx: Contexto; blocos: { id: string; hash: string }[] } {
+  private contexto(corpo: Record<string, unknown>, anterior: string | null): { ctx: Contexto; blocos: { id: string; hash: string; conteudo: string }[] } {
     const extra = corpo.entrada === undefined ? null : corpo.entrada;
     if (extra !== null && JSON.stringify(extra).length > 8000) throw new ProducaoErro(400, 'entrada grande demais.');
     const lista = corpo.blocos === undefined ? [] : corpo.blocos;
     if (!Array.isArray(lista) || lista.length > 200) throw new ProducaoErro(400, 'blocos deve ser uma lista de até 200 itens.');
-    const blocos: { id: string; hash: string }[] = [];
+    const blocos: { id: string; hash: string; conteudo: string }[] = [];
+    let total = 0;
     for (const b of lista) {
       const o = b && typeof b === 'object' ? b as Record<string, unknown> : {};
       if (typeof o.id !== 'string' || !ID.test(o.id)) throw new ProducaoErro(400, 'Cada bloco precisa de um id simples.');
-      blocos.push({ id: o.id, hash: sha({ entrada: o.entrada ?? null, anterior }) });
+      const conteudo = o.entrada === undefined || o.entrada === null ? '' : typeof o.entrada === 'string' ? o.entrada : JSON.stringify(o.entrada);
+      if (conteudo.length > 4000) throw new ProducaoErro(400, `O bloco ${o.id} passa de 4000 caracteres; divida-o (nada é cortado em silêncio).`, 'BLOCO_GRANDE');
+      total += conteudo.length;
+      blocos.push({ id: o.id, hash: sha({ entrada: o.entrada ?? null, anterior }), conteudo });
     }
+    if (total > 20000) throw new ProducaoErro(400, 'Os blocos somam mais de 20000 caracteres.', 'BLOCO_GRANDE');
     if (new Set(blocos.map(b => b.id)).size !== blocos.length) throw new ProducaoErro(400, 'ids de bloco repetidos.');
     return { ctx: { extra, blocos: Object.fromEntries(blocos.map(b => [b.id, b.hash])) }, blocos };
   }
@@ -323,9 +331,14 @@ export class Producao {
         this.registrar(videoId, etapa, 'concluida', modo, `motor: ${def.etapaMotor}`);
         return { etapa, resultado: 'executada', blocosRegenerados: regenerar, blocosReaproveitados: reaproveitar };
       }
-      const delta = `Etapa ${def.nome} do vídeo ${videoId} (${v.formato}).${regenerar.length ? ` Regenerar só os blocos: ${regenerar.join(', ')}.` : ''}${reaproveitar.length ? ` Manter os blocos: ${reaproveitar.join(', ')}.` : ''}`.slice(0, 1900);
-      const pedido = { videoId, etapa, titulo: v.titulo, handoff: { ids: [videoId, canalId], caminhos: [], delta, criterioDePronto: `Etapa ${def.nome} entregue para revisão, sem aprovar portões.`, limites: 'Sem publicar, sem gastar, sem aprovar portões em nome de ninguém.', destino: `episódio ${videoId}` } };
+      // Só os blocos que mudaram levam o conteúdo; os reaproveitados vão apenas pelo id (o agente não os refaz).
+      const conteudos = blocos.filter(b => regenerar.includes(b.id)).map(b => `--- bloco ${b.id} ---\n${b.conteudo}`).join('\n');
+      const delta = `Etapa ${def.nome} do vídeo ${videoId} (${v.formato}).${regenerar.length ? ` Regenerar só os blocos: ${regenerar.join(', ')}.` : ''}${reaproveitar.length ? ` Manter os blocos: ${reaproveitar.join(', ')}.` : ''}${conteudos ? `\n${conteudos}` : ''}`;
+      const efetivo = def.presetEtapa ? this.conexoes.resolver(canalId, def.presetEtapa) : null;
+      const modelo = efetivo ? ` Modelo efetivo: ${efetivo.preset.provedor}/${efetivo.preset.modelo}, esforço ${efetivo.preset.esforco}.` : '';
+      const pedido = { videoId, etapa, titulo: v.titulo, handoff: { ids: [videoId, canalId], caminhos: [], delta, criterioDePronto: `Etapa ${def.nome} entregue para revisão, sem aprovar portões.`, limites: `Sem publicar, sem gastar, sem aprovar portões em nome de ninguém.${modelo}`, destino: `episódio ${videoId}` } };
       const exec = Object.hasOwn(etapasDna, etapa) ? (await this.dna.executarEtapa(canalId, etapa, pedido)).execucao : await this.execucao.run(pedido);
+      if (efetivo) this.conexoes.registrarEfetivo(exec.ref.id, canalId, efetivo.etapa);
       gravar('executando', null, exec.ref.id);
       gravarBlocos('executando');
       return { etapa, resultado: 'em_execucao', blocosRegenerados: regenerar, blocosReaproveitados: reaproveitar };
@@ -338,9 +351,19 @@ export class Producao {
     }
   }
 
+  /**
+   * Quem age é a identidade autenticada do Dashboard (como na OCE-72), nunca um nome do corpo: sem ela a ação fica fechada (403).
+   * Um `autor` no corpo só é aceito se for exatamente a identidade autenticada.
+   */
+  private pessoa(corpo: Record<string, unknown>, identidade: string | null, acao: string): string {
+    if (!identidade) throw new ProducaoErro(403, `Para ${acao} é preciso identidade autenticada do Dashboard; sem ela a ação fica fechada.`, 'IDENTIDADE_NAO_AUTENTICADA');
+    if (corpo.autor !== undefined && String(corpo.autor).toLowerCase() !== identidade.toLowerCase()) throw new ProducaoErro(403, 'O nome informado não é o da identidade autenticada.', 'IDENTIDADE_DIVERGENTE');
+    return identidade;
+  }
+
   /** Registro de conclusão por uma pessoa (etapas manuais, de render ou humanas). Não aprova portão. */
-  concluir(canalId: string, videoId: string, etapa: string, corpo: Record<string, unknown>): Promise<PassoDoVideo> {
-    const autor = validarAutor(corpo.autor);
+  concluir(canalId: string, videoId: string, etapa: string, corpo: Record<string, unknown>, identidade: string | null): Promise<PassoDoVideo> {
+    const autor = this.pessoa(corpo, identidade, 'registrar a conclusão');
     if (corpo.confirmado !== true) throw new ProducaoErro(400, 'Confirme explicitamente (confirmado: true).');
     const referencia = this.texto(corpo.referencia, 500, 'referencia');
     if (!referencia.trim()) throw new ProducaoErro(400, 'Informe a referência do que foi entregue (arquivo, link ou nota).');
@@ -360,17 +383,21 @@ export class Producao {
   }
 
   /** Aprovação de portão: só uma pessoa, com confirmação, sobre a entrada exata que ela viu. Nada daqui roda sozinho. */
-  aprovar(canalId: string, videoId: string, etapa: string, corpo: Record<string, unknown>): Promise<PassoDoVideo> {
-    const autor = validarAutor(corpo.autor);
-    if (/^(autopilot|copilot|copiloto|ia|ai|assistente|sistema|morph|tars|bot|agente)$/i.test(autor)) throw new ProducaoErro(400, 'Aprovação de portão é de uma pessoa, nunca da automação.');
-    if (corpo.confirmado !== true) throw new ProducaoErro(400, 'Confirme explicitamente (confirmado: true).');
+  aprovar(canalId: string, videoId: string, etapa: string, corpo: Record<string, unknown>, identidade: string | null): Promise<PassoDoVideo> {
+    const autor = this.pessoa(corpo, identidade, 'aprovar um portão');
+    if (corpo.confirmado !== true) throw new ProducaoErro(400, 'Confirme explicitamente (confirmado: true).', 'SEM_CONFIRMACAO');
+    const lista = (this.opcoes.aprovadores?.() ?? []).map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (!lista.length) throw new ProducaoErro(503, 'Nenhum aprovador configurado (MORPH_APROVADORES): os portões ficam fechados.', 'SEM_APROVADOR_CONFIGURADO');
+    if (!lista.includes(autor.toLowerCase())) throw new ProducaoErro(403, 'Quem aprova não está entre os aprovadores configurados.', 'APROVADOR_NAO_AUTORIZADO');
+    // O hash da entrada que a pessoa viu é obrigatório: aprovar às cegas a entrada de agora não vale.
+    if (typeof corpo.entradaHash !== 'string' || !/^[0-9a-f]{64}$/.test(corpo.entradaHash)) throw new ProducaoErro(400, 'Informe entradaHash: o hash da entrada que você revisou.', 'ENTRADA_HASH_OBRIGATORIO');
     return this.trancas.com(`prod:${videoId}`, async () => {
       const est = await this.estado(canalId, videoId);
       const passo = est.passos.find(p => p.id === etapa);
       if (!passo) throw new ProducaoErro(404, 'Etapa fora da esteira deste vídeo.');
       if (!passo.portao) throw new ProducaoErro(409, 'Esta etapa não tem portão.');
       if (passo.situacao !== 'concluida' || !passo.entradaHash) throw new ProducaoErro(409, 'Só se aprova uma etapa concluída e atual.', 'ETAPA_NAO_CONCLUIDA');
-      if (typeof corpo.entradaHash === 'string' && corpo.entradaHash !== passo.entradaHash) throw new ProducaoErro(409, 'A etapa mudou desde que você a viu; releia antes de aprovar.', 'ENTRADA_MUDOU');
+      if (corpo.entradaHash !== passo.entradaHash) throw new ProducaoErro(409, 'A etapa mudou desde que você a viu; releia antes de aprovar.', 'ENTRADA_MUDOU');
       if (passo.aprovacao) throw new ProducaoErro(409, 'Este portão já foi aprovado para esta entrada.');
       this.db.prepare('INSERT INTO morph_prod_aprovacoes (video_id, etapa, entrada_hash, autor, aprovado_em) VALUES (?,?,?,?,?)').run(videoId, etapa, passo.entradaHash, autor, new Date().toISOString());
       this.registrar(videoId, etapa, 'portao_aprovado', null, autor);

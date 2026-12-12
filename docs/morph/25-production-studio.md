@@ -46,14 +46,21 @@ O modo do canal vem da esteira; cada passo pode sobrescrevê-lo.
 - passo em outro modo, de pessoa, sem integração ou com formato não suportado;
 - passo em execução no Orca (`aguardando_execucao`), falho (`falhou`) ou a publicação (`publicacao_manual`).
 
-O Autopilot nunca aprova portão e nunca publica. Aprovação é `POST …/etapas/<passo>/aprovar` com `autor` (uma pessoa; nomes como autopilot, ia, assistente, tars são recusados) e `confirmado: true`, presa ao hash da entrada que a pessoa viu. Mudou a entrada, a aprovação deixa de valer. Não há nenhum caminho de código que grave aprovação fora dessa rota, e a trilha (`GET …/historico`) registra quem aprovou.
+O Autopilot nunca aprova portão e nunca publica. Aprovar é `POST …/etapas/<passo>/aprovar` e segue a regra da promoção de memória (OCE-72):
+
+- **Quem aprova é a identidade autenticada do Dashboard** (cabeçalho do Tailscale Serve na origem pública), nunca um nome do corpo. Sem identidade, 403 `IDENTIDADE_NAO_AUTENTICADA`: o portão fica fechado por padrão. Um `autor` no corpo só é aceito se for exatamente a identidade (senão 403 `IDENTIDADE_DIVERGENTE`).
+- A identidade precisa estar em `MORPH_APROVADORES` (vazio: 503 `SEM_APROVADOR_CONFIGURADO`; fora da lista: 403 `APROVADOR_NAO_AUTORIZADO`) e o pedido exige `confirmado: true`.
+- `entradaHash` é obrigatório (400 `ENTRADA_HASH_OBRIGATORIO`): o hash da entrada que a pessoa revisou. Se a etapa mudou desde então, 409 `ENTRADA_MUDOU` e nada é gravado. A aprovação fica presa a esse hash.
+- `concluir` (registro de conclusão por uma pessoa) usa a mesma identidade autenticada.
+
+Não há nenhum caminho de código que grave aprovação fora dessa rota, e a trilha (`GET …/historico`) registra a identidade.
 
 ## Retomada por hash de entrada e blocos
 
-- Hash de entrada do passo = SHA-256 canônico de: passo, executor, etapa do motor, formato, vídeo, hash do DNA vigente da etapa, saída do passo anterior, entrada pedida e hashes dos blocos.
+- Hash de entrada do passo = SHA-256 canônico de: passo, **preset efetivo** (provedor, modelo e esforço resolvidos pelo centro de conexões, doc 21, para os passos que consomem modelo), executor, etapa do motor, formato, vídeo, hash do DNA vigente da etapa, saída do passo anterior, entrada pedida e hashes dos blocos. Trocar o preset invalida a etapa mesmo com a mesma entrada. O modelo e o esforço efetivos vão no handoff (`limites`) e são gravados na execução.
 - Mesma entrada de uma execução concluída: `pulada`, sem chamar a Engine port nem a Execution port. Vale também depois de reiniciar o servidor ou o motor (o livro-razão fica no SQLite e o projeto no disco do motor).
 - Entrada nova: o passo roda de novo e os seguintes ficam `desatualizada` (o hash esperado deixou de bater) até serem refeitos. Mudou o DNA ou a saída de um passo anterior, vale o mesmo.
-- Blocos: `blocos: [{ id, entrada }]` no pedido. Cada bloco tem hash próprio. Em passo de agente, só os blocos que mudaram vão no handoff (“Regenerar só os blocos”) e os demais seguem como “Manter”. A Engine port não tem API por bloco: passo do motor roda a etapa inteira quando qualquer bloco muda e o registro por bloco fica como evidência. `forcar: true` ignora o hash.
+- Blocos: `blocos: [{ id, entrada }]` no pedido. Cada bloco tem hash próprio. Em passo de agente, o handoff leva o **conteúdo** dos blocos que mudaram (“Regenerar só os blocos” + texto de cada um); os reaproveitados vão só pelo id (“Manter”). Bloco acima de 4000 caracteres (ou soma acima de 20000) é recusado com 400 `BLOCO_GRANDE`: nada é cortado em silêncio. A Engine port não tem API por bloco: passo do motor roda a etapa inteira quando qualquer bloco muda e o registro por bloco fica como evidência. `forcar: true` ignora o hash.
 
 ## Manifesto único
 
