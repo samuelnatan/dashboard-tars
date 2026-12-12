@@ -27,7 +27,7 @@ export class MotorFalso implements PortaMotor {
     return structuredClone(projeto);
   }
   async abrirProjeto(id: string) { return this.estado(id); }
-  async rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean }) {
+  async rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean; desde?: EtapaMotor }) {
     this.chamadas.push(`etapa:${ate}`);
     const p = this.projetos.get(id);
     if (!p) throw new MotorRecusou(404, 'Projeto inexistente.');

@@ -8,6 +8,7 @@ export const rotasMorph = {
   vozLocucao: '/api/morph/voz/locucao',
   vozCanal: (canal: string) => `/api/morph/voz/canais/${encodeURIComponent(canal)}`,
   vozCanalAjustes: (canal: string) => `/api/morph/voz/canais/${encodeURIComponent(canal)}/ajustes`,
+  render: '/api/morph/render',
 } as const;
 
 export const etapasMotor = [
@@ -67,3 +68,55 @@ export interface AjustesVoz { velocidade: number; pausas: 'curtas' | 'padrao' | 
 export interface AjustesVozVersao { versao: number; valores: AjustesVoz; criadoEm: string; nota: string | null }
 export interface PalavraTempo { t: string; ini: number; fim: number }
 export interface LegendaCue { indice: number; ini: number; fim: number; texto: string }
+
+// ---- Render Farm (OCE-68) ----
+export type EstadoJobRender = 'pendente' | 'executando' | 'concluido' | 'falhou' | 'cancelado';
+
+export interface StreamRelatorio { tipo: 'video' | 'audio'; codec: string; largura?: number; altura?: number; fps?: number; duracao_s?: number }
+
+/** O que o executor mede com FFprobe antes de pedir para o arquivo ficar disponível. */
+export interface RelatorioArquivo {
+  nome: string;
+  /** Onde o arquivo está, na máquina do executor. */
+  caminho: string;
+  bytes: number;
+  sha256: string;
+  duracao_s: number;
+  streams: StreamRelatorio[];
+  /** Volume médio medido com `volumedetect`; `null` quando o arquivo não tem áudio. */
+  volume_medio_db: number | null;
+}
+
+export interface SaidaRender extends RelatorioArquivo { executor: string; validado_em: string }
+
+export interface JobRender {
+  id: string;
+  chave: string;
+  etapa: string;
+  entradas: Record<string, unknown>;
+  estado: EstadoJobRender;
+  tentativas: number;
+  max_tentativas: number;
+  /** Instante (ISO) em que o job volta a ser elegível depois de uma falha ou de um lease perdido. */
+  proxima_em: string | null;
+  executor: string | null;
+  /** Fencing token do lease corrente (cresce a cada reivindicação). */
+  cerca: number;
+  lease_expira_em: string | null;
+  progresso: number;
+  mensagem: string | null;
+  erro: string | null;
+  saida: SaidaRender | null;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface LogRender { id: number; job_id: string; em: string; nivel: 'info' | 'aviso' | 'erro'; texto: string; cerca: number | null }
+
+export interface EstadoDespachante {
+  executor: string;
+  estado: 'desligado' | 'ocioso' | 'executando' | 'indisponivel';
+  desde: string | null;
+  ultimo_erro: string | null;
+  lancamentos: number;
+}

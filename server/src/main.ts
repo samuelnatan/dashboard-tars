@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, isAbsolute, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnvFile } from 'node:process';
-import { abrirBanco } from './banco.js';
+import { pastaDados, abrirBanco } from './banco.js';
 import { Barramento } from './eventos.js';
 import { Cache, orca as cli } from './fontes.js';
 import { areas, coluna, criarTarefa, labelPessoal, monitorarLinear, type EstadoLinear } from './linear.js';
@@ -19,6 +19,8 @@ import { carregarWebhookReview } from './review-config.js';
 import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
 import { postarDecisao } from './review-webhook.js';
 import { criarMorph } from './morph/index.js';
+import { criarRender } from './morph/render.js';
+import { rotasRender } from './morph/fila-http.js';
 import { MotorIndisponivel } from './morph/porta.js';
 import { Arquivos, ArquivosErro, rotasArquivos } from './morph/arquivos.js';
 import { rotasMorph } from '../../shared/morph.js';
@@ -61,6 +63,7 @@ const db = abrirBanco();
 export const morph = criarMorph();
 const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
 const voz = criarVoz(db, morph);
+export const render = criarRender(db, porta, pastaDados());
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
@@ -198,6 +201,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
+      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, token: render.token }, json)) return;
       if (req.method === 'GET' && path === '/api/saude/review-webhook') return json(200, { configurado: reviewWebhook !== null });
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());
@@ -318,6 +322,7 @@ export const server = createServer(async (req, res) => {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(porta, '127.0.0.1', () => {
   foco.verificar(true);
   void morph.iniciar().catch(() => undefined);
+  render.iniciar();
   setInterval(() => {
     try { foco.verificar(); } catch { /* O proximo ciclo tenta novamente. */ }
   }, 5000).unref();
