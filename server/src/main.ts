@@ -30,6 +30,9 @@ import { ClienteYouTubeFalso } from './morph/inteligencia-fake.js';
 import { DnaDosCanais } from './morph/dna.js';
 import { tratarDna } from './morph/dna-rotas.js';
 import { Producao } from './morph/producao.js';
+import { Roteiros } from './morph/roteiro.js';
+import { tratarRoteiros } from './morph/roteiro-rotas.js';
+import { RoteiroSkills } from './morph/roteiro-skills.js';
 import { tratarProducao } from './morph/producao-rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { Memoria } from './morph/memoria.js';
@@ -105,7 +108,9 @@ export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYou
 const dna = new DnaDosCanais(brainCanais, db, canais, execucao);
 export const memoria = new Memoria(brainCanais, arquivos, db,
   { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
-const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
+const roteiroSkills = new RoteiroSkills(arquivos, () => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''), resolve(fileURLToPath(import.meta.url), '../../..', '..'));
+const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
+const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), roteiro: roteiroSkills });
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -253,6 +258,7 @@ export const server = createServer(async (req, res) => {
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
+      if (await tratarRoteiros(roteiros, req, res, path, json)) return;
       if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {

@@ -19,3 +19,4 @@ modelos neste repositório.
 | [20-backlog-editorial.md](20-backlog-editorial.md) | Backlog editorial: Prevenidos Perú com ponteiros verificados e tarefa de revalidação (OCE-77, OCE-81) |
 | [24-channel-intelligence.md](24-channel-intelligence.md) | Channel Intelligence: métricas do YouTube com proveniência, cota e cache, calendário e produtos (OCE-74) |
 | [25-production-studio.md](25-production-studio.md) | Production Studio: esteira por canal, modos, portões, retomada por hash e manifesto único (OCE-58) |
+| [29-engenharia-de-roteiro.md](29-engenharia-de-roteiro.md) | Engenharia de roteiro: skills do TARS-BRAIN por referência no passo de roteiro, QA criativo e leitura no Document Reader (OCE-61) |

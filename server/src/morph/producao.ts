@@ -12,6 +12,11 @@ import { DnaErro, validarAutor, type DnaDosCanais } from './dna.js';
 import { ExecucaoErro, type Execucao } from './execucao.js';
 import { MotorIndisponivel, MotorRecusou, type PortaMotor } from './porta.js';
 
+/** Porta das skills de roteiro (OCE-61): referências do TARS-BRAIN e do motor, por caminho e hash. */
+export interface SkillsDoPasso {
+  paraHandoff(canal: string, videoId: string): Promise<{ caminhos: string[]; delta: string; hash: string; ausentes: string[]; total: number }>;
+}
+
 export class ProducaoErro extends Error {
   constructor(readonly status: number, mensagem: string, readonly codigo?: string) { super(mensagem); }
 }
@@ -45,7 +50,7 @@ export class Producao {
   constructor(
     private readonly db: DatabaseSync, private readonly canais: Canais, private readonly arquivos: Arquivos, private readonly brain: PortaBrain,
     private readonly motor: PortaMotor, private readonly dna: DnaDosCanais, private readonly execucao: Execucao,
-    private readonly conexoes: Conexoes, private readonly opcoes: { aprovadores?: () => string[] } = {},
+    private readonly conexoes: Conexoes, private readonly opcoes: { aprovadores?: () => string[]; roteiro?: SkillsDoPasso } = {},
   ) {
     db.exec(`CREATE TABLE IF NOT EXISTS morph_prod_videos (video_id TEXT PRIMARY KEY, canal_id TEXT NOT NULL, formato TEXT NOT NULL, projeto_motor TEXT, titulo TEXT NOT NULL, criado_em TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS morph_prod_etapas (video_id TEXT NOT NULL, etapa TEXT NOT NULL, estado TEXT NOT NULL, entrada_hash TEXT, saida_hash TEXT, execucao_id TEXT, contexto TEXT, atualizado_em TEXT NOT NULL, PRIMARY KEY (video_id, etapa));
@@ -153,10 +158,16 @@ export class Producao {
     try { return (await this.dna.compilar(canalId, etapa)).dnaHash; } catch { return null; }
   }
 
+  private async hashSkills(canalId: string, videoId: string, etapa: string): Promise<string | null> {
+    if (etapa !== 'roteiro' || !this.opcoes.roteiro) return null;
+    try { return (await this.opcoes.roteiro.paraHandoff(canalId, videoId)).hash; } catch { return null; }
+  }
+
   /** Hash da entrada de um passo: passo, executor, formato, DNA da etapa, saída do passo anterior, entrada pedida e blocos. */
   private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto): Promise<string> {
     const preset = def.presetEtapa ? this.conexoes.resolver(v.canal_id, def.presetEtapa).preset : null;
-    return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: await this.hashDna(v.canal_id, def.etapaMotor ?? def.id), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
+    const skillsHash = await this.hashSkills(v.canal_id, v.video_id, def.id);
+    return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: await this.hashDna(v.canal_id, def.etapaMotor ?? def.id), ...(skillsHash ? { skills: skillsHash } : {}), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
   }
 
   private blocosArmazenados(videoId: string, etapa: string): { id: string; entradaHash: string; estado: string }[] {
@@ -336,7 +347,10 @@ export class Producao {
       const delta = `Etapa ${def.nome} do vídeo ${videoId} (${v.formato}).${regenerar.length ? ` Regenerar só os blocos: ${regenerar.join(', ')}.` : ''}${reaproveitar.length ? ` Manter os blocos: ${reaproveitar.join(', ')}.` : ''}${conteudos ? `\n${conteudos}` : ''}`;
       const efetivo = def.presetEtapa ? this.conexoes.resolver(canalId, def.presetEtapa) : null;
       const modelo = efetivo ? ` Modelo efetivo: ${efetivo.preset.provedor}/${efetivo.preset.modelo}, esforço ${efetivo.preset.esforco}.` : '';
-      const pedido = { videoId, etapa, titulo: v.titulo, handoff: { ids: [videoId, canalId], caminhos: [], delta, criterioDePronto: `Etapa ${def.nome} entregue para revisão, sem aprovar portões.`, limites: `Sem publicar, sem gastar, sem aprovar portões em nome de ninguém.${modelo}`, destino: `episódio ${videoId}` } };
+      // Passo de roteiro: as skills do TARS-BRAIN e do motor entram por referência (caminho + hash); o DNA compilado é anexado por `dna.executarEtapa`.
+      const skills = etapa === 'roteiro' && this.opcoes.roteiro ? await this.opcoes.roteiro.paraHandoff(canalId, videoId) : null;
+      if (skills) this.registrar(videoId, etapa, 'skills_referenciadas', modo, `${skills.total} referências, hash ${skills.hash.slice(0, 12)}${skills.ausentes.length ? `, ausentes: ${skills.ausentes.join(' | ')}` : ''}`.slice(0, 480));
+      const pedido = { videoId, etapa, titulo: v.titulo, handoff: { ids: [videoId, canalId], caminhos: skills?.caminhos ?? [], delta: skills ? `${delta}\n\n${skills.delta}` : delta, criterioDePronto: `Etapa ${def.nome} entregue para revisão, sem aprovar portões.`, limites: `Sem publicar, sem gastar, sem aprovar portões em nome de ninguém.${modelo}`, destino: `episódio ${videoId}` } };
       const exec = Object.hasOwn(etapasDna, etapa) ? (await this.dna.executarEtapa(canalId, etapa, pedido)).execucao : await this.execucao.run(pedido);
       if (efetivo) this.conexoes.registrarEfetivo(exec.ref.id, canalId, efetivo.etapa);
       gravar('executando', null, exec.ref.id);
