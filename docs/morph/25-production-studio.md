@@ -20,7 +20,7 @@ Catálogo padrão (história 62), em ordem. Cada passo depende do anterior ativo
 | trilha_mix | agente | não |
 | legendas | motor (`legenda`) | não |
 | previa_480p, master | render (Render Farm) | sim |
-| qa | agente | não |
+| qa | qa (QA técnico e criativo, doc 28) | não |
 | publicacao | humano | sim, fixo |
 
 - Configuração por canal e formato (`16:9`, `9:16`) no TARS-BRAIN, em `canal/esteira-16x9.json` e `canal/esteira-9x16.json` (`contract: morph-esteira`, com `versao`). Sem arquivo, vale a esteira padrão. A gravação exige `autor`, `confirmado: true` e a versão atual (conflito 409); canal legado é somente leitura.

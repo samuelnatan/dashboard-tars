@@ -3,8 +3,8 @@ export const rotasProducao = { base: '/api/morph/producao' } as const;
 
 export type ModoProducao = 'manual' | 'copilot' | 'autopilot';
 export type FormatoProducao = '16:9' | '9:16';
-/** `motor`: Engine port; `agente`: Execution port (Orca); `render`: Render Farm (ainda sem integração aqui); `humano`: só uma pessoa conclui. */
-export type ExecutorEtapa = 'motor' | 'agente' | 'render' | 'humano';
+/** `motor`: Engine port; `agente`: Execution port (Orca); `render`: Render Farm (ainda sem integração aqui); `humano`: só uma pessoa conclui; `qa`: QA técnico e criativo (OCE-73), só avança com o relatório liberado. */
+export type ExecutorEtapa = 'motor' | 'agente' | 'render' | 'humano' | 'qa';
 
 export interface EtapaCatalogo {
   id: string;
@@ -34,7 +34,7 @@ export const catalogoEtapas: readonly EtapaCatalogo[] = [
   { id: 'trilha_mix', nome: 'Música, efeitos e mix', executor: 'agente', portao: false, presetEtapa: 'engenharia' },
   { id: 'legendas', nome: 'Legendas', executor: 'motor', etapaMotor: 'legenda', portao: false },
   { id: 'previa_480p', nome: 'Prévia 480p', executor: 'render', portao: true },
-  { id: 'qa', nome: 'QA', executor: 'agente', portao: false, presetEtapa: 'qa' },
+  { id: 'qa', nome: 'QA técnico e criativo', executor: 'qa', portao: false, presetEtapa: 'qa' },
   { id: 'master', nome: 'Master', executor: 'render', portao: true },
   { id: 'publicacao', nome: 'Publicação', executor: 'humano', portao: true },
 ];
@@ -79,7 +79,7 @@ export interface PassoDoVideo {
 
 export interface ParadaAutopilot {
   etapa: string | null;
-  motivo: 'portao_aberto' | 'modo_manual' | 'modo_copilot' | 'etapa_humana' | 'etapa_sem_integracao' | 'publicacao_manual' | 'aguardando_execucao' | 'falhou' | 'esteira_concluida' | 'formato_nao_suportado';
+  motivo: 'portao_aberto' | 'modo_manual' | 'modo_copilot' | 'etapa_humana' | 'etapa_sem_integracao' | 'qa_sem_arquivo' | 'publicacao_manual' | 'aguardando_execucao' | 'falhou' | 'esteira_concluida' | 'formato_nao_suportado';
 }
 
 export interface ResultadoRodada {
