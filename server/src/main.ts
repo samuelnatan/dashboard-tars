@@ -27,6 +27,8 @@ import { MotorIndisponivel } from './morph/porta.js';
 import { Arquivos, ArquivosErro, rotasArquivos } from './morph/arquivos.js';
 import { rotasMorph } from '../../shared/morph.js';
 import { criarVoz } from './morph/voz/index.js';
+import { Revisoes as RevisoesMorph } from './morph/revisoes.js';
+import { tratarRevisoes } from './morph/revisoes-rotas.js';
 import { tratarVoz } from './morph/voz/rotas.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
@@ -65,6 +67,7 @@ const db = abrirBanco();
 export const morph = criarMorph();
 const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
 const voz = criarVoz(db, morph);
+const revisoesMorph = new RevisoesMorph(db, arquivos, { queda: process.env.MORPH_REVISOES_QUEDA });
 export const render = criarRender(db, porta, pastaDados());
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
@@ -199,6 +202,7 @@ export const server = createServer(async (req, res) => {
         }
       }
       if (await tratarVoz(voz, req, path, searchParams, json)) return;
+      if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json)) return;
       if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
       if (req.method === 'GET' && path === rotasMorph.capacidades) {
         try { return json(200, await morph.porta.capacidades()); } catch (error) {

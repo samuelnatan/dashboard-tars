@@ -84,7 +84,7 @@ export class Arquivos {
     return achados;
   }
 
-  private async pastaDoCanal(canal: string): Promise<string> {
+  async pastaDoCanal(canal: string): Promise<string> {
     const achado = (await this.canais()).find(c => c.id === canal);
     if (!achado) throw new ArquivosErro(404, 'Canal indisponível.');
     return join(this.raizCanais(), achado.pasta);
