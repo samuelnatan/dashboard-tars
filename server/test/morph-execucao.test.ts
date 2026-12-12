@@ -57,6 +57,11 @@ test('API de execução com a Execution port fake: run, status, pergunta espelha
   }
   assert.ok(!fake.chamadas.some(c => c.startsWith('run:')));
 
+  // Pedidos concorrentes da mesma etapa: um único handoff, a mesma execução.
+  const [p1, p2, p3] = await Promise.all([1, 2, 3].map(() => pedir('POST', `${base}/execucoes`, pedido({ videoId: 'jvc-concorrente' }))));
+  assert.equal(new Set([p1!.corpo.ref.id, p2!.corpo.ref.id, p3!.corpo.ref.id]).size, 1);
+  assert.equal(fake.chamadas.filter(c => c === 'run:jvc-concorrente:roteiro').length, 1);
+
   // run cria; repetir o pedido da mesma etapa reaproveita a execução (um Item por vídeo, sem duplicar).
   const criada = await pedir('POST', `${base}/execucoes`, pedido());
   assert.equal(criada.status, 202);
@@ -65,7 +70,7 @@ test('API de execução com a Execution port fake: run, status, pergunta espelha
   assert.equal(typeof criada.corpo.item, 'number');
   const repetida = await pedir('POST', `${base}/execucoes`, pedido());
   assert.equal(repetida.corpo.ref.id, id);
-  assert.equal(fake.chamadas.filter(c => c.startsWith('run:')).length, 1);
+  assert.equal(fake.chamadas.filter(c => c === 'run:jvc-ep002:roteiro').length, 1);
   const outraEtapa = await pedir('POST', `${base}/execucoes`, pedido({ etapa: 'voz' }));
   assert.equal(outraEtapa.corpo.item, criada.corpo.item, 'mesmo Item principal para o mesmo vídeo');
 
@@ -96,18 +101,26 @@ test('API de execução com a Execution port fake: run, status, pergunta espelha
   const retry = await pedir('POST', `${base}/execucoes`, pedido({ videoId: 'jvc-ep003' }));
   assert.equal(retry.status, 202, 'a falha não deixou execução presa');
 
-  // Cancelamento.
-  const cancelada = await pedir('POST', `${base}/execucoes/${id}/cancelamento`, { motivo: 'desistência' });
-  assert.equal(cancelada.corpo.estado, 'cancelada');
+  // Cancelamento: o aceite do Orca não libera a etapa; só a confirmação do encerramento.
+  const cancelando = await pedir('POST', `${base}/execucoes/${id}/cancelamento`, { motivo: 'desistência' });
+  assert.equal(cancelando.corpo.estado, 'cancelando');
   assert.ok(fake.chamadas.includes('cancel:desistência'));
   assert.equal((await pedir('POST', `${base}/execucoes/${id}/cancelamento`, { motivo: 'de novo' })).status, 409);
+  assert.equal((await pedir('GET', `${base}/execucoes/${id}`)).corpo.estado, 'cancelando', 'worker ainda rodando: segue cancelando');
+  const reuso = await pedir('POST', `${base}/execucoes`, pedido());
+  assert.equal(reuso.corpo.ref.id, id, 'nova execução da mesma etapa não é liberada antes da confirmação');
+  assert.equal(fake.chamadas.filter(c => c === 'run:jvc-ep002:roteiro').length, 1);
+  fake.estado = 'cancelada';
+  assert.equal((await pedir('GET', `${base}/execucoes/${id}`)).corpo.estado, 'cancelada');
+  const nova = await pedir('POST', `${base}/execucoes`, pedido());
+  assert.notEqual(nova.corpo.ref.id, id, 'depois de confirmado, a etapa pode rodar de novo');
 });
 
 test('adaptador Orca: comandos montados a partir do CLI e descoberta por --help', async () => {
   const ajuda: Record<string, string> = {
     '--version': '1.4.287\n',
     'bot list --help': 'orca bot list\n\nUsage: orca bot list [--json]\n',
-    'bot item list --help': 'Usage: orca bot item list [--bot <name>] [--all] [--link <ref>]\n',
+    'bot item list --help': 'Usage: orca bot item list [--bot <name>] [--all] [--link <ref>] [--limit <n>] [--cursor <c>]\n',
     'bot item show --help': 'Usage: orca bot item show <id> [--json]\n',
     'bot work list --help': 'Usage: orca bot work list [--bot <name>]\n',
     'orchestration send --help': 'Usage: orca orchestration send --subject <t> [--to x] [--item <n>] [--type <t>] [--body <t>]\n',
@@ -144,6 +157,14 @@ test('adaptador Orca: comandos montados a partir do CLI e descoberta por --help'
   assert.equal(s.estado, 'aguardando_resposta');
   assert.deepEqual(s.pergunta, { texto: 'Aprova?', opcoes: ['Sim', 'Não'] });
   assert.deepEqual(s.workers, [{ id: 'ctx_b', estado: 'working' }]);
+
+  // Itens em várias páginas: o marcador é achado além dos 100 mais recentes.
+  const paginas = [
+    { items: [{ number: 1, title: 'outro', status: 'done' }], nextCursor: 'p2' },
+    { items: [{ number: 9, title: `MORPH — Antigo ${marcadorDoVideo('jvc-antigo')}`, status: 'in_progress' }], nextCursor: null },
+  ];
+  const pag = new AdaptadorOrca({ agenteCentral: 'TARS', texto, cli: async (...args) => { const i = args.includes('--cursor') ? 1 : 0; return paginas[i]!; } });
+  assert.equal((await pag.itemDoVideo('jvc-antigo'))?.number, 9);
 
   // Orca fora do ar: erro explícito.
   const fora = new AdaptadorOrca({ agenteCentral: 'TARS', cli: async () => { throw new Error('x'); }, texto: async () => { throw new Error('x'); } });

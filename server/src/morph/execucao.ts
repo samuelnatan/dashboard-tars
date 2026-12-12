@@ -37,6 +37,7 @@ export class Execucao {
     db.exec(`CREATE TABLE IF NOT EXISTS morph_execucoes (
       id TEXT PRIMARY KEY, video_id TEXT NOT NULL, etapa TEXT NOT NULL, titulo TEXT NOT NULL, item INTEGER, mensagem TEXT,
       estado TEXT NOT NULL, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL);
+      CREATE UNIQUE INDEX IF NOT EXISTS morph_execucao_aberta ON morph_execucoes (video_id, etapa) WHERE estado NOT IN ('concluida', 'cancelada', 'falhou');
       CREATE TABLE IF NOT EXISTS morph_decisoes (
       id INTEGER PRIMARY KEY AUTOINCREMENT, execucao_id TEXT NOT NULL, pergunta TEXT NOT NULL, decisao TEXT, criado_em TEXT NOT NULL, respondido_em TEXT)`);
   }
@@ -65,24 +66,39 @@ export class Execucao {
   }
   private ref(l: Linha): ReferenciaExecucao { return { id: l.id, videoId: l.video_id, etapa: l.etapa }; }
 
-  /** Uma etapa de um vídeo roda uma vez por vez: repetir o pedido devolve a execução ativa em vez de criar outra. */
+  /**
+   * Uma etapa de um vídeo roda uma vez por vez. A reserva é atômica (índice único das execuções abertas) e acontece antes
+   * do envio ao Orca: um pedido concorrente ou repetido recebe a execução já reservada e nunca gera um segundo handoff.
+   * Se o Orca recusar, a reserva é desfeita e nada fica registrado.
+   */
   async run(pedido: PedidoDeEtapa): Promise<StatusExecucao> {
     const porta = this.exigirPorta();
-    const ativa = this.db.prepare('SELECT id, video_id, etapa, item, estado FROM morph_execucoes WHERE video_id = ? AND etapa = ?').all(pedido.videoId, pedido.etapa) as unknown as Linha[];
-    const aberta = ativa.find(l => !terminais.includes(l.estado));
-    if (aberta) return this.status(aberta.id);
     const ref: ReferenciaExecucao = { id: randomUUID(), videoId: pedido.videoId, etapa: pedido.etapa };
-    const r = await this.chamar(() => porta.run(pedido, ref)); // só grava depois de o Orca aceitar
     const agora = new Date().toISOString();
-    this.db.prepare('INSERT INTO morph_execucoes (id, video_id, etapa, titulo, item, mensagem, estado, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run(ref.id, pedido.videoId, pedido.etapa, pedido.titulo, r.item, r.mensagem, 'na_fila', agora, agora);
-    return { ref, estado: 'na_fila', item: r.item, pergunta: null, detalhe: null, workers: [] };
+    try {
+      this.db.prepare('INSERT INTO morph_execucoes (id, video_id, etapa, titulo, item, mensagem, estado, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(ref.id, pedido.videoId, pedido.etapa, pedido.titulo, null, null, 'na_fila', agora, agora);
+    } catch {
+      const aberta = this.db.prepare("SELECT id FROM morph_execucoes WHERE video_id = ? AND etapa = ? AND estado NOT IN ('concluida', 'cancelada', 'falhou')").get(pedido.videoId, pedido.etapa) as { id: string } | undefined;
+      if (!aberta) throw new ExecucaoErro(409, 'Não foi possível reservar a etapa.');
+      return this.status(aberta.id);
+    }
+    try {
+      const r = await this.chamar(() => porta.run(pedido, ref));
+      this.db.prepare('UPDATE morph_execucoes SET item = ?, mensagem = ?, atualizado_em = ? WHERE id = ?').run(r.item, r.mensagem, new Date().toISOString(), ref.id);
+      return { ref, estado: 'na_fila', item: r.item, pergunta: null, detalhe: null, workers: [] };
+    } catch (erro) {
+      this.db.prepare('DELETE FROM morph_execucoes WHERE id = ?').run(ref.id);
+      throw erro;
+    }
   }
 
   async status(id: string): Promise<StatusExecucao> {
     const l = this.linha(id);
     if (terminais.includes(l.estado)) return { ref: this.ref(l), estado: l.estado, item: l.item, pergunta: null, detalhe: null, workers: [] };
     const s = await this.chamar(() => this.exigirPorta().status(this.ref(l), l.item));
+    // Cancelamento só termina quando o Orca confirma: enquanto o Item não fecha, a etapa segue ocupada.
+    if (l.estado === 'cancelando' && !terminais.includes(s.estado)) s.estado = 'cancelando';
     this.db.prepare('UPDATE morph_execucoes SET estado = ?, item = COALESCE(?, item), atualizado_em = ? WHERE id = ?').run(s.estado, s.item, new Date().toISOString(), id);
     if (s.pergunta) {
       const aberta = this.db.prepare('SELECT id FROM morph_decisoes WHERE execucao_id = ? AND pergunta = ? AND decisao IS NULL').get(id, s.pergunta.texto);
@@ -111,9 +127,10 @@ export class Execucao {
   async cancel(id: string, motivo: string): Promise<StatusExecucao> {
     const l = this.linha(id);
     if (terminais.includes(l.estado)) throw new ExecucaoErro(409, 'A execução já terminou.');
+    if (l.estado === 'cancelando') throw new ExecucaoErro(409, 'O cancelamento já foi pedido.');
     await this.chamar(() => this.exigirPorta().cancel(this.ref(l), l.item, texto(motivo, 500) || 'cancelado no MORPH'));
-    this.db.prepare('UPDATE morph_execucoes SET estado = ?, atualizado_em = ? WHERE id = ?').run('cancelada', new Date().toISOString(), id);
-    return { ref: this.ref(l), estado: 'cancelada', item: l.item, pergunta: null, detalhe: null, workers: [] };
+    this.db.prepare('UPDATE morph_execucoes SET estado = ?, atualizado_em = ? WHERE id = ?').run('cancelando', new Date().toISOString(), id);
+    return { ref: this.ref(l), estado: 'cancelando', item: l.item, pergunta: null, detalhe: 'Cancelamento pedido ao agente central; aguardando confirmação do Orca.', workers: [] };
   }
 }
 

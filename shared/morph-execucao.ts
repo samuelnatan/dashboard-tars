@@ -26,7 +26,8 @@ export interface PedidoDeEtapa {
 
 export interface ReferenciaExecucao { id: string; videoId: string; etapa: string }
 
-export type EstadoExecucao = 'na_fila' | 'rodando' | 'aguardando_resposta' | 'concluida' | 'cancelada' | 'falhou';
+/** `cancelando`: o pedido de cancelamento foi aceito pelo Orca, mas o encerramento ainda não foi confirmado; a etapa segue ocupada. */
+export type EstadoExecucao = 'na_fila' | 'rodando' | 'aguardando_resposta' | 'cancelando' | 'concluida' | 'cancelada' | 'falhou';
 
 export interface PerguntaExecucao { texto: string; opcoes: string[] }
 

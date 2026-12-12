@@ -21,7 +21,7 @@ export const orcaTexto: CliTexto = async (...args) => {
  */
 export const comandosNecessarios: { comando: string[]; flags: string[] }[] = [
   { comando: ['bot', 'list'], flags: ['--json'] },
-  { comando: ['bot', 'item', 'list'], flags: ['--bot', '--all', '--link'] },
+  { comando: ['bot', 'item', 'list'], flags: ['--bot', '--all', '--link', '--limit', '--cursor'] },
   { comando: ['bot', 'item', 'show'], flags: ['--json'] },
   { comando: ['bot', 'work', 'list'], flags: ['--bot'] },
   { comando: ['orchestration', 'send'], flags: ['--to', '--item', '--type', '--subject', '--body'] },
@@ -84,10 +84,17 @@ export class AdaptadorOrca implements PortaExecucao {
   }
 
   /** Procura o Item principal do vídeo: título com o marcador do ID, entre os itens do agente central (abertos ou não). */
+  /** Procura o Item principal do vídeo pelo marcador no título, percorrendo todas as páginas de itens do agente central. */
   async itemDoVideo(videoId: string): Promise<Linha | null> {
-    const r = await this.chamar('bot', 'item', 'list', '--bot', this.agenteCentral, '--all', '--limit', '100');
     const marca = marcadorDoVideo(videoId);
-    const achados = lista(r.items).filter(i => typeof i.title === 'string' && i.title.includes(marca));
+    const achados: Linha[] = [];
+    let cursor: string | undefined;
+    for (let pagina = 0; pagina < 50; pagina++) {
+      const r = await this.chamar('bot', 'item', 'list', '--bot', this.agenteCentral, '--all', '--limit', '100', ...(cursor ? ['--cursor', cursor] : []));
+      achados.push(...lista(r.items).filter(i => typeof i.title === 'string' && i.title.includes(marca)));
+      if (typeof r.nextCursor !== 'string' || !r.nextCursor) break;
+      cursor = r.nextCursor;
+    }
     return achados.find(i => i.status !== 'canceled') ?? achados[0] ?? null;
   }
 

@@ -27,7 +27,7 @@ IDs, caminhos relativos (sem `..`), delta, critério de pronto, limites e destin
 
 ## Estado no SQLite
 
-`morph_execucoes` (referência, Item, estado) e `morph_decisoes` (pergunta espelhada e decisão). A execução só é gravada depois de o Orca aceitar o pedido; resposta e cancelamento só alteram o estado local depois de o Orca aceitar. Orca indisponível devolve 503 com "Nada foi marcado como feito". Repetir `run` da mesma etapa do mesmo vídeo reaproveita a execução aberta.
+`morph_execucoes` (referência, Item, estado) e `morph_decisoes` (pergunta espelhada e decisão). A execução só é gravada depois de o Orca aceitar o pedido; resposta e cancelamento só alteram o estado local depois de o Orca aceitar. Orca indisponível devolve 503 com "Nada foi marcado como feito". A reserva da etapa é atômica: um índice único parcial em `morph_execucoes (video_id, etapa)` para execuções abertas é gravado **antes** do envio ao Orca. Pedidos concorrentes ou repetidos recebem a execução já reservada e só um handoff sai; se o Orca recusar, a reserva é desfeita. `cancel` leva a execução ao estado intermediário `cancelando` e a etapa continua ocupada; só vira `cancelada` quando o Orca confirma o encerramento (Item cancelado ou concluído). A busca do Item do vídeo percorre todas as páginas (`--limit`, `--cursor`).
 
 ## Testes
 
