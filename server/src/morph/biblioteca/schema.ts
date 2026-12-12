@@ -7,16 +7,18 @@ const compat = ['sim', 'nao', 'desconhecida'];
 const eObjeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const eTexto = (v: unknown): v is string => typeof v === 'string';
 const absoluto = /^(?:[a-zA-Z]:[\\/]|[\\/]{1,2}[^\\/]|~)/;
+/** Ponteiro que sai da raiz da fonte: segmento `..` em qualquer separador. */
+export const escapaDaRaiz = (c: string): boolean => c.split(/[\\/]+/).includes('..');
 
 /** Esquema da entrada em JSON Schema (documentação e conferência externa). A validação em código é `validarEntrada`. */
 export const esquemaBiblioteca = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'EntradaBiblioteca',
   type: 'object',
-  required: ['contract', 'schema_version', 'id', 'tipo', 'nome', 'familia', 'componentes', 'engine', 'parametros', 'compatibilidade', 'versao', 'formato', 'amostras', 'proveniencia', 'licenca', 'estado', 'motivoEstado', 'evidencia', 'disponibilidade', 'motivoIndisponibilidade', 'legado'],
+  required: ['contract', 'schema_version', 'id', 'aliases', 'tipo', 'nome', 'familia', 'componentes', 'engine', 'parametros', 'compatibilidade', 'versao', 'formato', 'amostras', 'proveniencia', 'licenca', 'estado', 'motivoEstado', 'evidencia', 'disponibilidade', 'motivoIndisponibilidade', 'legado'],
   properties: {
     contract: { const: contratoBiblioteca }, schema_version: { const: versaoSchemaBiblioteca },
-    id: { type: 'string', pattern: '^[a-z_]+:.+' }, tipo: { enum: [...tiposBiblioteca] },
+    id: { type: 'string', pattern: '^[a-z_]+:.+' }, aliases: { type: 'array', items: { type: 'string' } }, tipo: { enum: [...tiposBiblioteca] },
     nome: { type: 'string', minLength: 1 }, familia: { type: 'string' }, componentes: { type: 'array', items: { type: 'string' } },
     engine: { type: 'string' }, parametros: { type: 'object' },
     compatibilidade: { type: 'object', required: [...formatosBiblioteca], properties: Object.fromEntries(formatosBiblioteca.map(f => [f, { enum: compat }])) },
@@ -39,6 +41,7 @@ export function validarEntrada(x: unknown): string[] {
   if (!eTexto(x.id) || !/^[a-z_]+:.+/.test(x.id)) p.push('id deve ser <tipo>:<identificador>');
   if (!tiposBiblioteca.includes(x.tipo as never)) p.push('tipo inválido');
   else if (eTexto(x.id) && !x.id.startsWith(`${x.tipo}:`)) p.push('o id não começa pelo tipo');
+  if (!Array.isArray(x.aliases) || x.aliases.some(a => !eTexto(a))) p.push('aliases deve ser lista de textos');
   for (const c of ['nome', 'versao', 'formato'] as const) if (!eTexto(x[c]) || !x[c]) p.push(`${c} obrigatório`);
   for (const c of ['familia', 'engine'] as const) if (!eTexto(x[c])) p.push(`${c} deve ser texto`);
   if (!Array.isArray(x.componentes) || x.componentes.some(c => !eTexto(c))) p.push('componentes deve ser lista de textos');
@@ -46,9 +49,11 @@ export function validarEntrada(x: unknown): string[] {
   if (!eObjeto(x.compatibilidade) || formatosBiblioteca.some(f => !compat.includes((x.compatibilidade as Record<string, unknown>)[f] as string))) p.push('compatibilidade exige 16:9 e 9:16 (sim, nao ou desconhecida)');
   if (!Array.isArray(x.amostras) || x.amostras.some(a => !eObjeto(a) || !eTexto(a.ref) || !eTexto(a.tipo))) p.push('amostras inválidas');
   else if ((x.amostras as { ref: string }[]).some(a => absoluto.test(a.ref))) p.push('amostra com caminho absoluto');
+  else if ((x.amostras as { ref: string }[]).some(a => escapaDaRaiz(a.ref))) p.push('amostra com caminho que sai da raiz (..)');
   const pr = x.proveniencia;
   if (!eObjeto(pr) || !eTexto(pr.origem) || !eTexto(pr.caminho) || !['motor-morph/motion_pacotes', 'legado'].includes(pr.fonte as string)) p.push('proveniencia inválida');
   else if (absoluto.test(pr.caminho)) p.push('proveniencia com caminho absoluto');
+  else if (escapaDaRaiz(pr.caminho)) p.push('proveniencia com caminho que sai da raiz (..)');
   const l = x.licenca;
   if (!eObjeto(l) || !eTexto(l.texto) || !['permissiva', 'propria', 'desconhecida'].includes(l.categoria as string)) p.push('licenca inválida');
   if (!estadosBiblioteca.includes(x.estado as never)) p.push('estado inválido');

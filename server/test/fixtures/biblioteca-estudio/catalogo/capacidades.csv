@@ -1,3 +1,4 @@
 id,nome,tipo,status,versao,origem,evidencia,evidencia_nivel,regressao,caminho,caminho_existe,fonte
 skill-roteiro,roteiro-a,skill,existente,n/d,STUDIO/nucleo/skills,apenas SKILL.md,estrutural,nao_executada,S/nucleo/skills/roteiro-a/SKILL.md,sim,MATRIZ.csv
 template-anuncio,Template de anúncio curto,template,existente,1.2.0,STUDIO/nucleo/templates,modelo de anúncio de 30 s,estrutural,nao_executada,S/nucleo/templates/anuncio.json,sim,MATRIZ.csv
+vitrine-demo,Vitrine de demonstração,template,existente,1.0.0,STUDIO/nucleo/vitrine,vitrine da versão paga,estrutural,nao_executada,S/nucleo/vitrine/demo.json,sim,MATRIZ.csv

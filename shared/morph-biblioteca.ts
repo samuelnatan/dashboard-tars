@@ -43,6 +43,8 @@ export interface EntradaBiblioteca {
   schema_version: typeof versaoSchemaBiblioteca;
   /** Estável: `<tipo>:<identificador>`; não muda com renome nem com reimportação. */
   id: string;
+  /** Ids antigos que ainda resolvem para este item (ex.: o id derivado do rótulo antes de o id passar a vir do destino do link). */
+  aliases: string[];
   tipo: TipoBiblioteca;
   nome: string;
   familia: string;

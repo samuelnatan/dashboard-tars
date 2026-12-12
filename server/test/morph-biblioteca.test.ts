@@ -9,7 +9,8 @@ import { estadosBiblioteca, tiposBiblioteca, type EntradaBiblioteca } from '../.
 import { BibliotecaCriativa, BibliotecaErro } from '../src/morph/biblioteca/biblioteca.js';
 import { ErroLegado, lerCsv, lerLegado, serializarCsv, serializarTabelaMd, lerTabelaMd } from '../src/morph/biblioteca/legado.js';
 import { exportarLegado, gravarMigracao, migrarLegado, migrarTabelas } from '../src/morph/biblioteca/migrador.js';
-import { catalogarPacotes } from '../src/morph/biblioteca/pacotes-motion.js';
+import { catalogarPacotes, catalogarPacotesComExclusoes } from '../src/morph/biblioteca/pacotes-motion.js';
+import { motivoDeExclusao } from '../src/morph/biblioteca/escopo.js';
 import { esquemaBiblioteca, validarEntrada } from '../src/morph/biblioteca/schema.js';
 
 const motor = resolve('engine', 'motor-morph');
@@ -109,7 +110,7 @@ test('migração aplica os estados da fonte e nunca destrava o que é pago', () 
   assert.equal(por['componente:componente-ink']!.estado, 'funcional', 'validado na fonte, com evidência estrutural');
   assert.equal(por['musica:musica-suave-01']!.tipo, 'musica');
   assert.equal(por['efeito:sfx-pancada']!.tipo, 'efeito');
-  const paga = por['estilo:vitrine-paga']!;
+  const paga = por['estilo:estilo-pago']!;
   assert.equal(paga.disponibilidade, 'indisponivel');
   assert.notEqual(paga.estado, 'funcional');
   assert.match(paga.motivoIndisponibilidade ?? '', /não destrava/);
@@ -119,8 +120,11 @@ test('migração aplica os estados da fonte e nunca destrava o que é pago', () 
 });
 
 test('migração sem perda: ida e volta devolve as tabelas originais, célula por célula', () => {
-  const { arquivos } = lerLegado(estudio);
-  const { entradas } = migrarTabelas(arquivos);
+  const lido = lerLegado(estudio);
+  const { entradas, excluidos } = migrarTabelas(lido.arquivos);
+  assert.equal(excluidos.length, 2, 'só as linhas do OmniVoice e da vitrine ficam de fora');
+  // o que a exclusão explícita retirou de propósito não volta; todo o resto volta igual
+  const arquivos = lido.arquivos.map(a => ({ ...a, linhas: a.linhas.filter((_, i) => !excluidos.some(x => x.arquivo === a.arquivo && x.ordem === i)) }));
   const volta = exportarLegado(entradas);
   assert.equal(volta.length, arquivos.length);
   for (const original of arquivos) {
@@ -198,8 +202,77 @@ test('Creative Library: lista, filtra por formato e estado, conta por estado e t
   assert.throws(() => b2.obter('estilo:nao-existe'), /não encontrado/);
 
   // item travado: nunca vira funcional, por API nem por registro antigo
-  assert.throws(() => b.aplicarEstado('estilo:vitrine-paga', 'funcional', 'liberar', 'samuel'), /não pode ser funcional/);
-  db.prepare('INSERT INTO morph_biblioteca_estado VALUES (?, ?, ?, ?, ?)').run('estilo:vitrine-paga', 'funcional', 'registro antigo', 'x', 'y');
-  assert.notEqual(b.obter('estilo:vitrine-paga').estado, 'funcional');
-  assert.equal(b.obter('estilo:vitrine-paga').disponibilidade, 'indisponivel');
+  assert.throws(() => b.aplicarEstado('estilo:estilo-pago', 'funcional', 'liberar', 'samuel'), /não pode ser funcional/);
+  db.prepare('INSERT INTO morph_biblioteca_estado VALUES (?, ?, ?, ?, ?)').run('estilo:estilo-pago', 'funcional', 'registro antigo', 'x', 'y');
+  assert.notEqual(b.obter('estilo:estilo-pago').estado, 'funcional');
+  assert.equal(b.obter('estilo:estilo-pago').disponibilidade, 'indisponivel');
+});
+
+test('id estável: renomear o estilo na tabela não muda o id, e o id derivado do rótulo continua resolvendo como alias', t => {
+  const raiz = temp(); limpar(t, raiz);
+  mkdirSync(join(raiz, 'estilos'), { recursive: true });
+  const tabela = (rotulo: string) => `| Estilo | O que é |\n| --- | --- |\n| [${rotulo}](estilos/feltro-narrado/README.md) | Bonecos de feltro, vertical |\n`;
+  writeFileSync(join(raiz, 'estilos', 'ESTILOS.md'), tabela('feltro-narrado'));
+  const antes = migrarLegado(raiz).entradas[0]!;
+  writeFileSync(join(raiz, 'estilos', 'ESTILOS.md'), tabela('Feltro Narrado (novo nome)'));
+  const depois = migrarLegado(raiz).entradas[0]!;
+  assert.equal(antes.id, 'estilo:feltro-narrado');
+  assert.equal(depois.id, antes.id, 'o rótulo mudou e o id não');
+  assert.equal(depois.nome, 'Feltro Narrado (novo nome)');
+  assert.deepEqual(depois.aliases, ['estilo:feltro-narrado-novo-nome'], 'o id que o rótulo novo geraria vira alias');
+  const b = new BibliotecaCriativa(new DatabaseSync(':memory:'), { raizLegado: raiz });
+  assert.equal(b.obter('estilo:feltro-narrado-novo-nome').id, 'estilo:feltro-narrado');
+  assert.equal(b.aplicarEstado('estilo:feltro-narrado-novo-nome', 'falhou', 'teste', 'revisor').id, 'estilo:feltro-narrado', 'o estado vai para o id estável');
+  assert.equal(b.obter('estilo:feltro-narrado').estado, 'falhou');
+  // sem link, o texto é a única referência
+  writeFileSync(join(raiz, 'estilos', 'ESTILOS.md'), '| Estilo | O que é |\n| --- | --- |\n| sem-link | x |\n');
+  assert.equal(migrarLegado(raiz).entradas[0]!.id, 'estilo:sem-link');
+  // link que escapa da raiz não vira id
+  writeFileSync(join(raiz, 'estilos', 'ESTILOS.md'), '| Estilo | O que é |\n| --- | --- |\n| [x](../../fora/segredo.md) | x |\n');
+  assert.equal(migrarLegado(raiz).entradas[0]!.id, 'estilo:x');
+  for (const e of catalogarPacotes(motor)) assert.deepEqual(e.aliases, []);
+});
+
+test('exclusão explícita: OmniVoice e vitrine paga nunca entram, nos pacotes nem no legado (falha se aparecerem)', t => {
+  const raiz = temp(); limpar(t, raiz);
+  const origem = join(motor, 'motion_pacotes', 'code2mp4.brutalist');
+  for (const nome of ['code2mp4.brutalist', 'omnivoice.demo', 'vitrine.demo']) cpSync(origem, join(raiz, 'motion_pacotes', nome), { recursive: true });
+  // pacote com nome neutro, mas cujo conteúdo declara OmniVoice
+  cpSync(origem, join(raiz, 'motion_pacotes', 'voz.neutra'), { recursive: true });
+  const pj = join(raiz, 'motion_pacotes', 'voz.neutra', 'pacote.json');
+  const j = JSON.parse(readFileSync(pj, 'utf8')) as Record<string, unknown>; j.id = 'voz.neutra'; j.origem = 'kit OmniVoice';
+  writeFileSync(pj, JSON.stringify(j));
+  const c = catalogarPacotesComExclusoes(raiz);
+  assert.deepEqual(c.entradas.map(e => e.id), ['estilo:code2mp4.brutalist']);
+  assert.deepEqual(c.excluidos.map(x => x.pasta).sort(), ['omnivoice.demo', 'vitrine.demo', 'voz.neutra']);
+  // o motor importado de verdade e o legado de fixture não podem trazer nenhum
+  const real = catalogarPacotesComExclusoes(motor);
+  assert.deepEqual(real.excluidos, [], 'o motor importado já vem sem vitrine nem OmniVoice');
+  const tudo = [...real.entradas, ...migrarLegado(estudio).entradas];
+  const dentro = tudo.filter(e => motivoDeExclusao(e.id, e.nome, e.familia, e.proveniencia.origem, e.proveniencia.caminho, JSON.stringify(e.legado?.campos ?? {})));
+  assert.deepEqual(dentro.map(e => e.id), [], 'apareceu item excluído no catálogo');
+  const leg = migrarLegado(estudio);
+  assert.deepEqual(leg.excluidos.map(x => `${x.arquivo}#${x.ordem}`).sort(), ['catalogo/capacidades.csv#2', 'recursos/catalogo.csv#4']);
+  const b = new BibliotecaCriativa(new DatabaseSync(':memory:'), { raizMotor: raiz, raizLegado: estudio });
+  assert.equal(b.listar().length, 1 + 20);
+  assert.equal(b.excluidos.length, 3 + 2);
+  assert.equal(motivoDeExclusao('Omni Voice'), 'OmniVoice fica fora do MORPH');
+  assert.equal(motivoDeExclusao('vitrine'), 'vitrine da versão paga fica fora do MORPH');
+  assert.equal(motivoDeExclusao('vitrines-de-loja-x'), null, 'palavra parecida, mas outra, não é excluída');
+});
+
+test('ponteiros sem path traversal: o schema recusa `..` e o migrador cai no arquivo da fonte', t => {
+  const base = catalogarPacotes(motor)[0]!;
+  for (const c of ['../fora/x.json', 'a/../../x', 'a\\..\\x']) {
+    assert.ok(validarEntrada({ ...base, proveniencia: { ...base.proveniencia, caminho: c } }).some(p => /sai da raiz/.test(p)), c);
+    assert.ok(validarEntrada({ ...base, amostras: [{ tipo: 'cena', ref: c }] }).some(p => /sai da raiz/.test(p)), c);
+  }
+  assert.deepEqual(validarEntrada({ ...base, proveniencia: { ...base.proveniencia, caminho: 'a/b..c/x.json' } }), [], '`..` dentro do nome do arquivo não é traversal');
+  const raiz = temp(); limpar(t, raiz);
+  mkdirSync(join(raiz, 'personagens'), { recursive: true });
+  writeFileSync(join(raiz, 'personagens', 'personagens.csv'), 'id,nome,caminho\nx,X,../../fora/segredo.md\ny,Y,canais/y/marca.md\n');
+  const r = migrarLegado(raiz).entradas;
+  assert.equal(r[0]!.proveniencia.caminho, 'personagens/personagens.csv', 'ponteiro que escapa vira a própria fonte');
+  assert.equal(r[1]!.proveniencia.caminho, 'canais/y/marca.md');
+  assert.equal(r[0]!.legado!.campos.caminho, '../../fora/segredo.md', 'o valor original segue guardado para a ida e volta');
 });

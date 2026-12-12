@@ -3,6 +3,7 @@ import { join, resolve, sep } from 'node:path';
 import {
   contratoBiblioteca, versaoSchemaBiblioteca, type AmostraBiblioteca, type EntradaBiblioteca, type JsonValor,
 } from '../../../../shared/morph-biblioteca.js';
+import { motivoDeExclusao } from './escopo.js';
 import { classificarLicenca } from './licenca.js';
 
 interface CenaPacote { nome?: unknown; arquivo?: unknown; modelos?: unknown; dur_s?: unknown; exemplo?: unknown; cobre?: unknown; quando?: unknown; campos?: unknown }
@@ -23,17 +24,23 @@ export function versaoDoMotor(raizMotor: string): string {
  * Cataloga os pacotes de motion do Motor MORPH (`motion_pacotes/<id>/pacote.json`). O conteúdo é dado: nada é executado.
  * O estado vem de conferências estruturais (arquivos, licença, id) e a evidência é marcada `estrutural`.
  */
-export function catalogarPacotes(raizMotor: string): EntradaBiblioteca[] {
+export function catalogarPacotes(raizMotor: string): EntradaBiblioteca[] { return catalogarPacotesComExclusoes(raizMotor).entradas; }
+
+/** Como `catalogarPacotes`, devolvendo também o que a exclusão explícita (OmniVoice, vitrine paga) deixou de fora. */
+export function catalogarPacotesComExclusoes(raizMotor: string): { entradas: EntradaBiblioteca[]; excluidos: { pasta: string; motivo: string }[] } {
   const pasta = join(raizMotor, 'motion_pacotes');
-  if (!existsSync(pasta)) return [];
+  const excluidos: { pasta: string; motivo: string }[] = [];
+  if (!existsSync(pasta)) return { entradas: [], excluidos };
   const versaoMotor = versaoDoMotor(raizMotor);
   const saida: EntradaBiblioteca[] = [];
   for (const dirNome of readdirSync(pasta).sort()) {
     const dir = join(pasta, dirNome);
     if (dirNome.startsWith('_') || !statSync(dir).isDirectory()) continue;
     const caminho = `motion_pacotes/${dirNome}/pacote.json`;
+    const fora = motivoDeExclusao(dirNome);
+    if (fora) { excluidos.push({ pasta: dirNome, motivo: fora }); continue; }
     const base: EntradaBiblioteca = {
-      contract: contratoBiblioteca, schema_version: versaoSchemaBiblioteca, id: `estilo:${dirNome}`, tipo: 'estilo', nome: dirNome,
+      contract: contratoBiblioteca, schema_version: versaoSchemaBiblioteca, id: `estilo:${dirNome}`, aliases: [], tipo: 'estilo', nome: dirNome,
       familia: dirNome.split('.')[0]!, componentes: [], engine: '', parametros: {}, compatibilidade: { '16:9': 'desconhecida', '9:16': 'desconhecida' },
       versao: versaoMotor, formato: 'pacote-motion', amostras: [], proveniencia: { origem: 'desconhecida', fonte: 'motor-morph/motion_pacotes', caminho },
       licenca: { texto: 'não informada', categoria: 'desconhecida' }, estado: 'importado', motivoEstado: null, evidencia: 'nenhuma',
@@ -43,6 +50,8 @@ export function catalogarPacotes(raizMotor: string): EntradaBiblioteca[] {
     try { p = JSON.parse(readFileSync(join(dir, 'pacote.json'), 'utf8')) as Pacote; } catch {
       saida.push({ ...base, estado: 'falhou', motivoEstado: 'pacote.json ausente ou ilegível', evidencia: 'estrutural' }); continue;
     }
+    const foraPeloConteudo = motivoDeExclusao(texto(p.id), texto(p.nome), texto(p.origem));
+    if (foraPeloConteudo) { excluidos.push({ pasta: dirNome, motivo: foraPeloConteudo }); continue; }
     const cenas = (Array.isArray(p.cenas) ? p.cenas : []) as CenaPacote[];
     const edicao = (p.edicao && typeof p.edicao === 'object' ? p.edicao : {}) as Record<string, JsonValor>;
     const problemas: string[] = [];
@@ -77,5 +86,5 @@ export function catalogarPacotes(raizMotor: string): EntradaBiblioteca[] {
       licenca: classificarLicenca(licencaTexto), estado, motivoEstado: motivo, evidencia: 'estrutural',
     });
   }
-  return saida;
+  return { entradas: saida, excluidos };
 }

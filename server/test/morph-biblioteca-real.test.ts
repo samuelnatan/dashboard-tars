@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { motivoDeExclusao } from '../src/morph/biblioteca/escopo.js';
 import { fontesLegado, lerLegado } from '../src/morph/biblioteca/legado.js';
 import { exportarLegado, migrarLegado } from '../src/morph/biblioteca/migrador.js';
 import { validarEntrada } from '../src/morph/biblioteca/schema.js';
@@ -20,11 +21,13 @@ test('legado real: migra em memória, valida o schema, volta sem perda e não al
   const { arquivos } = lerLegado(estudio);
   const r = migrarLegado(estudio);
   assert.ok(r.entradas.length > 0);
+  assert.deepEqual(r.entradas.filter(e => motivoDeExclusao(e.id, e.nome, JSON.stringify(e.legado?.campos ?? {}))).map(e => e.id), [], 'OmniVoice e vitrine paga não entram');
   for (const e of r.entradas) assert.deepEqual(validarEntrada(e), [], e.id);
   assert.equal(new Set(r.entradas.map(e => e.id)).size, r.entradas.length);
-  assert.equal(r.entradas.length, arquivos.reduce((n, a) => n + a.linhas.length, 0), 'uma entrada por linha');
+  assert.equal(r.entradas.length + r.excluidos.length, arquivos.reduce((n, a) => n + a.linhas.length, 0), 'uma entrada por linha, fora as excluídas de propósito');
   for (const v of exportarLegado(r.entradas)) {
-    const o = arquivos.find(a => a.arquivo === v.arquivo)!;
+    const o0 = arquivos.find(a => a.arquivo === v.arquivo)!;
+    const o = { ...o0, linhas: o0.linhas.filter((_, i) => !r.excluidos.some(x => x.arquivo === v.arquivo && x.ordem === i)) };
     assert.deepEqual(v.colunas, o.colunas);
     assert.deepEqual(v.linhas, o.linhas, v.arquivo);
   }

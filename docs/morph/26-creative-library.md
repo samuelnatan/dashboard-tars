@@ -8,7 +8,8 @@ OmniVoice ficam fora. Itens travados entram como indisponíveis e o MORPH nunca 
 
 | Campo | Conteúdo |
 | --- | --- |
-| `id` | Estável, `<tipo>:<identificador>`. Não muda com renome nem com reimportação |
+| `id` | Estável, `<tipo>:<identificador>`, desacoplado do nome. Estilo de `ESTILOS.md` usa o destino do link (pasta do estilo), não o rótulo; renomear o rótulo não muda o id |
+| `aliases` | Ids antigos que ainda resolvem (o id que o rótulo gerava); o estado aplicado vai para o id estável |
 | `tipo` | `estilo`, `tipo_roteiro`, `personagem`, `asset`, `musica`, `efeito`, `template`, `componente` (motores e skills, para não perder linha) |
 | `nome`, `familia` | Nome legível e família (prefixo do pacote, ex.: `code2mp4`; `tipo` da linha no legado) |
 | `componentes` | Cenas e partes de edição (`cena:titulo`, `edicao:moldura`) ou o código do estilo |
@@ -24,6 +25,13 @@ OmniVoice ficam fora. Itens travados entram como indisponíveis e o MORPH nunca 
 
 O JSON Schema está em `esquemaBiblioteca` e a validação em `validarEntrada` (`schema.ts`). O schema parte da catalogação
 dos pacotes de motion (`pacote.json`) e acrescenta só proveniência, licença, formato e estado.
+
+## Exclusões e ponteiros
+
+OmniVoice e a vitrine da versão paga ficam fora de forma explícita (`escopo.ts`, `motivoDeExclusao`): o catalogador de pacotes e
+o migrador descartam por id, nome, pasta ou conteúdo e registram o motivo em `excluidos`. A ida e volta compara tudo, menos o que
+essa exclusão retirou de propósito. Ponteiros nunca saem da raiz da fonte: o schema recusa caminho absoluto e segmento `..`
+(`proveniencia.caminho` e `amostras`), e o migrador troca um ponteiro assim pelo arquivo da própria fonte, mantendo o valor original em `legado`.
 
 ## Estados
 
@@ -54,7 +62,7 @@ compara célula por célula, inclusive aspas, vírgulas e barras escapadas. `gra
 recusa gravar dentro da pasta do legado. A migração real no TARS-BRAIN é a OCE-76; aqui há o migrador e o teste com fixture.
 
 Estados da fonte: `validado` vira `funcional`; `existente`, `incompleto` e `proposto` ficam `importado`; `caminho_existe=nao`
-vira `falhou`. Texto de bloqueio, pago, travado ou vitrine marca o item `indisponivel`.
+vira `falhou`. Texto de bloqueio, pago ou travado marca o item `indisponivel`.
 
 ## API
 
