@@ -10,7 +10,17 @@ export class ErroStandalone extends Error {
 
 export type Lancador = (exe: string, args: string[], opcoes: SpawnOptions) => ChildProcess;
 
+/** Ponte com o lease: a CLI só segue e só grava enquanto a execução ainda é dona da etapa. */
+export interface GuardaDoLease {
+  /** Batida: renova o lease; false = perdeu (venceu ou outro assumiu). */
+  renovar(): boolean;
+  /** Confirma o resultado de forma atômica; false = não pode gravar nada. */
+  finalizar(): boolean;
+}
+
 export interface OpcoesStandalone {
+  /** Intervalo da batida que renova o lease enquanto a CLI roda (padrão: 5 min, 1/3 do prazo do lease). */
+  batidaMs?: number;
   /** Pasta onde cada execução grava sua saída (dentro dos dados do Dashboard; nunca no git). */
   dados: string;
   /** Execução real de CLI consome a assinatura da pessoa: só liga com MORPH_STANDALONE_EXECUTAR=1. */
@@ -79,7 +89,7 @@ export class AdaptadorStandalone implements PortaExecucao {
     };
   }
 
-  async run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao): Promise<{ item: number | null; mensagem: string | null }> {
+  async run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao, guarda?: GuardaDoLease): Promise<{ item: number | null; mensagem: string | null }> {
     if (!this.o.executar) throw new ErroStandalone(403, 'A execução real de CLI está desligada (MORPH_STANDALONE_EXECUTAR). Nada foi enviado à CLI.');
     const id = await this.escolher();
     const def = CLIS.find(c => c.id === id)!;
@@ -95,15 +105,20 @@ export class AdaptadorStandalone implements PortaExecucao {
     let saida = '', erro = '';
     proc.stdout?.on('data', (d: Buffer) => { if (saida.length < 1_000_000) saida += d.toString('utf8'); });
     proc.stderr?.on('data', (d: Buffer) => { if (erro.length < 100_000) erro += d.toString('utf8'); });
+    const perder = () => { if (r.estado === 'rodando') { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: a CLI foi encerrada e nada foi gravado.'; } try { proc.kill(); } catch { /* já saiu */ } };
+    const batida = guarda ? setInterval(() => { if (r.estado === 'rodando' && !guarda.renovar()) perder(); }, this.o.batidaMs ?? 5 * 60_000) : null;
+    batida?.unref();
     const prazo = setTimeout(() => { if (r.estado === 'rodando') { r.estado = 'falhou'; r.detalhe = 'A CLI estourou o prazo.'; proc.kill(); } }, this.o.prazoMs ?? 20 * 60_000);
     prazo.unref();
-    proc.once('error', e => { clearTimeout(prazo); r.estado = 'falhou'; r.detalhe = `Falha ao abrir ${def.nome}: ${e.message.slice(0, 120)}`; r.proc = null; });
+    proc.once('error', e => { clearTimeout(prazo); if (batida) clearInterval(batida); r.estado = 'falhou'; r.detalhe = `Falha ao abrir ${def.nome}: ${e.message.slice(0, 120)}`; r.proc = null; });
     proc.once('close', code => {
       clearTimeout(prazo);
+      if (batida) clearInterval(batida);
       r.proc = null;
       if (r.estado !== 'rodando') return; // cancelada ou já falhou por prazo
       const texto = `${erro}\n${saida}`.slice(-4000);
       if (code === 0) {
+        if (guarda && !guarda.finalizar()) { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: o resultado foi descartado e nada foi gravado.'; return; }
         r.estado = 'concluida'; r.detalhe = saida.trim().slice(0, 500) || null;
         void writeFile(join(pasta, 'saida.txt'), saida).catch(() => undefined);
       } else if (SEM_LOGIN.test(texto)) {

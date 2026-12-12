@@ -24,7 +24,7 @@ export class Leases {
       CREATE TABLE IF NOT EXISTS morph_lease (video_id TEXT NOT NULL, etapa TEXT NOT NULL, executor TEXT NOT NULL, token INTEGER NOT NULL, expira_em INTEGER NOT NULL,
         estado TEXT NOT NULL, PRIMARY KEY (video_id, etapa));
       CREATE TABLE IF NOT EXISTS morph_troca (id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL, video_id TEXT NOT NULL, etapa TEXT NOT NULL,
-        de_executor TEXT, para_executor TEXT NOT NULL, token INTEGER NOT NULL, motivo TEXT NOT NULL, reconciliada INTEGER NOT NULL DEFAULT 0, resumo TEXT);
+        de_executor TEXT, para_executor TEXT NOT NULL, token INTEGER NOT NULL, motivo TEXT NOT NULL, reconciliada INTEGER NOT NULL DEFAULT 0, resumo TEXT, tentativas INTEGER NOT NULL DEFAULT 0);
     `);
   }
 
@@ -62,17 +62,17 @@ export class Leases {
     });
   }
 
-  /** Renova só quem ainda é o dono (mesmo executor e token). */
+  /** Renova só quem ainda é o dono (mesmo executor e token) e ainda dentro do prazo: lease vencido não ressuscita. */
   renovar(videoId: string, etapa: string, executor: Executor, token: number): boolean {
-    const r = this.db.prepare("UPDATE morph_lease SET expira_em = ? WHERE video_id = ? AND etapa = ? AND executor = ? AND token = ? AND estado = 'ativo'")
-      .run(this.agora() + this.ttlMs, videoId, etapa, executor, token);
+    const r = this.db.prepare("UPDATE morph_lease SET expira_em = ? WHERE video_id = ? AND etapa = ? AND executor = ? AND token = ? AND estado = 'ativo' AND expira_em > ?")
+      .run(this.agora() + this.ttlMs, videoId, etapa, executor, token, this.agora());
     return Number(r.changes) === 1;
   }
 
-  /** Confirma o resultado. Só o dono do token atual consegue, e só uma vez: duplicata e executor antigo recebem false. */
+  /** Confirma o resultado. Só o dono do token atual, dentro do prazo, e só uma vez: duplicata, vencido e executor antigo recebem false. */
   concluir(videoId: string, etapa: string, executor: Executor, token: number): boolean {
-    const r = this.db.prepare("UPDATE morph_lease SET estado = 'concluido' WHERE video_id = ? AND etapa = ? AND executor = ? AND token = ? AND estado = 'ativo'")
-      .run(videoId, etapa, executor, token);
+    const r = this.db.prepare("UPDATE morph_lease SET estado = 'concluido' WHERE video_id = ? AND etapa = ? AND executor = ? AND token = ? AND estado = 'ativo' AND expira_em > ?")
+      .run(videoId, etapa, executor, token, this.agora());
     return Number(r.changes) === 1;
   }
 
@@ -81,6 +81,12 @@ export class Leases {
     const r = this.db.prepare("UPDATE morph_lease SET estado = 'liberado' WHERE video_id = ? AND etapa = ? AND executor = ? AND token = ? AND estado = 'ativo'")
       .run(videoId, etapa, executor, token);
     return Number(r.changes) === 1;
+  }
+
+  /** O lease é desta execução agora? (mesmo executor e token, ativo e dentro do prazo) */
+  eDono(videoId: string, etapa: string, executor: Executor, token: number): boolean {
+    const l = this.atual(videoId, etapa);
+    return !!l && l.executor === executor && l.token === token && l.estado === 'ativo' && l.expiraEm > this.agora();
   }
 
   /** Reabre uma etapa concluída (refazer de propósito). O token continua crescendo. */
@@ -103,6 +109,11 @@ export class Leases {
   }
   registrarResumo(videoId: string, etapa: string, token: number, resumo: string): void {
     this.db.prepare('UPDATE morph_troca SET resumo = ? WHERE video_id = ? AND etapa = ? AND token = ?').run(resumo.slice(0, 2000), videoId, etapa, token);
+  }
+  /** Conta a tentativa de entrega antes de enviar: a chave não muda entre tentativas, o receptor ignora repetição. */
+  contarTentativa(id: number): number {
+    this.db.prepare('UPDATE morph_troca SET tentativas = tentativas + 1 WHERE id = ?').run(id);
+    return (this.db.prepare('SELECT tentativas FROM morph_troca WHERE id = ?').get(id) as { tentativas: number }).tentativas;
   }
   marcarReconciliada(id: number): void { this.db.prepare('UPDATE morph_troca SET reconciliada = 1 WHERE id = ?').run(id); }
 }

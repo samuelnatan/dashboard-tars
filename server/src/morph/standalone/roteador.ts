@@ -9,7 +9,7 @@ export class ErroRoteador extends Error {
   constructor(readonly status: number, mensagem: string) { super(mensagem); }
 }
 
-export interface InfoReconciliacao { videoId: string; etapa: string; executor: Executor; token: number; resumo: string }
+export interface InfoReconciliacao { videoId: string; etapa: string; executor: Executor; token: number; resumo: string; chave: string; tentativa: number }
 /** Orca capaz de receber o relato de uma execução feita em contingência. */
 export interface OrcaReconciliavel extends PortaExecucao { reconciliar(info: InfoReconciliacao): Promise<void> }
 
@@ -85,7 +85,11 @@ export class PortaRoteadora implements PortaExecucao {
     try { lease = this.o.leases.adquirir(ref.videoId, ref.etapa, executor, troca); }
     catch (e) { if (e instanceof LeaseNegado) throw new ErroRoteador(409, e.message); throw e; }
     try {
-      const r = await this.o.standalone.run(pedido, ref);
+      const guarda = {
+        renovar: () => this.o.leases.renovar(ref.videoId, ref.etapa, executor, lease.token),
+        finalizar: () => this.o.leases.concluir(ref.videoId, ref.etapa, executor, lease.token),
+      };
+      const r = await this.o.standalone.run(pedido, ref, guarda);
       this.vincular(ref, executor, lease.token, 'standalone');
       return r;
     } catch (e) { this.o.leases.liberar(ref.videoId, ref.etapa, executor, lease.token); throw e; }
@@ -137,7 +141,8 @@ export class PortaRoteadora implements PortaExecucao {
     for (const p of pend) {
       if (!p.resumo) continue; // ainda rodando: relata quando terminar
       try {
-        await orca.reconciliar({ videoId: p.videoId, etapa: p.etapa, executor: p.para, token: p.token, resumo: p.resumo });
+        const tentativa = this.o.leases.contarTentativa(p.id);
+        await orca.reconciliar({ videoId: p.videoId, etapa: p.etapa, executor: p.para, token: p.token, resumo: p.resumo, chave: `morph-reconciliacao:${p.videoId}/${p.etapa}/${p.token}`, tentativa });
         this.o.leases.marcarReconciliada(p.id);
         feitas++;
       } catch (e) { if (!(e instanceof OrcaIndisponivel)) throw e; break; }

@@ -46,8 +46,9 @@ Trocar de modo só muda essa linha: canais, projetos, presets, estilos e revisõ
 | Regra | Como |
 | --- | --- |
 | Um dono por etapa de um vídeo | `morph_lease` com token crescente (fencing) |
-| Dono vivo não é trocado | adquirir falha enquanto o lease está dentro do prazo (15 min, renovado a cada leitura do Orca) |
-| Quem perdeu o lease não conclui | `concluir` só vale para o token atual, uma única vez |
+| Dono vivo não é trocado | adquirir falha enquanto o lease está dentro do prazo (15 min). O Orca renova a cada leitura; a CLI direta renova por batida a cada 5 min enquanto roda |
+| Quem perdeu o lease não conclui | `concluir` e `renovar` só valem para o token atual, dentro do prazo e uma única vez; lease vencido não ressuscita |
+| Processo antigo não grava | a CLI confere o token no ponto de gravação: só escreve `saida.txt` depois de `concluir` aceitar; a batida que falha encerra o processo |
 | Só etapas pré-autorizadas e reversíveis trocam de executor | `MORPH_ETAPAS_CONTINGENCIA` (vazia = nenhuma) |
 | Toda troca fica registrada | `morph_troca` (de, para, token, motivo), `GET /api/morph/execucao/trocas` |
 | Etapa concluída não roda de novo | novo lease é negado até alguém reabrir de propósito |
@@ -57,6 +58,9 @@ CLI assume (`contingência: Orca indisponível`). Se o executor antigo volta, o 
 `cancelada` ("perdeu o lease"), o Orca recebe o pedido de cancelar e o resultado é descartado. Quando o
 Orca volta, `POST /api/morph/execucao/reconciliacao` relata ao agente central, por `orchestration send`, o que
 a CLI fez, para ele ligar ao Item do vídeo sem executar a etapa de novo; sem resposta do Orca, a pendência fica.
+A mensagem leva a chave idempotente `morph-reconciliacao:<vídeo>/<etapa>/<token>`, igual em todas as tentativas
+(a tentativa fica contada em `morph_troca`): se o Orca aceitou mas a resposta se perdeu, o retry reenvia a mesma
+chave e o agente ignora a repetição, sem criar trabalho novo.
 
 ## Testes
 

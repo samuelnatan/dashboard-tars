@@ -222,6 +222,90 @@ test('modo standalone roda direto pela CLI e a troca de modo não perde execuç�
   assert.equal(cap.modoPersistido, 'orca');
 });
 
+const existe = (p: string) => readFile(p).then(() => true, () => false);
+
+test('lease: vencido não conclui nem renova, mesmo sem outro executor ter assumido', () => {
+  let agora = 1_000_000;
+  const l = new Leases(new DatabaseSync(':memory:'), () => agora, 60_000);
+  const a = l.adquirir('v', 'roteiro', 'claude');
+  assert.equal(l.eDono('v', 'roteiro', 'claude', a.token), true);
+  agora += 61_000; // venceu, ninguém assumiu
+  assert.equal(l.eDono('v', 'roteiro', 'claude', a.token), false);
+  assert.equal(l.renovar('v', 'roteiro', 'claude', a.token), false, 'lease vencido não ressuscita');
+  assert.equal(l.concluir('v', 'roteiro', 'claude', a.token), false, 'conclusão fora do prazo é rejeitada');
+});
+
+test('CLI longa mantém o lease com a batida e conclui mesmo passando do prazo do lease', async t => {
+  const dados = await dir(t);
+  const l = new Leases(new DatabaseSync(':memory:'), Date.now, 500); // prazo menor que a execução (1,2 s)
+  const a = standalone(dados, 'medio', { batidaMs: 100 });
+  const lease = l.adquirir('v', 'roteiro', 'claude');
+  const ref = { id: 'longa', videoId: 'v', etapa: 'roteiro' };
+  await a.run(pedido('roteiro', 'v'), ref, {
+    renovar: () => l.renovar('v', 'roteiro', 'claude', lease.token),
+    finalizar: () => l.concluir('v', 'roteiro', 'claude', lease.token),
+  });
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando', 10_000);
+  assert.equal((await a.status(ref)).estado, 'concluida');
+  assert.equal(l.atual('v', 'roteiro')?.estado, 'concluido');
+  assert.equal(await existe(join(dados, 'standalone', 'longa', 'saida.txt')), true);
+});
+
+test('processo antigo barrado no ponto de gravação: com outro dono, a saída não é gravada', async t => {
+  const dados = await dir(t);
+  let agora = 1_000_000;
+  const l = new Leases(new DatabaseSync(':memory:'), () => agora, 60_000);
+  const a = standalone(dados, 'medio', { batidaMs: 60 * 60_000 }); // sem batida: só o ponto de gravação protege
+  const velho = l.adquirir('v', 'roteiro', 'claude');
+  const ref = { id: 'velho', videoId: 'v', etapa: 'roteiro' };
+  await a.run(pedido('roteiro', 'v'), ref, {
+    renovar: () => l.renovar('v', 'roteiro', 'claude', velho.token),
+    finalizar: () => l.concluir('v', 'roteiro', 'claude', velho.token),
+  });
+  agora += 61_000;
+  const novo = l.adquirir('v', 'roteiro', 'orca', { autorizada: true, motivo: 'teste' });
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando', 10_000);
+  const s = await a.status(ref);
+  assert.equal(s.estado, 'cancelada');
+  assert.match(s.detalhe ?? '', /Lease perdido/);
+  assert.equal(await existe(join(dados, 'standalone', 'velho', 'saida.txt')), false, 'nada gravado pelo processo antigo');
+  assert.equal(l.atual('v', 'roteiro')?.token, novo.token);
+  assert.equal(l.atual('v', 'roteiro')?.estado, 'ativo', 'o novo dono segue intacto');
+});
+
+test('a batida derruba a CLI quando o lease é perdido, sem esperar o fim do processo', async t => {
+  const dados = await dir(t);
+  let agora = 1_000_000;
+  const l = new Leases(new DatabaseSync(':memory:'), () => agora, 60_000);
+  const a = standalone(dados, 'lento', { batidaMs: 50 });
+  const velho = l.adquirir('v', 'roteiro', 'claude');
+  const ref = { id: 'derrubada', videoId: 'v', etapa: 'roteiro' };
+  await a.run(pedido('roteiro', 'v'), ref, {
+    renovar: () => l.renovar('v', 'roteiro', 'claude', velho.token),
+    finalizar: () => l.concluir('v', 'roteiro', 'claude', velho.token),
+  });
+  agora += 61_000;
+  l.adquirir('v', 'roteiro', 'orca', { autorizada: true, motivo: 'teste' });
+  await esperar(async () => (await a.status(ref)).estado === 'cancelada', 5_000);
+  assert.match((await a.status(ref)).detalhe ?? '', /Lease perdido/);
+});
+
+test('reconciliação com resposta perdida reenvia a mesma chave e o Orca não cria trabalho novo', async t => {
+  const { orca, roteadora, execucao } = await montar(t);
+  orca.indisponivel = true;
+  const s0 = await execucao.run(pedido('roteiro'));
+  await esperar(async () => (await execucao.status(s0.ref.id)).estado === 'concluida');
+  orca.indisponivel = false;
+  orca.falharDepoisDeAceitar = true; // o Orca aceita a mensagem mas a conexão cai antes da resposta
+  assert.deepEqual(await roteadora.reconciliar(), { reconciliadas: 0, pendentes: 1 });
+  assert.equal(orca.reconciliacoes.length, 1);
+  assert.deepEqual(await roteadora.reconciliar(), { reconciliadas: 1, pendentes: 0 });
+  assert.equal(orca.reconciliacoes.length, 1, 'o retry não duplicou o trabalho');
+  assert.equal(orca.chavesRecebidas.length, 2);
+  assert.equal(orca.chavesRecebidas[0], orca.chavesRecebidas[1], 'mesma chave nas duas tentativas');
+  assert.match(orca.chavesRecebidas[0]!, /^morph-reconciliacao:video-1\/roteiro\/\d+$/);
+});
+
 test('o código do Standalone não lê credenciais das CLIs', async () => {
   for (const arq of ['adaptador.ts', 'clis.ts', 'lease.ts', 'modo.ts', 'roteador.ts']) {
     const fonte = await readFile(join('server', 'src', 'morph', 'standalone', arq), 'utf8');
