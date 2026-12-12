@@ -9,9 +9,11 @@ import { test } from 'node:test';
 // Contrato contra o Orca instalado, somente leitura: --help, bot list e bot item list. Não cria item, worker nem envia mensagem.
 const orcaExe = process.env.PAINEL_ORCA || (process.platform === 'win32' ? 'orca.exe' : 'orca');
 let disponivel = true;
-try { execFileSync(orcaExe, ['--version'], { timeout: 15000, windowsHide: true, stdio: 'ignore' }); } catch { disponivel = false; }
+// Prazos folgados: com a suíte inteira rodando em paralelo o CLI demora, e o teste não pode pular nem falhar por isso.
+const PRAZO_ORCA_MS = 120_000;
+try { execFileSync(orcaExe, ['--version'], { timeout: PRAZO_ORCA_MS, windowsHide: true, stdio: 'ignore' }); } catch { disponivel = false; }
 
-test('contrato real do Orca (somente leitura): capacidades descobertas por --help e leitura de Itens', { skip: !disponivel && 'Orca indisponível' }, async t => {
+test('contrato real do Orca (somente leitura): capacidades descobertas por --help e leitura de Itens', { skip: !disponivel && 'Orca indisponível', timeout: 2 * PRAZO_ORCA_MS }, async t => {
   const dados = await mkdtemp(join(tmpdir(), 'painel-execucao-real-'));
   process.env.BRAIN_ROOT = dados;
   process.env.PAINEL_DADOS = dados;
@@ -20,6 +22,7 @@ test('contrato real do Orca (somente leitura): capacidades descobertas por --hel
   process.env.PAINEL_REVIEW_TEST = '0';
   process.env.MORPH_MOTOR = 'desligado';
   process.env.MORPH_EXECUCAO = 'orca';
+  process.env.PAINEL_ORCA_TIMEOUT_MS = String(PRAZO_ORCA_MS);
   const { server, portaExecucao } = await import('../src/main.js');
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
