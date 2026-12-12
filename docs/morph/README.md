@@ -21,3 +21,4 @@ modelos neste repositório.
 | [25-production-studio.md](25-production-studio.md) | Production Studio: esteira por canal, modos, portões, retomada por hash e manifesto único (OCE-58) |
 | [29-engenharia-de-roteiro.md](29-engenharia-de-roteiro.md) | Engenharia de roteiro: skills do TARS-BRAIN por referência no passo de roteiro, QA criativo e leitura no Document Reader (OCE-61) |
 | [27-review-center-esteira.md](27-review-center-esteira.md) | Review Center na esteira, parte servidor: entrada pela esteira, links exatos, prévia 480p, feedback preso ao hash (OCE-71) |
+| [26-creative-library.md](26-creative-library.md) | Creative Library: catálogo único de estilos, schema, estados e migrador do legado (OCE-63) |
