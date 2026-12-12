@@ -99,6 +99,15 @@ export class Canais {
     }
   }
 
+  /** Pasta e canal por channel_id (para módulos que guardam arquivos no canal, como o DNA). */
+  async exigirLocalizar(id: string): Promise<{ pasta: string; canal: Canal }> {
+    return this.erro(async () => {
+      const a = await this.localizar(id);
+      if (!a) throw new CanaisErro(404, 'Canal indisponível.');
+      return a;
+    });
+  }
+
   /** Pasta (NN-slug) e canal, por channel_id. A pasta não muda ao renomear. */
   async localizar(id: string): Promise<{ pasta: string; canal: Canal } | null> {
     for (const pasta of await this.brain.listarPastas(RAIZ)) {

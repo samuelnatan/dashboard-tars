@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 // Somente leitura contra o manifesto real do Jardim Vertical (EP01). Sem TARS-BRAIN local, o teste é pulado.
-const brain = process.env.MORPH_BRAIN_REAL || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
+const brain = process.env.MORPH_BRAIN_REAL || '';
 const manifesto = brain ? join(brain, '02-projetos', 'CANAIS', '04-jardim-vertical-em-casa', 'episodios', '01-teste-da-mao', 'episodio.json') : '';
 const disponivel = manifesto !== '' && existsSync(manifesto);
 

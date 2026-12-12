@@ -101,8 +101,10 @@ export class Execucao {
    * Uma etapa de um vídeo roda uma vez por vez. A reserva é atômica (índice único das execuções abertas) e acontece antes
    * do envio ao Orca: um pedido concorrente ou repetido recebe a execução já reservada e nunca gera um segundo handoff.
    * Se o Orca recusar, a reserva é desfeita e nada fica registrado.
+   * `aoReservar` roda só numa reserva nova, depois dela e antes do handoff: serve para gravar metadados que precisam existir
+   * antes de qualquer envio (ex.: versão do DNA usada). Se falhar, a reserva é desfeita e nada é enviado.
    */
-  async run(pedido: PedidoDeEtapa): Promise<StatusExecucao> {
+  async run(pedido: PedidoDeEtapa, aoReservar?: (ref: ReferenciaExecucao) => void): Promise<StatusExecucao> {
     const porta = this.exigirPorta();
     // dono que perdeu o lease (venceu ou foi liberado): a execução antiga é dada como perdida e a etapa pode ser assumida
     const aberta0 = this.db.prepare("SELECT id FROM morph_execucoes WHERE video_id = ? AND etapa = ? AND estado NOT IN ('concluida', 'cancelada', 'falhou')").get(pedido.videoId, pedido.etapa) as { id: string } | undefined;
@@ -118,6 +120,7 @@ export class Execucao {
       return this.status(aberta.id);
     }
     try {
+      aoReservar?.(ref);
       const r = await this.chamar(() => porta.run(pedido, ref));
       this.db.prepare('UPDATE morph_execucoes SET item = ?, mensagem = ?, atualizado_em = ? WHERE id = ?').run(r.item, r.mensagem, new Date().toISOString(), ref.id);
       return { ref, estado: 'na_fila', item: r.item, pergunta: null, detalhe: null, workers: [] };

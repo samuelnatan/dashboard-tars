@@ -27,6 +27,8 @@ import { Inteligencia } from './morph/inteligencia.js';
 import { tratarInteligencia } from './morph/inteligencia-rotas.js';
 import { ClienteYouTubeReal } from './morph/inteligencia-youtube.js';
 import { ClienteYouTubeFalso } from './morph/inteligencia-fake.js';
+import { DnaDosCanais } from './morph/dna.js';
+import { tratarDna } from './morph/dna-rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { criarMorph } from './morph/index.js';
 import { criarRender } from './morph/render.js';
@@ -96,6 +98,7 @@ export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYou
   cacheMs: Number(process.env.MORPH_YT_CACHE_MS) > 0 ? Number(process.env.MORPH_YT_CACHE_MS) : 15 * 60_000,
   agora: () => new Date(), raizRepo: resolve(fileURLToPath(import.meta.url), '../../..', '..'),
 });
+const dna = new DnaDosCanais(brainCanais, db, canais, execucao);
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -232,6 +235,7 @@ export const server = createServer(async (req, res) => {
         }
       }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
+      if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {
           const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);
