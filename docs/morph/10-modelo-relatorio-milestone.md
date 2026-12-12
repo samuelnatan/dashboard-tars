@@ -1,6 +1,6 @@
 # Modelo de relatório de milestone MORPH
 
-Salve um relatório canônico por milestone em `docs/morph/` ao concluir sua entrega. Preencha apenas com evidências verificáveis; mantenha explícitas as lacunas e itens não demonstrados.
+Salve um relatório canônico por milestone em `docs/morph/` ao concluir sua entrega. Preencha apenas com evidências verificáveis; mantenha explícitas as lacunas e itens não demonstrados. Em caminhos locais, use paths relativos ao repositório ou placeholders de ambiente (por exemplo, `<home do TARS>/scripts/...`), sem nomes de usuário ou diretórios pessoais da máquina.
 
 ```markdown
 # Relatório <Mxx> — <nome do milestone>
