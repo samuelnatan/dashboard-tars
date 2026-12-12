@@ -88,11 +88,15 @@ export class AdaptadorOrca implements PortaExecucao {
   async itemDoVideo(videoId: string): Promise<Linha | null> {
     const marca = marcadorDoVideo(videoId);
     const achados: Linha[] = [];
+    const vistos = new Set<string>();
     let cursor: string | undefined;
-    for (let pagina = 0; pagina < 50; pagina++) {
+    // Segue até o cursor acabar; só um cursor repetido (laço do Orca) interrompe, e aí falha em vez de supor que o Item não existe.
+    for (;;) {
       const r = await this.chamar('bot', 'item', 'list', '--bot', this.agenteCentral, '--all', '--limit', '100', ...(cursor ? ['--cursor', cursor] : []));
       achados.push(...lista(r.items).filter(i => typeof i.title === 'string' && i.title.includes(marca)));
       if (typeof r.nextCursor !== 'string' || !r.nextCursor) break;
+      if (vistos.has(r.nextCursor)) throw new OrcaIndisponivel('A paginação de Itens do Orca repetiu o cursor.');
+      vistos.add(r.nextCursor);
       cursor = r.nextCursor;
     }
     return achados.find(i => i.status !== 'canceled') ?? achados[0] ?? null;
@@ -127,13 +131,19 @@ export class AdaptadorOrca implements PortaExecucao {
     const pergunta = linha.status === 'needs_you' && q && typeof q.text === 'string'
       ? { texto: q.text, opcoes: (Array.isArray(q.decisions) ? q.decisions : []).flatMap((d: Linha) => (Array.isArray(d.replies) ? d.replies : []).map((x: Linha) => String(x.label))) }
       : null;
-    const workers: { id: string; estado: string | null }[] = [];
+    const workers: StatusExecucao['workers'] = [];
     for (const l of Array.isArray(linha.links) ? linha.links : []) {
       if (l.kind !== 'dispatch') continue;
       const id = String(l.latest ?? l.ref);
       let estado: string | null = null;
-      try { const w = await this.cli('orchestration', 'worker-show', '--dispatch', id); estado = String(w.state ?? w.dispatch?.state ?? w.liveness ?? '') || null; } catch { /* worker sem leitura */ }
-      workers.push({ id, estado });
+      let encerrado: boolean | null = null;
+      try {
+        const w = await this.cli('orchestration', 'worker-show', '--dispatch', id);
+        estado = String(w.state ?? '') || null;
+        // worker-show do Orca 1.4.287: stage "settled" e liveness "exited" indicam trabalho encerrado.
+        encerrado = w.stage === 'settled' || w.liveness === 'exited' ? true : typeof w.liveness === 'string' || typeof w.stage === 'string' ? false : null;
+      } catch { /* worker sem leitura */ }
+      workers.push({ id, estado, encerrado });
     }
     return { estado: estadoDoItem[String(linha.status)] ?? 'rodando', item: typeof linha.number === 'number' ? linha.number : null, pergunta, detalhe: typeof linha.closeNote === 'string' ? linha.closeNote : null, workers };
   }

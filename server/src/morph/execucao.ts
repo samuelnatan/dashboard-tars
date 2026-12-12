@@ -31,16 +31,40 @@ export function validarPedido(corpo: Record<string, unknown>): PedidoDeEtapa {
 
 interface Linha { id: string; video_id: string; etapa: string; item: number | null; estado: EstadoExecucao }
 
+/**
+ * Cria o índice único das execuções abertas por (vídeo, etapa). Instalações anteriores podem ter duplicatas abertas
+ * (o estado que o índice impede): antes de criá-lo, mantém a mais recente de cada grupo e marca as demais como `falhou`,
+ * em uma transação, para a inicialização do servidor nunca abortar.
+ */
+export function migrarIndiceDeEtapa(db: DatabaseSync): number {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const r = db.prepare(`UPDATE morph_execucoes SET estado = 'falhou', atualizado_em = ? WHERE estado NOT IN ('concluida', 'cancelada', 'falhou')
+      AND EXISTS (SELECT 1 FROM morph_execucoes o WHERE o.video_id = morph_execucoes.video_id AND o.etapa = morph_execucoes.etapa
+        AND o.estado NOT IN ('concluida', 'cancelada', 'falhou')
+        AND (o.atualizado_em > morph_execucoes.atualizado_em OR (o.atualizado_em = morph_execucoes.atualizado_em AND o.id > morph_execucoes.id)))`).run(new Date().toISOString());
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS morph_execucao_aberta ON morph_execucoes (video_id, etapa) WHERE estado NOT IN ('concluida', 'cancelada', 'falhou')`);
+    db.exec('COMMIT');
+    return Number(r.changes);
+  } catch (erro) {
+    db.exec('ROLLBACK');
+    throw erro;
+  }
+}
+
 /** Estado operacional da execução no SQLite: referências, estado e espelho das perguntas e decisões. O conteúdo fica no TARS-BRAIN. */
 export class Execucao {
   constructor(private readonly db: DatabaseSync, private readonly porta: PortaExecucao | null) {
     db.exec(`CREATE TABLE IF NOT EXISTS morph_execucoes (
       id TEXT PRIMARY KEY, video_id TEXT NOT NULL, etapa TEXT NOT NULL, titulo TEXT NOT NULL, item INTEGER, mensagem TEXT,
       estado TEXT NOT NULL, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL);
-      CREATE UNIQUE INDEX IF NOT EXISTS morph_execucao_aberta ON morph_execucoes (video_id, etapa) WHERE estado NOT IN ('concluida', 'cancelada', 'falhou');
       CREATE TABLE IF NOT EXISTS morph_decisoes (
       id INTEGER PRIMARY KEY AUTOINCREMENT, execucao_id TEXT NOT NULL, pergunta TEXT NOT NULL, decisao TEXT, criado_em TEXT NOT NULL, respondido_em TEXT)`);
+    this.duplicatasResolvidas = migrarIndiceDeEtapa(db);
   }
+
+  /** Quantas execuções abertas duplicadas foram encerradas (`falhou`) na migração do índice único. */
+  readonly duplicatasResolvidas: number;
 
   private exigirPorta(): PortaExecucao {
     if (!this.porta) throw new ExecucaoErro(503, 'A execução está desligada (MORPH_EXECUCAO).');
@@ -98,7 +122,11 @@ export class Execucao {
     if (terminais.includes(l.estado)) return { ref: this.ref(l), estado: l.estado, item: l.item, pergunta: null, detalhe: null, workers: [] };
     const s = await this.chamar(() => this.exigirPorta().status(this.ref(l), l.item));
     // Cancelamento só termina quando o Orca confirma: enquanto o Item não fecha, a etapa segue ocupada.
-    if (l.estado === 'cancelando' && !terminais.includes(s.estado)) s.estado = 'cancelando';
+    // O Item fechado não basta: todos os workers ligados precisam estar confirmadamente encerrados.
+    if (l.estado === 'cancelando' && (!terminais.includes(s.estado) || s.workers.some(w => w.encerrado !== true))) {
+      s.estado = 'cancelando';
+      s.detalhe ??= 'Aguardando o encerramento confirmado dos workers.';
+    }
     this.db.prepare('UPDATE morph_execucoes SET estado = ?, item = COALESCE(?, item), atualizado_em = ? WHERE id = ?').run(s.estado, s.item, new Date().toISOString(), id);
     if (s.pergunta) {
       const aberta = this.db.prepare('SELECT id FROM morph_decisoes WHERE execucao_id = ? AND pergunta = ? AND decisao IS NULL').get(id, s.pergunta.texto);

@@ -37,7 +37,8 @@ export interface StatusExecucao {
   item: number | null;
   pergunta: PerguntaExecucao | null;
   detalhe: string | null;
-  workers: { id: string; estado: string | null }[];
+  /** `encerrado`: o Orca confirma que o worker terminou (etapa settled ou processo encerrado); `null` quando não foi possível ler. */
+  workers: { id: string; estado: string | null; encerrado: boolean | null }[];
 }
 
 export interface ComandoDescoberto { comando: string; disponivel: boolean; flags: string[] }

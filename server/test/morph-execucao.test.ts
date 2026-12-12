@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Linha } from '../src/fontes.js';
 import { AdaptadorOrca, marcadorDoVideo, OrcaIndisponivel } from '../src/morph/execucao-orca.js';
-import type { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
+import { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
+import { Execucao } from '../src/morph/execucao.js';
+import { DatabaseSync } from 'node:sqlite';
 
 const pedido = (extra: Record<string, unknown> = {}) => ({
   videoId: 'jvc-ep002', etapa: 'roteiro', titulo: 'Jardim EP02',
@@ -110,8 +112,14 @@ test('API de execução com a Execution port fake: run, status, pergunta espelha
   const reuso = await pedir('POST', `${base}/execucoes`, pedido());
   assert.equal(reuso.corpo.ref.id, id, 'nova execução da mesma etapa não é liberada antes da confirmação');
   assert.equal(fake.chamadas.filter(c => c === 'run:jvc-ep002:roteiro').length, 1);
+  // Item fechado mas worker ainda vivo: segue cancelando e a etapa não é liberada.
   fake.estado = 'cancelada';
+  fake.workers = [{ id: 'ctx_w', estado: 'running', encerrado: false }];
+  assert.equal((await pedir('GET', `${base}/execucoes/${id}`)).corpo.estado, 'cancelando');
+  assert.equal((await pedir('POST', `${base}/execucoes`, pedido())).corpo.ref.id, id);
+  fake.workers = [{ id: 'ctx_w', estado: 'succeeded', encerrado: true }];
   assert.equal((await pedir('GET', `${base}/execucoes/${id}`)).corpo.estado, 'cancelada');
+  fake.workers = [];
   const nova = await pedir('POST', `${base}/execucoes`, pedido());
   assert.notEqual(nova.corpo.ref.id, id, 'depois de confirmado, a etapa pode rodar de novo');
 });
@@ -156,7 +164,7 @@ test('adaptador Orca: comandos montados a partir do CLI e descoberta por --help'
   const s = await orca.status(ref, 7);
   assert.equal(s.estado, 'aguardando_resposta');
   assert.deepEqual(s.pergunta, { texto: 'Aprova?', opcoes: ['Sim', 'Não'] });
-  assert.deepEqual(s.workers, [{ id: 'ctx_b', estado: 'working' }]);
+  assert.deepEqual(s.workers, [{ id: 'ctx_b', estado: 'working', encerrado: null }]);
 
   // Itens em várias páginas: o marcador é achado além dos 100 mais recentes.
   const paginas = [
@@ -166,10 +174,38 @@ test('adaptador Orca: comandos montados a partir do CLI e descoberta por --help'
   const pag = new AdaptadorOrca({ agenteCentral: 'TARS', texto, cli: async (...args) => { const i = args.includes('--cursor') ? 1 : 0; return paginas[i]!; } });
   assert.equal((await pag.itemDoVideo('jvc-antigo'))?.number, 9);
 
+  // Paginação sem teto: 80 páginas e só então o Item; cursor repetido falha explicitamente em vez de dizer "não existe".
+  let n = 0;
+  const longa = new AdaptadorOrca({ agenteCentral: 'TARS', texto, cli: async () => {
+    n++;
+    return n < 80 ? { items: [], nextCursor: `c${n}` } : { items: [{ number: 3, title: `x ${marcadorDoVideo('jvc-fundo')}`, status: 'done' }], nextCursor: null };
+  } });
+  assert.equal((await longa.itemDoVideo('jvc-fundo'))?.number, 3);
+  const laco = new AdaptadorOrca({ agenteCentral: 'TARS', texto, cli: async () => ({ items: [], nextCursor: 'igual' }) });
+  await assert.rejects(laco.itemDoVideo('jvc-x'), OrcaIndisponivel);
+
   // Orca fora do ar: erro explícito.
   const fora = new AdaptadorOrca({ agenteCentral: 'TARS', cli: async () => { throw new Error('x'); }, texto: async () => { throw new Error('x'); } });
   await assert.rejects(fora.run(pedido() as never, ref), OrcaIndisponivel);
   const capFora = await fora.capabilities();
   assert.equal(capFora.disponivel, false);
   assert.equal(capFora.agenteCentral.encontrado, false);
+});
+
+test('migração do índice único: instalação com execuções abertas duplicadas não aborta e mantém só a mais recente', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE morph_execucoes (id TEXT PRIMARY KEY, video_id TEXT NOT NULL, etapa TEXT NOT NULL, titulo TEXT NOT NULL, item INTEGER, mensagem TEXT,
+    estado TEXT NOT NULL, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL)`);
+  const ins = db.prepare('INSERT INTO morph_execucoes VALUES (?,?,?,?,?,?,?,?,?)');
+  ins.run('a', 'v1', 'roteiro', 't', 1, 'm', 'rodando', '2026-12-01T10:00:00Z', '2026-12-01T10:00:00Z');
+  ins.run('b', 'v1', 'roteiro', 't', 1, 'm', 'aguardando_resposta', '2026-12-01T10:01:00Z', '2026-12-01T11:00:00Z');
+  ins.run('c', 'v1', 'roteiro', 't', 1, 'm', 'na_fila', '2026-12-01T10:02:00Z', '2026-12-01T10:30:00Z');
+  ins.run('d', 'v1', 'voz', 't', 1, 'm', 'rodando', '2026-12-01T10:00:00Z', '2026-12-01T10:00:00Z');
+  ins.run('e', 'v1', 'roteiro', 't', 1, 'm', 'cancelada', '2026-11-01T10:00:00Z', '2026-11-01T10:00:00Z');
+  const execucao = new Execucao(db, new ExecucaoFalsa());
+  assert.equal(execucao.duplicatasResolvidas, 2);
+  const estados = Object.fromEntries((db.prepare('SELECT id, estado FROM morph_execucoes').all() as { id: string; estado: string }[]).map(r => [r.id, r.estado]));
+  assert.deepEqual(estados, { a: 'falhou', b: 'aguardando_resposta', c: 'falhou', d: 'rodando', e: 'cancelada' });
+  assert.equal(new Execucao(db, new ExecucaoFalsa()).duplicatasResolvidas, 0, 'idempotente na segunda inicialização');
+  assert.throws(() => ins.run('f', 'v1', 'roteiro', 't', null, null, 'na_fila', 'x', 'x'), 'o índice passa a impedir novas duplicatas');
 });

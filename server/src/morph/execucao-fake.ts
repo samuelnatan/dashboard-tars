@@ -7,6 +7,7 @@ export class ExecucaoFalsa implements PortaExecucao {
   indisponivel = false;
   pergunta: PerguntaExecucao | null = null;
   estado: StatusExecucao['estado'] = 'rodando';
+  workers: StatusExecucao['workers'] = [];
   private proximoItem = 200;
   private itens = new Map<string, number>();
 
@@ -29,7 +30,7 @@ export class ExecucaoFalsa implements PortaExecucao {
   async status(_ref: ReferenciaExecucao, item: number | null) {
     this.vivo();
     this.chamadas.push('status');
-    return { estado: this.pergunta ? 'aguardando_resposta' as const : this.estado, item, pergunta: this.pergunta, detalhe: null, workers: [] };
+    return { estado: this.pergunta ? 'aguardando_resposta' as const : this.estado, item, pergunta: this.pergunta, detalhe: null, workers: this.workers };
   }
   async answer(_ref: ReferenciaExecucao, _item: number | null, decisao: string) {
     this.vivo();
