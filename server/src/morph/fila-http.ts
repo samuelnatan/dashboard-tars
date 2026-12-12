@@ -3,11 +3,13 @@ import type { IncomingMessage } from 'node:http';
 import { rotasMorph } from '../../../shared/morph.js';
 import { lerCorpo } from '../http.js';
 import type { Despachante } from './despachante.js';
+import type { Recebedor } from './recebedor.js';
 import { ErroFila, type FilaRender } from './fila.js';
 
 export interface ContextoRender {
   fila: FilaRender;
   despachante: Despachante | null;
+  recebedor: Recebedor | null;
   /** Token que o executor apresenta; nunca aparece em resposta nem em log. */
   token: string;
 }
@@ -39,7 +41,7 @@ export async function rotasRender(req: IncomingMessage, path: string, ctx: Conte
       if (!tokenValido(req, ctx.token)) { json(401, { erro: 'Credencial do executor ausente ou inválida.' }); return true; }
       return await rotasExecutor(req, resto.slice(1), metodo, ctx, json);
     }
-    if (!resto.length && metodo === 'GET') { json(200, { jobs: ctx.fila.listar(), despachante: ctx.despachante?.estado() ?? null }); return true; }
+    if (!resto.length && metodo === 'GET') { json(200, { jobs: ctx.fila.listar(), despachante: ctx.despachante?.estado() ?? null, recebidos: ctx.recebedor?.listar() ?? [], erro_recebimento: ctx.recebedor?.ultimoErro ?? null }); return true; }
     if (resto[0] === 'jobs') {
       if (resto.length === 1 && metodo === 'POST') {
         const corpo = await lerCorpo(req);
@@ -49,8 +51,13 @@ export async function rotasRender(req: IncomingMessage, path: string, ctx: Conte
         return true;
       }
       const id = resto[1];
-      if (id && resto.length === 2 && metodo === 'GET') { json(200, { job: ctx.fila.obter(id), logs: ctx.fila.logs(id) }); return true; }
+      if (id && resto.length === 2 && metodo === 'GET') { json(200, { job: ctx.fila.obter(id), logs: ctx.fila.logs(id), recebido: ctx.recebedor?.obter(id) ?? null }); return true; }
       if (id && resto.length === 3 && metodo === 'POST' && resto[2] === 'cancelar') { json(200, { job: ctx.fila.cancelar(id) }); return true; }
+      if (id && resto.length === 3 && metodo === 'POST' && resto[2] === 'receber') {
+        if (!ctx.recebedor) { json(503, { erro: 'Sem executor configurado: não há arquivo remoto para receber.' }); return true; }
+        json(200, { recebido: await ctx.recebedor.receber(id) });
+        return true;
+      }
       if (id && resto.length === 3 && metodo === 'POST' && resto[2] === 'retentar') {
         const job = ctx.fila.retentar(id);
         ctx.despachante?.acordar();

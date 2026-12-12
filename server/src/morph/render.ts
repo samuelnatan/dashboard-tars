@@ -4,12 +4,15 @@ import { isAbsolute, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { Despachante, LancadorComando, lancadorSsh, type Lancador } from './despachante.js';
 import { FilaRender } from './fila.js';
+import { Recebedor, TransferidorLocal, TransferidorSsh } from './recebedor.js';
 
 export interface Render {
   modo: 'desligado' | 'local' | 'ssh';
   fila: FilaRender;
   token: string;
   despachante: Despachante | null;
+  /** Traz o arquivo validado ao Samnote e o registra no manifesto; ausente quando não há executor. */
+  recebedor: Recebedor | null;
   iniciar(): void;
   parar(): void;
 }
@@ -73,5 +76,9 @@ export function criarRender(db: DatabaseSync, porta: number, pasta: string, env:
   const despachante = lancador ? new Despachante(fila, lancador, { token, porta }, {
     intervaloMs: numero(env.RENDER_INTERVALO_MS), esperaIndisponivelMs: numero(env.RENDER_ESPERA_INDISPONIVEL_MS), esperaFalhaMs: numero(env.RENDER_ESPERA_FALHA_MS),
   }) : null;
-  return { modo, fila, token, despachante, iniciar: () => despachante?.iniciar(), parar: () => despachante?.parar() };
+  const saidaRemota = env.RENDER_SAMPC_SAIDA || `${env.RENDER_SAMPC_BASE || 'C:\\Users\\Sam-PC\\morph-trabalho'}\\render-farm\\saida`;
+  const recebedor = modo === 'desligado' ? null : new Recebedor(db, fila,
+    modo === 'ssh' ? new TransferidorSsh(env.RENDER_SSH_ALVO || 'sampc') : new TransferidorLocal(), join(pasta, 'render-recebidos'),
+    { prefixoOrigem: modo === 'ssh' ? saidaRemota : env.RENDER_SAIDA, intervaloMs: numero(env.RENDER_INTERVALO_MS), esperaFalhaMs: numero(env.RENDER_ESPERA_FALHA_MS) });
+  return { modo, fila, token, despachante, recebedor, iniciar: () => { despachante?.iniciar(); recebedor?.iniciar(); }, parar: () => { despachante?.parar(); recebedor?.parar(); } };
 }
