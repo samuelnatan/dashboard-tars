@@ -56,6 +56,9 @@ export type EstadoPasso = 'pendente' | 'executando' | 'concluida' | 'falhou';
 /** `desatualizada`: concluída com uma entrada que já não é a de agora (algo a montante mudou). */
 export type SituacaoPasso = EstadoPasso | 'desatualizada' | 'bloqueada';
 
+/** Entrada do passo na fila do Review Center (OCE-71): a revisão exata a que o portão se refere. */
+export interface EntradaReviewDoPasso { id: number; revisaoId: string; hash: string; situacao: string; link: { api: string; caminho: string } }
+
 export interface PassoDoVideo {
   id: string;
   nome: string;
@@ -70,6 +73,8 @@ export interface PassoDoVideo {
   bloqueio: string | null;
   execucaoId: string | null;
   blocos: { id: string; entradaHash: string; estado: string }[];
+  /** Só quando o passo tem portão e há revisão no Review Center. */
+  reviewEntrada?: EntradaReviewDoPasso | null;
 }
 
 export interface ParadaAutopilot {

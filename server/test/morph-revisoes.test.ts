@@ -58,13 +58,23 @@ const timeline2 = {
 };
 
 type Resp = { status: number; corpo: any };
+const PUBLICO = 'painel-teste.example.ts.net';
+/**
+ * `como`: identidade autenticada (Tailscale Serve, só aceita na origem pública). Por padrão é o `autor` do corpo ou da busca,
+ * para que o teste exercite o caminho autenticado; `''` manda sem identidade e `'!nome'` manda o cabeçalho em host local (deve ser ignorado).
+ */
 function cliente(porta: number, portaHost = porta) {
   const host = `127.0.0.1:${portaHost}`;
-  return (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host) => new Promise<Resp>((resolve, reject) => {
+  return (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host, como?: string) => new Promise<Resp>((resolve, reject) => {
     const dados = corpo === undefined ? undefined : JSON.stringify(corpo);
+    const autor = como ?? (corpo as { autor?: string } | undefined)?.autor ?? new URLSearchParams(path.split('?')[1] ?? '').get('autor') ?? '';
+    const auth = !!autor && !autor.startsWith('!') && hostHeader === host;
     const req = request({
       host: '127.0.0.1', port: porta, path, method: metodo,
-      headers: { host: hostHeader, ...(dados ? { 'content-type': 'application/json', 'x-painel': '1', origin: `http://${host}`, 'content-length': Buffer.byteLength(dados) } : {}) },
+      headers: {
+        host: auth ? PUBLICO : hostHeader, ...(autor ? { 'tailscale-user-login': autor.replace(/^!/, '') } : {}),
+        ...(dados ? { 'content-type': 'application/json', 'x-painel': '1', origin: auth ? `https://${PUBLICO}` : `http://${host}`, 'content-length': Buffer.byteLength(dados) } : {}),
+      },
     }, res => {
       let texto = '';
       res.setEncoding('utf8');
@@ -85,7 +95,7 @@ test('API de revisões: rascunho, revisão MANUAL, comparação, restauração, 
   process.env.BRAIN_ROOT = brain;
   process.env.PAINEL_DADOS = dados;
   process.env.PAINEL_PORTA = '4413';
-  process.env.PAINEL_PUBLIC_URL = '';
+  process.env.PAINEL_PUBLIC_URL = `https://${PUBLICO}`;
   process.env.PAINEL_REVIEW_TEST = '0';
   process.env.MORPH_MOTOR = 'desligado';
   const { server } = await import('../src/main.js');
@@ -101,8 +111,28 @@ test('API de revisões: rascunho, revisão MANUAL, comparação, restauração, 
   assert.equal((await pedir('GET', `${base}/revisoes`)).corpo.total, 0);
   assert.equal((await pedir('GET', '/api/morph/revisoes/canal-zzz/x/revisoes')).status, 404);
 
-  // Sem autor não há rascunho: nada é atribuído a ninguém por padrão.
-  assert.equal((await pedir('POST', `${base}/rascunho/autosave`, { timeline: timeline1, seq: 0 })).corpo.codigo, 'AUTOR_INVALIDO');
+  // Sem identidade autenticada as ações de pessoa ficam fechadas: o autor do corpo não basta e nada é atribuído a ninguém.
+  assert.equal((await pedir('POST', `${base}/rascunho/autosave`, { timeline: timeline1, seq: 0 })).corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA');
+  for (const [metodo, rota, corpo] of [
+    ['POST', `${base}/rascunho/autosave`, { autor: 'ana', timeline: timeline1, seq: 0 }],
+    ['POST', `${base}/rascunho/descartar`, { autor: 'ana' }],
+    ['POST', `${base}/revisoes`, { origem: 'MANUAL', autor: 'ana' }],
+    ['POST', `${base}/revisoes/rev-0001/restaurar`, { autor: 'ana' }],
+    ['POST', `${base}/revisoes/rev-0001/decisoes`, { autor: 'ana', decisao: 'aprovada', confirmado: true, hash: sha('x') }],
+    ['POST', `${base}/revisoes/rev-0001/comentarios`, { autor: 'ana', texto: 'oi', hash: sha('x') }],
+    ['GET', `${base}/rascunho?autor=ana`, undefined],
+  ] as const) {
+    for (const como of ['', '!ana']) {
+      const r = await pedir(metodo, rota, corpo, undefined, como);
+      assert.equal(r.status, 403, `${metodo} ${rota} sem identidade (${como || 'sem cabeçalho'})`);
+      assert.equal(r.corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA');
+    }
+  }
+  // Revisão IMPORTACAO/IA, da esteira, segue aceita sem identidade (proveniência, sem poder de decisão).
+  assert.equal((await pedir('POST', `${base}/revisoes`, { origem: 'MANUAL', autor: 'ana', timeline: timeline1 }, undefined, '!ana')).status, 403);
+  assert.equal((await pedir('POST', `${base}/rascunho/autosave`, { autor: 'bia', timeline: timeline1, seq: 0 }, undefined, 'ana')).corpo.codigo, 'IDENTIDADE_DIVERGENTE', 'o autor do corpo precisa ser a identidade');
+  assert.equal((await pedir('GET', `${base}/rascunho?autor=bia`, undefined, undefined, 'ana')).corpo.codigo, 'IDENTIDADE_DIVERGENTE');
+  assert.equal((await pedir('GET', `${base}/revisoes`)).status, 200, 'leitura da lista segue aberta');
   assert.equal((await pedir('POST', `${base}/rascunho/autosave`, { autor: 'ana', timeline: { cenas: [{ id: 'x' }, { id: 'x' }] }, seq: 0 })).status, 400);
 
   // Autosave com controle de concorrência.
@@ -160,7 +190,7 @@ test('API de revisões: rascunho, revisão MANUAL, comparação, restauração, 
   assert.equal((await pedir('GET', `${base}/revisoes/rev-0002`)).corpo.aprovacoes.length, 0, 'nenhuma aprovação automática');
   assert.equal((await pedir('POST', `${base}/revisoes/rev-0002/decisoes`, { autor: 'ana', decisao: 'aprovada', hash: hash2 })).corpo.codigo, 'SEM_CONFIRMACAO');
   assert.equal((await pedir('POST', `${base}/revisoes/rev-0002/decisoes`, { autor: 'ana', decisao: 'aprovada', confirmado: true, hash: rev1.hash })).corpo.codigo, 'HASH_DIVERGENTE');
-  assert.equal((await pedir('POST', `${base}/revisoes/rev-0002/decisoes`, { decisao: 'aprovada', confirmado: true, hash: hash2 })).corpo.codigo, 'AUTOR_INVALIDO');
+  assert.equal((await pedir('POST', `${base}/revisoes/rev-0002/decisoes`, { decisao: 'aprovada', confirmado: true, hash: hash2 })).corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA');
   const ap = await pedir('POST', `${base}/revisoes/rev-0002/decisoes`, { autor: 'ana', decisao: 'aprovada', confirmado: true, hash: hash2 });
   assert.equal(ap.status, 201);
   const cm = await pedir('POST', `${base}/revisoes/${hash2}/comentarios`, { autor: 'ana', texto: 'Cena 3 longa', cena: 's3', posX: 0.4, posY: 0.2, timecodeS: 12.5, hash: hash2 });
@@ -248,7 +278,7 @@ test('queda no meio do autosave: o rascunho gravado antes é recuperado íntegro
   const subir = async (queda?: string) => {
     const filho = spawn(process.execPath, [principal], {
       env: {
-        ...process.env, BRAIN_ROOT: brain, PAINEL_DADOS: dados, PAINEL_PORTA: String(porta), PAINEL_PUBLIC_URL: '',
+        ...process.env, BRAIN_ROOT: brain, PAINEL_DADOS: dados, PAINEL_PORTA: String(porta), PAINEL_PUBLIC_URL: `https://${PUBLICO}`,
         PAINEL_REVIEW_TEST: '1', MORPH_MOTOR: 'desligado', ...(queda ? { MORPH_REVISOES_QUEDA: queda } : {}),
       },
       stdio: 'ignore',
