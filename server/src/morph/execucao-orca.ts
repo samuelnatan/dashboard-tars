@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { CapacidadesExecucao, ComandoDescoberto, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../shared/morph-execucao.js';
+import type { CapacidadesExecucao, ComandoDescoberto, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, RetomadaComModelo, StatusExecucao } from '../../../shared/morph-execucao.js';
 import { orca as cliOrca, lista, type Cli, type Linha } from '../fontes.js';
 
 export class OrcaIndisponivel extends Error {
@@ -150,6 +150,13 @@ export class AdaptadorOrca implements PortaExecucao {
 
   async answer(ref: ReferenciaExecucao, item: number | null, decisao: string): Promise<void> {
     const args = ['orchestration', 'send', '--to', `bot:${this.agenteCentral}`, '--type', 'handoff', '--subject', `Decisão do Samuel — ${ref.videoId}/${ref.etapa}`, '--body', `Execução: ${ref.id}\nDecisão: ${decisao}`];
+    if (item !== null) args.push('--item', String(item));
+    await this.chamar(...args);
+  }
+
+  async retomar(ref: ReferenciaExecucao, item: number | null, i: RetomadaComModelo): Promise<void> {
+    const args = ['orchestration', 'send', '--to', `bot:${this.agenteCentral}`, '--type', 'handoff', '--subject', `Retomar com outro modelo — ${ref.videoId}/${ref.etapa}`,
+      '--body', `Execução: ${ref.id}\nMotivo: ${i.motivo}\nModelo anterior (limite de uso): ${i.anterior}\nUsar agora: ${i.provedor}/${i.modelo}, esforço ${i.esforco}.\nRetome a etapa de onde parou; o alternativo foi autorizado.`];
     if (item !== null) args.push('--item', String(item));
     await this.chamar(...args);
   }

@@ -1,4 +1,4 @@
-import type { CapacidadesExecucao, PedidoDeEtapa, PerguntaExecucao, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../shared/morph-execucao.js';
+import type { CapacidadesExecucao, RetomadaComModelo, PedidoDeEtapa, PerguntaExecucao, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../shared/morph-execucao.js';
 import { OrcaIndisponivel } from './execucao-orca.js';
 
 /** Execution port falsa para testes HTTP: nenhum worker real, tudo registrado em `chamadas`. */
@@ -39,6 +39,10 @@ export class ExecucaoFalsa implements PortaExecucao {
     this.vivo();
     this.chamadas.push(`answer:${decisao}`);
     this.pergunta = null;
+  }
+  async retomar(ref: ReferenciaExecucao, _item: number | null, i: RetomadaComModelo) {
+    this.vivo();
+    this.chamadas.push(`retomar:${ref.id}:${i.provedor}/${i.modelo}/${i.esforco}`);
   }
   reconciliacoes: string[] = [];
   chavesRecebidas: string[] = [];

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { CapacidadesExecucao, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../shared/morph-execucao.js';
+import type { CapacidadesExecucao, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, RetomadaComModelo, StatusExecucao } from '../../../shared/morph-execucao.js';
 import { AdaptadorOrca, OrcaIndisponivel } from './execucao-orca.js';
 import { ExecucaoFalsa } from './execucao-fake.js';
 import { AdaptadorStandalone, ErroStandalone } from './standalone/adaptador.js';
@@ -160,6 +160,21 @@ export class Execucao {
     await this.chamar(() => this.exigirPorta().answer(this.ref(l), l.item ?? atual.item, d));
     this.db.prepare('UPDATE morph_decisoes SET decisao = ?, respondido_em = ? WHERE execucao_id = ? AND pergunta = ? AND decisao IS NULL').run(d, new Date().toISOString(), id, atual.pergunta.texto);
     return { ...atual, estado: 'rodando', pergunta: null };
+  }
+
+  /** Existe execução aberta com este id e a porta sabe reencaminhar a etapa? */
+  podeRetomar(id: string): boolean {
+    const l = this.db.prepare('SELECT estado FROM morph_execucoes WHERE id = ?').get(id) as { estado: EstadoExecucao } | undefined;
+    return Boolean(l && !terminais.includes(l.estado) && l.estado !== 'cancelando' && this.porta?.retomar);
+  }
+
+  /** Reencaminha a etapa em andamento ao agente central com outro modelo e esforço. Só a porta decide se aceitou. */
+  async retomar(id: string, instrucao: RetomadaComModelo): Promise<void> {
+    const l = this.linha(id);
+    if (terminais.includes(l.estado) || l.estado === 'cancelando') throw new ExecucaoErro(409, 'A execução já terminou ou está sendo cancelada.');
+    const porta = this.exigirPorta();
+    if (!porta.retomar) throw new ExecucaoErro(409, 'A Execution port em uso não sabe retomar a etapa com outro modelo.');
+    await this.chamar(() => porta.retomar!(this.ref(l), l.item, instrucao));
   }
 
   async cancel(id: string, motivo: string): Promise<StatusExecucao> {

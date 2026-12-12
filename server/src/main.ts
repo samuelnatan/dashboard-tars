@@ -33,6 +33,8 @@ import { rotasMorph } from '../../shared/morph.js';
 import { criarVoz } from './morph/voz/index.js';
 import { Revisoes as RevisoesMorph } from './morph/revisoes.js';
 import { tratarRevisoes } from './morph/revisoes-rotas.js';
+import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
+import { tratarConexoes } from './morph/conexoes-rotas.js';
 import { tratarVoz } from './morph/voz/rotas.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
@@ -80,6 +82,7 @@ const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 export const portaExecucao = portaDeExecucao(process.env, db);
 const execucao = new Execucao(db, portaExecucao);
+export const conexoes = criarConexoes(db);
 const youtube = new YouTube(db);
 const canais = new Canais(new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '')), db, youtube, execucao);
 const revisoes = new Revisoes(db, eventos, reviewTest);
@@ -208,6 +211,8 @@ export const server = createServer(async (req, res) => {
       }
       if (await tratarVoz(voz, req, path, searchParams, json)) return;
       if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json)) return;
+      try { if (await tratarConexoes(conexoes, req, path, searchParams, json,
+        id => execucao.podeRetomar(id) ? i => execucao.retomar(id, i) : undefined)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message }); throw error; }
       if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
       if (req.method === 'GET' && path === rotasMorph.capacidades) {
         try { return json(200, await morph.porta.capacidades()); } catch (error) {
@@ -260,7 +265,15 @@ export const server = createServer(async (req, res) => {
       if (path === rotasExecucao.capacidades || path.startsWith(rotasExecucao.execucoes)) {
         try {
           if (req.method === 'GET' && path === rotasExecucao.capacidades) return json(200, await execucao.capacidades());
-          if (req.method === 'POST' && path === rotasExecucao.execucoes) return json(202, await execucao.run(validarPedido(await lerCorpo(req))));
+          if (req.method === 'POST' && path === rotasExecucao.execucoes) {
+            const corpo = await lerCorpo(req);
+            const pedido = validarPedido(corpo);
+            // Com `canal`, o modelo e o esforço efetivos saem dos presets, vão no handoff e ficam gravados na execução.
+            const efetivo = typeof corpo.canal === 'string' ? conexoes.resolver(corpo.canal, pedido.etapa) : null;
+            if (efetivo) pedido.handoff.limites = `${pedido.handoff.limites} Modelo: ${efetivo.preset.provedor}/${efetivo.preset.modelo}, esforço ${efetivo.preset.esforco}.`.trim();
+            const status = await execucao.run(pedido);
+            return json(202, efetivo ? { ...status, modelo: conexoes.registrarEfetivo(status.ref.id, efetivo.canal, efetivo.etapa).efetivo } : status);
+          }
           const m = /^\/api\/morph\/execucao\/execucoes\/([^/]+)(?:\/(resposta|cancelamento|decisoes))?$/.exec(path);
           if (m) {
             const id = decodeURIComponent(m[1]!);
@@ -271,6 +284,7 @@ export const server = createServer(async (req, res) => {
           }
         } catch (error) {
           if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message });
+          if (error instanceof ConexoesErro) return json(error.status, { erro: error.message });
           throw error;
         }
       }
