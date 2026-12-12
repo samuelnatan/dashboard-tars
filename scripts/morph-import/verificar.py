@@ -12,7 +12,7 @@ Provas (saída 0 só se todas passarem):
  6. Resíduos: menções a OmniVoice e vitrine limitadas ao arquivo RESIDUOS.json (referências a módulos excluídos,
     que a remoção lógica da OCE-59 retira); qualquer menção nova falha.
 """
-import argparse, json, re, sys
+import argparse, json, re, subprocess, sys
 sys.stdout.reconfigure(encoding="utf-8")
 from pathlib import Path
 
@@ -51,6 +51,16 @@ def main():
     difer = [k for k in esperado if k in reais and reais[k].read_bytes() != esperado[k][1]]
     if difer: falhas.append(f"{len(difer)} arquivos diferem da reprodução, ex.: {difer[:3]}")
     info["arquivos_na_pasta"] = len(reais)
+    # 1b. árvore versionada: o que o git rastreia tem de ser exatamente a pasta (um .gitignore pode engolir arquivo sem avisar)
+    rast = subprocess.run(["git", "-C", str(RAIZ), "ls-files", "-z", "--", a.destino], capture_output=True)
+    if rast.returncode == 0:
+        prefixo = a.destino.rstrip("/") + "/"
+        rastreados = {x[len(prefixo):] for x in rast.stdout.decode("utf-8").split("\0") if x.startswith(prefixo)} - {"MANIFESTO.json"}
+        if rastreados:
+            fora_do_git = sorted(set(reais) - rastreados); so_no_git = sorted(rastreados - set(reais))
+            if fora_do_git: falhas.append(f"{len(fora_do_git)} arquivos da pasta não estão no git (ignorados?), ex.: {fora_do_git[:3]}")
+            if so_no_git: falhas.append(f"{len(so_no_git)} arquivos no git que não estão na pasta, ex.: {so_no_git[:3]}")
+            info["arquivos_no_git"] = len(rastreados)
     man = json.loads((dest / "MANIFESTO.json").read_text(encoding="utf-8"))
     if man["commit_origem"] != R.COMMIT: falhas.append("MANIFESTO com commit diferente do fixado")
     info["manifesto"] = man["contagem"]

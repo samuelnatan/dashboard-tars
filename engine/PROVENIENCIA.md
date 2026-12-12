@@ -59,7 +59,8 @@ que desliga qualquer chamada ao repositório original. Os fins de linha passam a
 3. `LICENSE.md` e `LICENCAS.md` são idênticos à origem, byte a byte.
 4. Não há binário, GSAP, `config.json`, chave nem pasta excluída.
 5. Não sobra `PANDORA` nem o nome do criador fora dos avisos legais.
-6. Menções a OmniVoice e vitrine ficam limitadas a `scripts/morph-import/RESIDUOS.json`.
+6. Tudo o que o git rastreia é exatamente a pasta gerada (um `.gitignore` não engole arquivo; a única exceção aberta é `interface/.env.production`, que só traz `VITE_SO_NOVA=1`).
+7. Menções a OmniVoice e vitrine ficam limitadas a `scripts/morph-import/RESIDUOS.json`.
 
 ## Resíduos conhecidos (para a OCE-59 e a M06)
 

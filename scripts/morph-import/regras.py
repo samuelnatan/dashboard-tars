@@ -121,4 +121,6 @@ node_modules/
 .env.*
 **/gsap*.js
 motion_pacotes/_vendor/gsap/
+# Exceção estreita: só a variável de build da interface (VITE_SO_NOVA=1), sem segredo.
+!interface/.env.production
 """
