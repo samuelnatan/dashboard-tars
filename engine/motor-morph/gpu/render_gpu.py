@@ -1584,7 +1584,7 @@ def main():
     W, H = int(job.get("largura") or W), int(job.get("altura") or H)  # vídeo longo 16:9 ou Shorts 9:16
     livre, total = torch.cuda.mem_get_info() if DEV == "cuda" else (2**40, 2**40)  # no processador vale o teto de RAM
     if livre < 1.5 * 2**30:
-        sys.exit(f"ERRO_VRAM: só {livre // 2**20} MB livres na GPU (VozLab/OmniVoice usando?). Abortado.")
+        sys.exit(f"ERRO_VRAM: só {livre // 2**20} MB livres na GPU (outro programa usando?). Abortado.")
     torch.manual_seed(0)
     grade = Grade(job["grade"])
     fontes = job["fontes"]

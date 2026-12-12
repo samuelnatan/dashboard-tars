@@ -5,7 +5,7 @@
   "licenca": "MIT",
   "tecnica": "aurora em shader (7 manchas gaussianas em laços de Bézier deformadas por simplex noise, seda vertical e partículas de luz) sob cartões de vidro fosco em perspectiva real: desfoque de 30 px + saturação + 7% de branco, refração na borda, brilho diagonal, traço de 1 px aceso do lado da luz e luz que corre pelo chanfro; cartões chegam do fundo inclinados com balanço amortecido e conteúdo desfocado→nítido; interface Inter (orbe, chave, barra degradê violeta→ciano, forma de onda) com texto entrando palavra a palavra (opacidade + 8 px); títulos em Sora fina refratados por uma lente de vidro líquido com dispersão; bloom, grão e vinheta; no fim o vidro se abre como cortina",
   "relogio": "renderAt",
-  "vitrine": "numero",
+  "cena_previa": "numero",
   "cenas": [
     {
       "nome": "titulo",

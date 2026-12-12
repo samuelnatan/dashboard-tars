@@ -5,7 +5,7 @@
   "licenca": "MIT (código do kit); fontes Fraunces, Archivo e Caveat sob SIL OFL",
   "tecnica": "colagem documental em papel de jornal quente com grade de construção e grão tremendo em degraus; a cena anda 'em dois' (15 quadros/s, stop-motion) com recortes que tremem a cada quadro, enquanto a câmera empurra contínua e o fundo perde o foco quando o assunto entra; caixas de marca-texto amarelas e de tinta preta coladas tortas e varridas com scaleX (power3.out), recortes de arquivo em meio-tom com contorno de adesivo laranja e sombra dura entrando com back.out(1.8–2.2), metadados em Archivo com degraus steps(4), e a caneta do editor (Caveat + setas, círculos e sublinhados vermelhos tremidos) desenhando por cima",
   "relogio": "gsap",
-  "vitrine": "numero",
+  "cena_previa": "numero",
   "cenas": [
     {
       "nome": "titulo",

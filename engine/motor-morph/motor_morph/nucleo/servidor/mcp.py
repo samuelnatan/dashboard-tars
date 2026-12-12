@@ -213,7 +213,7 @@ def t_aprovar_roteiro(nome: str, texto: str = "", **_):
 
 
 def t_listar_vozes(busca: str = "", idioma: str = "pt", **_):
-    vs = _api("/api/vozlab/omnivoice/voices").get("voices") or []
+    vs = []  # sem biblioteca de vozes locais (D-03): as vozes são as da conta do provedor
     b = busca.lower()
     achadas = [v for v in vs if v.get("has_reference_audio") and (not idioma or (v.get("language") or "").startswith(idioma))
                and (not b or b in (v.get("name") or "").lower() or b in (v.get("description") or "").lower())]

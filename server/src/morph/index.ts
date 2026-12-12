@@ -24,6 +24,7 @@ class MotorDesligado implements PortaMotor {
   async criarProjeto(): Promise<never> { throw new MotorIndisponivel(); }
   async abrirProjeto(): Promise<never> { throw new MotorIndisponivel(); }
   async rodarEtapa(): Promise<never> { throw new MotorIndisponivel(); }
+  async importarLocucao(): Promise<never> { throw new MotorIndisponivel(); }
   async estado(): Promise<never> { throw new MotorIndisponivel(); }
   async cancelar(): Promise<never> { throw new MotorIndisponivel(); }
 }

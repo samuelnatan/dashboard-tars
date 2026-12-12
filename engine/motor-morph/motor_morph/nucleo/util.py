@@ -257,7 +257,7 @@ HSA_POR_MODELO = {"RX 7600": "11.0.0"}  # gfx1102 no ROCm do Windows. shortcut: 
 
 
 def hsa_override() -> str | None:
-    """HSA_OVERRIDE_GFX_VERSION da voz (OmniVoice): só na AMD; 'hsa_override' do config.json (o instalador grava pelo
+    """HSA_OVERRIDE_GFX_VERSION da placa: só na AMD; 'hsa_override' do config.json (o instalador grava pelo
     modelo detectado) ou, sem ele, pelo nome da placa no Windows. NVIDIA e AMD sem valor conhecido: nenhum."""
     if placa() != "amd":
         return None
@@ -503,7 +503,7 @@ JUNTO_DESLIGADO = threading.Event()  # a voz acusou falta de memória: tarefa le
 
 
 def acusar_memoria_voz(msg: str) -> None:
-    """Falha da voz (OmniVoice ou revisor) por memória desliga o 'junto' até o fim desta produção: nunca estragar a voz."""
+    """Falha da voz (ou revisor) por memória desliga o 'junto' até o fim desta produção: nunca estragar a voz."""
     if not JUNTO_DESLIGADO.is_set() and any(k in msg for k in ("memória", "memory", "MemoryError", "ERRO_VRAM")):
         JUNTO_DESLIGADO.set()
         log("  a voz acusou falta de memória na placa: tarefas leves voltam a esperar a placa até o fim desta produção")
@@ -782,15 +782,8 @@ def _env_gpu() -> dict:
 def _esperar_vram(script: str, prazo_s: float = 600) -> None:
     """Falta de memória com a trava da placa em nossas mãos: quem ocupa a VRAM é um modelo PARADO de outro programa (a
     voz de outro chat fica carregada até 10 min; 11/11: 4 tentativas de 30 a 120 s, ~6 min). Com a trava nossa,
-    nenhuma voz está gerando: solta o OmniVoice parado e espera a VRAM voltar (1 GB a mais, ou 4 GB livres)."""
+    nenhuma voz está gerando: espera a VRAM voltar (1 GB a mais, ou 4 GB livres)."""
     antes = vram_livre_mb()
-    try:
-        from .voz.omnivoice import motor
-        if motor.status().get("model_loaded"):
-            motor.controle("unload")
-            log(f"  memória da placa ocupada ({script}): soltei o modelo de voz que estava parado")
-    except Exception:
-        pass  # motor desligado ou fora do ar: só espera
     log(f"  memória da placa ocupada por outro programa ({script}); esperando a VRAM liberar")
     fim = time.time() + prazo_s
     while time.time() < fim:
@@ -812,15 +805,6 @@ def esperar_ram(script: str, max_s: float = 120) -> None:
         ram_folgada()
         return
     soltou = False
-    try:
-        from .voz.omnivoice import motor
-        est = motor.gpu_estado().get("omnivoice") or {}
-        if est.get("modelo_carregado") and not est.get("gerando"):
-            motor.controle("unload")
-            soltou = True
-            log(f"  RAM curta: modelo de voz parado solto antes de abrir {script}")
-    except Exception as e:  # motor desligado ou sem resposta: nada a soltar
-        log(f"  RAM curta e o motor de voz não respondeu ({str(e)[:80]})")
     if ram_curta(precisa) and TRABALHADOR.p is not None and TRABALHADOR._uso.acquire(blocking=False):
         try:  # o trabalhador leve parado (QC e juiz, ~2 GB) também sai; ele reabre sozinho no próximo pedido
             TRABALHADOR._fechar()

@@ -228,11 +228,11 @@ def previa(m: dict, so_pronta: bool = False) -> Path | None:
     from . import pacotes
     base_id = next((c["base"] for c in copias() if c["id"] == m.get("estilo")), m.get("estilo"))
     pv = pacotes.previa(str(base_id or ""))
-    if not pv and pacotes.existe(str(base_id or "")):  # pacote sem prévia: a vitrine é gravada na 1ª vez que pedem e fica no cache
+    if not pv and pacotes.existe(str(base_id or "")):  # pacote sem prévia: a prévia é gravada na 1ª vez que pedem e fica no cache
         p = pacotes.pacote(base_id)
         if not p["cenas"]:
             raise ValueError(f"O estilo {base_id} ainda não tem cenas: não dá para gravar a prévia.")
-        c = pacotes.cena(base_id, p.get("vitrine") or p["cenas"][0]["nome"]) or pacotes.cena(base_id, p["cenas"][0]["nome"])
+        c = pacotes.cena(base_id, p.get("cena_previa") or p["cenas"][0]["nome"]) or pacotes.cena(base_id, p["cenas"][0]["nome"])
         destino = pasta_c / f"pacote-{sha(base_id + pacotes.assinatura(base_id))[:16]}.mp4"
         if so_pronta and not destino.exists():
             return None
@@ -245,7 +245,7 @@ def previa(m: dict, so_pronta: bool = False) -> Path | None:
             if r[0].get("falhou"):
                 raise RuntimeError(f"prévia de {base_id}: {r[0].get('erro')}")
         return destino
-    if pv:  # vitrine de 5 s gravada pelo validador do pacote
+    if pv:  # prévia de 5 s gravada pelo validador do pacote
         destino = pasta_c / f"pacote-{sha(str(pv) + str(pv.stat().st_mtime_ns))[:16]}.mp4"
         if not destino.exists():
             import shutil

@@ -15,15 +15,15 @@ type Json = Record<string, unknown>;
 export class MotorHttp implements PortaMotor {
   constructor(private readonly conexao: FonteConexao, private readonly versao: string | null = null) {}
 
-  private async chamar<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: Json): Promise<T> {
+  private async chamar<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: Json, bruto?: { bytes: Buffer; cabecalhos: Record<string, string> }): Promise<T> {
     const porta = this.conexao.porta();
     if (porta === null) throw new MotorIndisponivel();
     let resposta: Response;
     try {
       resposta = await fetch(`http://127.0.0.1:${porta}${caminho}`, {
-        method: metodo, signal: AbortSignal.timeout(30_000),
-        headers: { [CABECALHO_CHAVE]: this.conexao.token(), ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
-        body: corpo ? JSON.stringify(corpo) : undefined,
+        method: metodo, signal: AbortSignal.timeout(bruto ? 120_000 : 30_000),
+        headers: { [CABECALHO_CHAVE]: this.conexao.token(), ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...(bruto?.cabecalhos ?? {}) },
+        body: bruto ? new Uint8Array(bruto.bytes) : corpo ? JSON.stringify(corpo) : undefined,
       });
     } catch {
       throw new MotorIndisponivel();
@@ -73,6 +73,12 @@ export class MotorHttp implements PortaMotor {
   }
 
   abrirProjeto(id: string) { return this.estado(id); }
+
+  /** Locução gravada vira a narração do projeto (o motor só decodifica e normaliza; nenhuma voz é gerada). */
+  async importarLocucao(id: string, nome: string, bytes: Buffer): Promise<void> {
+    await this.chamar('POST', `/api/projetos/${this.id(id)}/importar-audio`, undefined,
+      { bytes, cabecalhos: { 'X-Nome': encodeURIComponent(nome), 'Content-Type': 'application/octet-stream' } });
+  }
 
   async rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean }): Promise<void> {
     await this.chamar('POST', `/api/projetos/${this.id(id)}/etapa`, { ate, ...(opcoes?.refazer ? { refazer: true } : {}) });

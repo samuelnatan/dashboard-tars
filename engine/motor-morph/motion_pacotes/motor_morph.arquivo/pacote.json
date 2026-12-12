@@ -5,7 +5,7 @@
  "licenca": "própria (MOTOR MORPH); fontes do Windows por nome",
  "tecnica": "dossiê sobre mesa azul-marinho: folhas de papel quadriculado marfim, etiquetas rasgadas e polaroids que pousam girando um pouco (power4.out, sem quicar); máquina de escrever com cursor vermelho, carimbo que bate seco, número em serifa dourada entre fios, livro antigo que abre a página para a citação, caminho dourado com paradas; fotos da filmagem em cartão com borda marfim sobre a própria cópia desfocada",
  "relogio": "gsap",
- "vitrine": "titulo",
+ "cena_previa": "titulo",
  "cenas": [
   {
    "nome": "titulo",

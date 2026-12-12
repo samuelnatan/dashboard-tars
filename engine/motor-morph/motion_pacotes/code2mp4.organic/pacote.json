@@ -5,7 +5,7 @@
  "licenca": "Apache-2.0",
  "tecnica": "papel casca-de-ovo com grão a 5% e vazamento de luz dourada que deriva; formas que respiram com contorno por ruído simplex de semente (manchas verdes, curvas de nível, anéis de crescimento); caules desenhados por DrawSVG com folhas e flores que se abrem (power3.out); serifa Lora com uma palavra em itálico verde e um sublinhado de ouro que corre; tudo devagar: entradas de 0,7–0,8 s power2.out com desfoque 4 px → nítido, saída por desfoque suave (power1.in), sem escala em texto",
  "relogio": "gsap",
- "vitrine": "linha_do_tempo",
+ "cena_previa": "linha_do_tempo",
  "cenas": [
   {
    "nome": "titulo",

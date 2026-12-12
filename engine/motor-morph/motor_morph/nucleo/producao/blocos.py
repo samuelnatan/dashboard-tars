@@ -300,7 +300,7 @@ def _revisar(p, k: int, f, executar, manual: bool) -> dict | None:
 
 
 def _voz_e_tempos(p, k: int, texto: str, total: int, f, b: dict, executar, cedo: str | None = None):
-    """Voz e tempos do bloco k. O OmniVoice às vezes sai falando outra coisa: o bloco se reprova sozinho uma vez
+    """Voz e tempos do bloco k. A voz às vezes sai falando outra coisa: o bloco se reprova sozinho uma vez
     (outra semente). Devolve (projeto do bloco, registro do bloco, o que foi forçado)."""
     try:
         executar(f, forcar=cedo, ate="tempos")

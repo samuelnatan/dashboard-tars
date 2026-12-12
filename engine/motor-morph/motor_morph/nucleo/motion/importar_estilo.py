@@ -165,8 +165,8 @@ def _conferir(raiz: Path) -> dict:
         if not arq.lower().endswith(".html") or raiz.resolve() not in alvo.parents or not alvo.is_file():
             raise ValueError(f"A cena {c['nome']} aponta para um arquivo .html que não está no pacote.")
         nomes.add(c["nome"])
-    if d.get("vitrine") and d["vitrine"] not in nomes:
-        raise ValueError("A cena de vitrine do pacote não existe.")
+    if d.get("cena_previa") and d["cena_previa"] not in nomes:
+        raise ValueError("A cena de prévia do pacote não existe.")
     for v in ("variacoes.json", "variacoes_uso.json"):  # viram cenas (pacotes.pacote): o arquivo de cada uma passa pela mesma conferência
         if not (raiz / v).is_file():
             continue

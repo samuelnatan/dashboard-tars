@@ -11,6 +11,8 @@ export interface PortaMotor {
   abrirProjeto(id: string): Promise<ProjetoMotor | null>;
   /** Roda o projeto até a etapa pedida (retoma de onde parou). */
   rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean }): Promise<void>;
+  /** Importa uma locução gravada como narração do projeto (sem gerar voz, sem custo). */
+  importarLocucao(id: string, nome: string, bytes: Buffer): Promise<void>;
   estado(id: string): Promise<ProjetoMotor | null>;
   cancelar(id: string): Promise<boolean>;
 }

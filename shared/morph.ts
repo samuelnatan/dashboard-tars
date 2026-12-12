@@ -2,6 +2,12 @@
 export const rotasMorph = {
   saude: '/api/morph/saude',
   capacidades: '/api/morph/capacidades',
+  vozProvedores: '/api/morph/voz/provedores',
+  vozVozes: '/api/morph/voz/vozes',
+  vozAmostra: '/api/morph/voz/amostra',
+  vozLocucao: '/api/morph/voz/locucao',
+  vozCanal: (canal: string) => `/api/morph/voz/canais/${encodeURIComponent(canal)}`,
+  vozCanalAjustes: (canal: string) => `/api/morph/voz/canais/${encodeURIComponent(canal)}/ajustes`,
 } as const;
 
 export const etapasMotor = [
@@ -51,3 +57,13 @@ export interface EntradaProjetoMotor {
   estilo?: string;
   formato?: '16:9';
 }
+
+// ---- Voz e narração (OCE-59) ----
+export type ProvedorVozId = 'fish' | 'google' | 'importada' | 'fake';
+export interface VozConta { id: string; nome: string; idioma?: string }
+export interface ProvedorVozInfo { id: ProvedorVozId; nome: string; configurado: boolean; custo: 'nenhum' | 'pago'; observacao: string }
+export interface VozOficial { provedor: ProvedorVozId; id: string; nome?: string; origem: 'brain' | 'registrada' }
+export interface AjustesVoz { velocidade: number; pausas: 'curtas' | 'padrao' | 'longas'; idioma: string }
+export interface AjustesVozVersao { versao: number; valores: AjustesVoz; criadoEm: string; nota: string | null }
+export interface PalavraTempo { t: string; ini: number; fim: number }
+export interface LegendaCue { indice: number; ini: number; fim: number; texto: string }

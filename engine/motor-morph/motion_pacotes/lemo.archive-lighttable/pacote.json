@@ -5,7 +5,7 @@
   "licenca": "MIT",
   "tecnica": "objetos de acervo (fichas de catálogo, folhas datilografadas, chapas de vidro em negativo) sobre uma mesa de luz fria iluminada por baixo, uma câmera só deslizando sobre a mesa; shader WebGL2 do demo: papel retroiluminado, negativo T=0,035+0,9·(1−pos)^1,25 com máscara de emulsão, lupa 2,5× com almofada e franja de cor por canal, aro preto com bisel, saia de acrílico, sombra ao pousar e frente de revelação negativo→positivo; a linha lida acende enquanto o resto do papel escurece; marcas numa só cor-sinal laranja (anéis, linhas de chamada, marcas de corte), placas de leitura escuras com rótulo em sans, número em mono e fonte do acervo; títulos em serifa; poeira presa à mesa e grão fino, sem filtro de época",
   "relogio": "render",
-  "vitrine": "numero",
+  "cena_previa": "numero",
   "cenas": [
     {
       "nome": "titulo",

@@ -5,7 +5,7 @@
  "licenca": "própria (MOTOR MORPH); fontes do Windows por nome",
  "tecnica": "documentário web sóbrio: chão carvão com grade fina, grão e cintilação de projetor; uma cor por função (âmbar à mão para o que importa, verde-água para chamadas, coral para nomes); texto datilografado com cursor, tarjas de censura que levantam, número que entra em foco e ganha círculo de caneta, scanner varrendo; nada quica (só power3.out e deriva lenta); gráficos em papel quadriculado claro",
  "relogio": "gsap",
- "vitrine": "numero",
+ "cena_previa": "numero",
  "cenas": [
   {"nome": "titulo", "arquivo": "cenas/titulo.html", "cobre": true, "dur_s": 5, "modelos": ["palavra_chave", "titulo"],
    "quando": "abertura de bloco ou palavra-chave forte, 1 a 4 palavras",

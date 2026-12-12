@@ -30,7 +30,7 @@ function Garantir-Venv([string]$base, [string]$pasta, [switch]$Sistema) {
 }
 
 function Mostrar-Existente {
-    # F06: o que o PC já tem. O MOTOR MORPH não usa o PyTorch nem o OmniVoice de fora: ele precisa das versões exatas,
+    # F06: o que o PC já tem. O MOTOR MORPH não usa o PyTorch de fora: ele precisa das versões exatas,
     # conferidas pelo resumo (sha256), no Python dele, e misturar versões quebra os dois lados. Os de fora ficam intactos.
     $ErrorActionPreference = "Continue"
     $achou = $false
@@ -41,16 +41,11 @@ function Mostrar-Existente {
             Write-Host "  · PyTorch $v já está no seu Python ($($c.Source))." -ForegroundColor Yellow
             $achou = $true
         }
-        $o = (& $c.Source -c "import importlib.util as u; print('ok' if u.find_spec('omnivoice') else '')" 2>$null | Select-Object -First 1)
-        if ($LASTEXITCODE -eq 0 -and $o) {
-            Write-Host "  · OmniVoice já está no seu Python ($($c.Source))." -ForegroundColor Yellow
-            $achou = $true
-        }
     }
     if ($achou) {
         Write-Host "    O MOTOR MORPH não usa esses: ele baixa a versão exata que foi testada (PyTorch 2.9.1, conferido pelo resumo"
         Write-Host "    oficial) para dentro da pasta dele. Misturar versões quebra os dois lados. Os seus continuam intactos."
     } else {
-        Write-Host "  · nenhum PyTorch ou OmniVoice no Python do PC: o MOTOR MORPH baixa os dele, dentro da pasta dele."
+        Write-Host "  · nenhum PyTorch no Python do PC: o MOTOR MORPH baixa os dele, dentro da pasta dele."
     }
 }

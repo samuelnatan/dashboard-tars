@@ -126,7 +126,7 @@ def sugerir(pasta, e: dict, forcar: bool = False, pela_referencia: bool = False)
 
 
 def miniatura(pid: str):
-    """Quadro final da cena-vitrine recortado da folha (cada linha da folha: rótulo de 24 px + 4 quadros de 320×180),
+    """Quadro final da cena de prévia recortado da folha (cada linha da folha: rótulo de 24 px + 4 quadros de 320×180),
     guardado em cache/estilos_miniaturas até a folha mudar."""
     from PIL import Image
     from . import pacotes
@@ -138,7 +138,7 @@ def miniatura(pid: str):
         destino.parent.mkdir(parents=True, exist_ok=True)
         nomes = [c["nome"] for c in pacotes.pacote(pid).get("cenas", [])]
         img = Image.open(folha)
-        linha = min(nomes.index(pacotes.pacote(pid).get("vitrine")) if pacotes.pacote(pid).get("vitrine") in nomes else 0,
+        linha = min(nomes.index(pacotes.pacote(pid).get("cena_previa")) if pacotes.pacote(pid).get("cena_previa") in nomes else 0,
                     img.height // 204 - 1)
         img.crop((960, linha * 204 + 24, 1280, linha * 204 + 204)).save(destino, quality=88)
     return destino

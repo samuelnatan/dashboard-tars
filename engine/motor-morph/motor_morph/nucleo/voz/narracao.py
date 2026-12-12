@@ -1,6 +1,6 @@
 # PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
-"""Etapa VOZ: narração pelo VozLab (OmniVoice/Voicebox local) com Edge TTS de reserva.
+"""Etapa VOZ: narração por voz de conta (Fish Audio, Google, ElevenLabs, Gemini, Edge) ou locução importada.
 
 Depois de gerada, a narração é normalizada (volume) e tem silêncios longos
 encurtados. Só então ela é "congelada": todos os tempos (legenda, cenas) são
@@ -26,9 +26,8 @@ class VozIndisponivel(RuntimeError):
 # ---------- VozLab ----------
 
 def vozlab_ok() -> bool:
-    """OmniVoice interno pronto (motor copiado + Python com ROCm). O VozLab não precisa estar aberto."""
-    from .omnivoice import motor
-    return motor.instalado()
+    """Não há voz local no Motor MORPH (D-03): sempre falso."""
+    return False
 
 
 def _vozlab_aberto() -> bool:
@@ -40,8 +39,7 @@ def _vozlab_aberto() -> bool:
 
 
 def vozlab_perfis() -> list[dict]:
-    from .omnivoice import vozes
-    return vozes.perfis()
+    return []  # sem biblioteca de vozes clonadas (D-03, D-05)
 
 
 def _vozlab_gerar(texto: str, destino, perfil: str) -> dict:
@@ -90,95 +88,18 @@ def _vozlab_gerar(texto: str, destino, perfil: str) -> dict:
     return {"provedor": "vozlab", "perfil": perfil, "geracao_id": gid, "engine": h.get("engine")}
 
 
-# ---------- OmniVoice (pelo VozLab) ----------
-
-def pedido_omnivoice(texto: str, perfil: str | None, vc: dict | None) -> dict:
-    """Corpo de /omnivoice/painel/gerar a partir das escolhas da aba Voz (clonar, criar ou automática)."""
-    vc = vc or {}
-    modo = vc.get("modo") or "clone"
-    corpo = {"modo": modo, "texto": texto, "idioma": vc.get("idioma") or "pt", "idioma_falado": vc.get("idioma_falado") or None, "ajustes": vc.get("ajustes") or None,
-             "pausas": PAUSAS.get(vc.get("pausas") or "padrao", {}),
-             # texto longo do VozLab: o Whisper ouve cada bloco e refaz o que sair errado (padrão ligado na produção)
-             "revisao": vc.get("revisao") or {"revisar": True, "refazer_sozinho": True, "voz_com_sotaque": False}}
-    if modo == "clone":
-        origem = vc.get("origem") or "biblioteca"
-        corpo["origem"] = origem
-        corpo[{"biblioteca": "voz_id", "catalogo": "catalogo_nome", "arquivo": "referencia_id"}[origem]] = vc.get("voz_id") or perfil
-        if origem == "biblioteca":  # voz própria traz o ajuste aprovado (ex.: Motor MORPH 0,90 × 32 passos, guia 1,5)
-            from .omnivoice import vozes
-            v = vozes.voz(vc.get("voz_id") or perfil or "") or {}
-            corpo["ajustes"] = corpo["ajustes"] or v.get("ajustes") or None
-            if v.get("sem_exclamacao"):  # a exclamação faz essa voz arranhar no agudo (teste de escuta)
-                corpo["texto"] = re.sub(r"!+", ".", re.sub(r"\?!+", "?", corpo["texto"]))
-        corpo["texto_referencia"] = vc.get("texto_referencia") or None
-    elif modo == "design":
-        corpo["instrucao"] = vc.get("instrucao") or None
-        if not corpo["instrucao"]:
-            corpo["modo"] = "auto"
-    if vc.get("semente_extra"):  # bloco ao vivo reprovado: mesma voz e ajustes, outra semente (motor_morph/nucleo/producao/blocos.py)
-        aj = dict(corpo["ajustes"] or {})
-        corpo["ajustes"] = {**aj, "seed": int(aj.get("seed") or 0) + int(vc["semente_extra"])}
-    return corpo
-
-
-# mesmas pausas do painel do VozLab; None = "do modelo" (uma ida só, o modelo divide por dentro)
-PAUSAS = {"curtas": {"pause_oracao_ms": 90, "pause_frase_ms": 180, "pause_paragrafo_ms": 450}, "padrao": {},
-          "longas": {"pause_oracao_ms": 160, "pause_frase_ms": 350, "pause_paragrafo_ms": 900}, "modelo": None}
-
+# ---------- Voz local removida (D-03) ----------
 
 def voz_usada(perfil: str | None, vc: dict | None) -> dict:
-    """A voz que foi de fato ao motor (o mesmo id do pedido_omnivoice), para o histórico e as telas: trocar a voz do
-    projeto não pode deixar o rótulo com o perfil padrão antigo (achado do Chefão 2)."""
+    """A voz que foi de fato ao provedor, para o histórico e as telas (nunca uma voz trocada em silêncio)."""
     vc = vc or {}
-    modo = vc.get("modo") or "clone"
-    if modo != "clone":
-        return {"perfil": None, "voz_nome": "voz criada por descrição" if modo == "design" and vc.get("instrucao") else "voz automática"}
     vid = vc.get("voz_id") or perfil
-    nome = None
-    if (vc.get("origem") or "biblioteca") == "biblioteca" and vid:
-        from .omnivoice import vozes
-        nome = (vozes.voz(vid) or {}).get("name")
-    return {"perfil": vid, "voz_nome": nome or vid}
+    return {"perfil": vid, "voz_nome": vid}
 
 
-def _omnivoice_gerar(texto: str, destino, perfil: str, vc: dict | None = None) -> dict:
-    """Clona a voz com o OmniVoice interno do MOTOR MORPH: liga o motor, aloca o modelo na GPU (~2 GB) e gera em blocos."""
-    from .omnivoice import motor, painel
-    try:
-        motor.garantir_ligado()
-    except RuntimeError as e:
-        raise VozIndisponivel(str(e))
-    st = motor.status()
-    carregou = not st.get("model_loaded")  # se fui eu que carreguei, libero a placa no fim (Whisper e render vêm depois)
-    if carregou:
-        log("  alocando o modelo OmniVoice na GPU")
-        r = motor.controle("load")
-        if not r.get("ok", True) or r.get("status") == "offline":
-            raise VozIndisponivel(f"OmniVoice não carregou na GPU: {str(r)[:300]}")
-    st = motor.status()
-    log(f"  OmniVoice na {st.get('device')}, {st.get('vram_used_mb', 0):.0f} MB de VRAM")
-    try:
-        # manifesto no projeto: faltou luz, rodar a etapa de novo continua do bloco onde parou
-        pedido = {**pedido_omnivoice(texto, perfil, vc), "pasta_trabalho": str(destino.parent / "omnivoice_longo")}
-        job = painel.iniciar(pedido, trava=False)["id"]  # a etapa já segura a trava da GPU
-    except ValueError as e:
-        raise VozIndisponivel(f"OmniVoice recusou: {e}")
-    e = painel.esperar(job, aviso=lambda x: log(f"  OmniVoice: {x['situacao']} {x.get('blocos_prontos') or 0}/"
-                                                f"{x.get('blocos_total') or '?'} blocos"))
-    if e["situacao"] != "pronto":
-        raise VozIndisponivel(f"OmniVoice {e['situacao']}: {e.get('erro')}")
-    if carregou:
-        try:
-            motor.controle("unload")
-            log("  OmniVoice liberado da GPU")
-        except Exception as erro:  # não liberar só deixa a placa ocupada; a narração já está pronta (não usar "e": é o resultado)
-            log(f"  não consegui liberar o OmniVoice da GPU: {str(erro)[:120]}")
-    rev = e.get("revisao") or {}
-    if rev.get("marcados"):
-        log(f"  revisão Whisper: ouça os blocos {', '.join(map(str, rev['marcados']))} (marcados como fora da curva ou com falha)")
-    run_ffmpeg(["-i", painel.arquivo(job), "-c:a", "pcm_s16le", str(destino)])  # só garante WAV 16 bits; reamostra na GPU
-    return {"provedor": "vozlab_omnivoice", **voz_usada(perfil, vc), "job": job, "geracao_s": e.get("segundos"),
-            "blocos": e.get("blocos_total"), "revisao": rev}
+# pausas por tamanho de texto (usadas pelos provedores de nuvem)
+PAUSAS = {"curtas": {"pause_oracao_ms": 90, "pause_frase_ms": 180, "pause_paragrafo_ms": 450}, "padrao": {},
+          "longas": {"pause_oracao_ms": 160, "pause_frase_ms": 350, "pause_paragrafo_ms": 900}, "modelo": None}
 
 
 LIMITE_PEDIDO = 45_000  # o painel do VozLab aceita 50.000 caracteres por pedido; roteiros maiores vão em partes
@@ -279,17 +200,16 @@ def _msgpack(o) -> bytes:
 
 
 def _fish_gerar(texto: str, destino, perfil: str | None, vc: dict | None) -> dict:
-    """Narra na Fish Audio com a voz escolhida na tela de Voz (a mesma amostra da clonagem local)."""
-    from .omnivoice import painel
+    """Narra na Fish Audio com uma voz JÁ registrada na conta (reference_id). Nunca envia amostra: não clona voz."""
     motivo = fish_liberada()
     if motivo:
         raise VozIndisponivel(motivo)
     c, vc = cfg(), vc or {}
-    try:
-        ref, ref_txt = painel._resolver_voz(pedido_omnivoice("", perfil, vc))
-    except ValueError as e:
-        raise VozIndisponivel(f"FISH_SEM_VOZ: {e}")
-    corpo = {"text": texto, "references": [{"audio": Path(ref).read_bytes(), "text": ref_txt or ""}], "format": "wav",
+    referencia = str(vc.get("fish_voz") or c.get("fish_voz") or "").strip()
+    if not referencia:
+        raise VozIndisponivel("FISH_SEM_VOZ: nenhuma voz da conta Fish Audio foi escolhida para este canal. "
+                              "Escolha a voz oficial do canal (reference_id); o Motor MORPH não clona nem troca a voz sozinho.")
+    corpo = {"text": texto, "reference_id": referencia, "format": "wav",
              "latency": "normal", "normalize": True, "chunk_length": 300}
     if vc.get("idioma") and vc["idioma"] != "auto":
         corpo["language"] = vc["idioma"]  # só a leitura de números e datas por extenso
@@ -579,32 +499,7 @@ def texto_para_voz(texto: str, idioma: str, leituras: dict | None = None) -> str
 
 
 def _voz_vozlab(e, fala, bruto) -> dict:
-    vc = e.get("voz_cfg") or {}
-    perfil = e.get("voz_perfil") or cfg().get("vozlab_perfil")
-    precisa_perfil = (vc.get("modo") or "clone") == "clone" and not vc.get("voz_id")
-    motor_vozlab = cfg().get("vozlab_motor", "omnivoice")
-    usa_omni = motor_vozlab == "omnivoice" or bool(vc)
-    # serviço ausente para a produção (pendência visível); trocar de voz escondido seria simular sucesso
-    from ..pc_fraco import ligado
-    if usa_omni and ligado():  # modo PC fraco: a voz local é da placa (no processador levaria horas)
-        from ..requisitos import SO_NA_PLACA
-        raise RuntimeError("PC_FRACO_SO_NA_PLACA: " + SO_NA_PLACA)
-    if usa_omni and not vozlab_ok():
-        raise RuntimeError("OMNIVOICE_AUSENTE: o OmniVoice interno não foi encontrado (falta o Python da placa do "
-                           "OmniVoice). Rode o instalador de novo ou escolha uma voz por API (Fish Audio, ElevenLabs ou "
-                           "Google) na etapa Voz e produza de novo.")
-    if not usa_omni and not _vozlab_aberto():
-        raise RuntimeError("VOZLAB_DESLIGADO: o motor 'voicebox' roda no VozLab, que não respondeu. Abra o VozLab.exe "
-                           "ou escolha o OmniVoice interno e produza de novo.")
-    if precisa_perfil and not perfil:  # instalação sem voz padrão: a primeira da biblioteca vira a padrão (nunca troca uma escolhida)
-        from .omnivoice.vozes import garantir_padrao
-        perfil = garantir_padrao()
-    if precisa_perfil and not perfil:
-        raise RuntimeError("VOZLAB_SEM_PERFIL: nenhuma voz escolhida. Escolha uma voz na tela de Voz e produza de novo.")
-    with TravaGPU(f"narração {motor_vozlab}"):  # o OmniVoice também ocupa a GPU
-        gerar = ((lambda t, d: _omnivoice_gerar(t, d, perfil, vc)) if usa_omni
-                 else (lambda t, d: _vozlab_gerar(t, d, perfil)))
-        return narrar_em_partes(fala, bruto, gerar, voz=repr((motor_vozlab, perfil, vc)))
+    raise RuntimeError("VOZ_LOCAL_REMOVIDA: a voz local (clonagem) não faz parte do Motor MORPH (D-03). Escolha Fish Audio, Google, ElevenLabs, Gemini ou importe a locução.")
 
 
 def _voz_fish(e, fala, bruto) -> dict:  # nuvem: sem a trava da placa; o que não puder narrar vira pendência, nunca outra voz
@@ -664,7 +559,7 @@ def etapa_voz(p) -> str:
         run_ffmpeg(["-i", e["audio_importado"], "-c:a", "pcm_s16le", str(bruto)])  # só decodifica
         info = {"provedor": "importado", "arquivo": e["audio_importado"]}
     else:
-        motor = e.get("voz") or cfg().get("voz_motor") or "vozlab"  # o projeto escolhe; sem escolha, o padrão das Configurações
+        motor = e.get("voz") or cfg().get("voz_motor") or "vozlab"  # o projeto escolhe; sem escolha, falha clara (nunca uma voz qualquer)
         gerar_motor = _MOTORES.get(motor) if isinstance(motor, str) else None
         if gerar_motor is None:  # motor que não existe: pendência, nunca uma voz qualquer no lugar
             raise RuntimeError(f"VOZ_MOTOR: o motor de voz '{motor}' não existe. Escolha a voz de novo na etapa Voz.")
@@ -692,8 +587,4 @@ def etapa_voz(p) -> str:
 
 
 def listar_vozes() -> None:
-    if not vozlab_ok():
-        print("OmniVoice interno não encontrado (falta o Python com ROCm do OmniVoice).")
-        return
-    for v in vozlab_perfis():
-        print(f"{v['id']}  {v.get('name', '?'):30}  idioma={v.get('language', '?')}  motor={v.get('default_engine') or v.get('engine', '')}")
+    print("Sem biblioteca de voz local no Motor MORPH: use as vozes da conta (Fish Audio, Google, ElevenLabs, Gemini).")

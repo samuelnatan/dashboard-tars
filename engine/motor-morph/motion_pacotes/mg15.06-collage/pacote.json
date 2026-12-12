@@ -5,7 +5,7 @@
   "licenca": "MIT (código e texturas do repositório); fontes Anton, Bebas Neue, IBM Plex Mono e Instrument Serif OFL; Terra e foto do espaço de domínio público (NASA) já reticuladas no repositório",
   "tecnica": "colagem surrealista em Canvas2D com movimento quantizado em 12 qps (peças paradas fervem a 6 qps) e tremor de mão semeado de ±2 px; cada peça é batida na página (cai da câmera, achata no impacto, sombra recolhe) e solta fibras de papel; papel kraft e vermelho riso, jornal rasgado com fita washi, recortes reticulados em meio-tom com borda branca de tesoura (peixe-lanterna, água-viva, batiscafo, foto do abismo, Terra), letras de bilhete de resgate (cada letra um recorte com fonte e papel próprios), faixa construtivista preta na diagonal em Anton, mão-indicador gravada que aponta e dá toques, tesoura que corta, câmera de rostrum em degraus, grão de filme, poeira e vinheta",
   "relogio": "renderAt",
-  "vitrine": "titulo",
+  "cena_previa": "titulo",
   "cenas": [
     {
       "nome": "titulo",

@@ -37,6 +37,12 @@ export class MotorFalso implements PortaMotor {
     }
     p.estado = p.etapas.every(e => e.status === 'ok') ? 'pronto' : 'parado';
   }
+  readonly locucoes: { id: string; nome: string; bytes: number }[] = [];
+  async importarLocucao(id: string, nome: string, bytes: Buffer) {
+    this.chamadas.push('locucao');
+    if (!this.projetos.has(id)) throw new MotorRecusou(404, 'Projeto inexistente.');
+    this.locucoes.push({ id, nome, bytes: bytes.length });
+  }
   async estado(id: string) {
     const p = this.projetos.get(id);
     return p ? structuredClone(p) : null;

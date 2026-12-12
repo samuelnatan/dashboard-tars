@@ -5,7 +5,7 @@
   "claude_exe": null,
   "vozlab_url": "http://127.0.0.1:17493",
   "vozlab_perfil": null,
-  "vozlab_motor": "omnivoice",
+  "vozlab_motor": "desligado",
   "vozlab_engine": null,
   "edge_voz": "pt-BR-AntonioNeural",
   "whisper_modelo": "openai/whisper-large-v3-turbo",

@@ -5,7 +5,7 @@
  "licenca": "Apache-2.0",
  "tecnica": "interface de desenvolvedor no escuro GitHub (#0D1117) com grade de pontos que desliza e varredura CRT a 3%; cada cena abre por dissolução em grade 4×3 e fecha recompondo os ladrilhos; JetBrains Mono com brilho nos títulos, texto que se decodifica (scramble com semente), digitação com cursor de bloco piscando em degraus, glitch cromático azul/verde uma vez (steps(4)); terminais, painéis de 1 px e cantos de 4 px, linhas reveladas por clip-path (0,1 s entre linhas), log de commits, barras de benchmark em blocos, contagem power2.out e back.out(1.4) nos destaques; ritmo rápido e confiante",
  "relogio": "gsap",
- "vitrine": "titulo",
+ "cena_previa": "titulo",
  "cenas": [
   {
    "nome": "titulo",

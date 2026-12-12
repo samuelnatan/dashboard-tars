@@ -5,7 +5,7 @@
   "licenca": "Apache-2.0",
   "tecnica": "página de revista de domingo: papel quente #F5F0EB, Playfair Display nas manchetes, Source Serif no corpo e mono nas datas e assinaturas, um único acento ferrugem (no máximo 2 vezes por cena), fios de 1 px, cabeçalho corrido com fio duplo, margens generosas; manchete sobe linha a linha por máscara (SplitText, y 50→0 + opacidade, 0,7 s power2.out, 0,12–0,15 s entre linhas), apoio y 30→0, corpo só em opacidade linha a linha, fios correndo em scaleX (power2.out) e acentos em expo.out; formatos de revista (sumário com numerais itálicos, olho com aspa pendurada, legenda 'Fig.', colunas com fio vertical, boxe de dado); empurrão lento de câmera na página (≤ 5%, power3.inOut) e saída em fusão com desfoque (sine.inOut)",
   "relogio": "gsap",
-  "vitrine": "citacao",
+  "cena_previa": "citacao",
   "cenas": [
     {
       "nome": "titulo",

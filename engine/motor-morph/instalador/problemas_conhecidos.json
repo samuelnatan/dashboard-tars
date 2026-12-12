@@ -65,7 +65,7 @@
     {
       "id": "venv_quebrado",
       "gravidade": "bloqueia",
-      "sintoma": "Um ambiente do MOTOR MORPH (venv_gpu, venv_omnivoice ou .venv) aponta para um Python que não existe mais neste lugar (pasta movida ou copiada para outro disco).",
+      "sintoma": "Um ambiente do MOTOR MORPH (venv_gpu ou .venv) aponta para um Python que não existe mais neste lugar (pasta movida ou copiada para outro disco).",
       "causa": "O ambiente guarda o caminho do Python de quando foi criado; depois de mover ou copiar a pasta, esse caminho some e o ambiente não abre.",
       "correcao": "Rodar o instalador de novo (ele recria os ambientes).",
       "acao_da_ia": "Mostre fatos.instalacao.venv_quebrados. Rode o instalador de novo (sem -SoConferir). Não edite o pyvenv.cfg à mão.",
@@ -88,7 +88,7 @@
       "sintoma": "PyTorch e torchvision não combinam (erro 'operator torchvision::nms does not exist'), o PyTorch é o de processador ou é de outra placa.",
       "causa": "Um pacote puxou outra versão do PyTorch por cima da que o instalador pôs, ou uma instalação anterior deixou o par errado.",
       "correcao": "Tirar o PyTorch errado e rodar o instalador de novo (ele baixa o par certo).",
-      "acao_da_ia": "ANTES DE TUDO: se fatos.gpu.compativel for falso ou a config tiver placa_compativel falso, a placa está fora da lista e isto NÃO é um PyTorch desencontrado: não desinstale nem reinstale nada, explique os requisitos à pessoa (problemas sem_placa_compativel ou placa_fora_do_minimo). Só então: veja fatos.torch.problema. Se o PyTorch está dentro de runtime\\venv_gpu ou runtime\\venv_omnivoice: runtime\\<ambiente>\\Scripts\\python.exe -m pip uninstall -y torch torchvision torchaudio. Se é o da base: runtime\\python312\\python.exe -m pip uninstall -y torch torchvision torchaudio. Depois rode o instalador de novo (sem -SoConferir).",
+      "acao_da_ia": "ANTES DE TUDO: se fatos.gpu.compativel for falso ou a config tiver placa_compativel falso, a placa está fora da lista e isto NÃO é um PyTorch desencontrado: não desinstale nem reinstale nada, explique os requisitos à pessoa (problemas sem_placa_compativel ou placa_fora_do_minimo). Só então: veja fatos.torch.problema. Se o PyTorch está dentro de runtime\\venv_gpu: runtime\\<ambiente>\\Scripts\\python.exe -m pip uninstall -y torch torchvision torchaudio. Se é o da base: runtime\\python312\\python.exe -m pip uninstall -y torch torchvision torchaudio. Depois rode o instalador de novo (sem -SoConferir).",
       "precisa_permissao": false,
       "quando": [{"campo": "torch.problema", "nao_vazio": true}],
       "log": "torchvision::nms does not exist|Couldn't load custom C\\+\\+ ops|has requirement torch==|requires torch==|PyTorch [^\\r\\n]*SEM PLACA"

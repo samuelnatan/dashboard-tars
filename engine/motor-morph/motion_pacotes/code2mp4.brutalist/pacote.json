@@ -5,7 +5,7 @@
   "licenca": "Apache-2.0",
   "tecnica": "papel-jornal cru (#EBE5D9) com fibra impressa, grotesca Inter Tight 900 gigante esmagada (-0.035em, entrelinha 0.9) misturada ao peso 400 nos artigos, mono JetBrains de terminal, lajes pretas chapadas que sangram pela borda e um único bloco vermelho de perigo; tudo entra por pancada (escala 1.3→1 em power3.in/power4.in, acelerando e parando seco), máquina de escrever em steps(), contagens em degraus, estrobo preto/branco de 1 quadro, glitch de rotação [-3,5,-2,0] em 3 degraus, desregistro da chapa vermelha, letreiro de terminal andando aos trancos e corte seco na saída; sem sombra, degradê, arredondado ou desfoque",
   "relogio": "gsap",
-  "vitrine": "titulo",
+  "cena_previa": "titulo",
   "cenas": [
     {
       "nome": "titulo",

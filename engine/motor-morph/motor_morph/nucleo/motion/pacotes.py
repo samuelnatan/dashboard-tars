@@ -17,7 +17,7 @@ from pathlib import Path
 from ..util import FPS, PROGRAMA, RAIZ, codificador, ffmpeg_exe, gravar_json, ler_json, log, sha
 
 PASTA = RAIZ / "motion_pacotes"
-VITRINE = PROGRAMA / "motion_pacotes" / "_vitrine"  # prévias leves que vêm com o programa (pasta "_": não é estilo)
+PREVIAS_LEVES = PROGRAMA / "motion_pacotes" / "_previas"  # prévias leves (pasta "_": não é estilo); sem demonstrações pagas
 NOMES_MINIMOS = ("titulo", "numero", "lista", "citacao", "comparacao", "linha_do_tempo", "rotulo", "destaque")
 
 
@@ -427,7 +427,7 @@ def validar(estilo_id: str, so: list[str] | None = None, original: bool = False)
             folha.paste(l, (0, y))
             y += l.height
         folha.save(pasta / "folha.jpg", quality=88)
-    vit = teste / f"{p.get('vitrine', 'numero')}_1920x1080.mp4"
+    vit = teste / f"{p.get('cena_previa', 'numero')}_1920x1080.mp4"
     if vit.exists():
         import shutil
         shutil.copy(vit, pasta / "previa.mp4")
@@ -581,8 +581,8 @@ def previa(estilo_id: str) -> Path | None:
     p = pacote(estilo_id)
     if p and (p["_pasta"] / "previa.mp4").exists():
         return p["_pasta"] / "previa.mp4"
-    # instalação nova: a prévia leve que vem com o programa (ferramentas/previas_vitrine.py), até gravar a sua
-    leve = VITRINE / f"{estilo_id}.mp4"
+    # instalação nova: a prévia leve que vem com o programa (ferramentas/previas_leves.py), até gravar a sua
+    leve = PREVIAS_LEVES / f"{estilo_id}.mp4"
     return leve if p and leve.is_file() else None
 
 

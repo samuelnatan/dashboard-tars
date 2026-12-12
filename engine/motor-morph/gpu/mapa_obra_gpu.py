@@ -124,7 +124,7 @@ def main():
         raise SystemExit("ERRO_GPU: torch sem GPU ROCm; o mapa da obra não roda no processador")
     livre, _ = torch.cuda.mem_get_info()
     if livre < 2.5 * 2**30:
-        raise SystemExit(f"ERRO_VRAM: só {livre // 2**20} MB livres na GPU (VozLab/OmniVoice usando?). Abortado.")
+        raise SystemExit(f"ERRO_VRAM: só {livre // 2**20} MB livres na GPU (outro programa usando?). Abortado.")
     job = json.load(open(sys.argv[1], encoding="utf-8"))
     pasta = Path(job["pasta"])
     img = Image.open(job["imagem"]).convert("RGB")

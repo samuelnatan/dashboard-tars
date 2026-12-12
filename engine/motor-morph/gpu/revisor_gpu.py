@@ -1,6 +1,6 @@
 # PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
-"""Ouvinte do revisor de blocos (texto longo do OmniVoice): Whisper carregado na GPU durante o trabalho todo.
+"""Ouvinte do revisor de blocos (revisão da narração): Whisper carregado na GPU durante o trabalho todo.
 
 Uso: python revisor_gpu.py <modelo hf>   (ex.: openai/whisper-small, o mesmo do VozLab)
 Protocolo: uma linha JSON por pedido na entrada {"wav": "...", "idioma": "pt"}; responde uma linha JSON
