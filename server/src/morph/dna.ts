@@ -193,8 +193,13 @@ export class DnaDosCanais {
     return v;
   }
 
-  private async gravarVersao(canalId: string, base: number, secoes: SecoesDna, meta: { origem: OrigemDna; aprovadoPor: string; nota: string }): Promise<VersaoDna> {
-    return this.trancas.com(`dna:${canalId}`, async () => {
+  private gravarVersao(canalId: string, base: number, secoes: SecoesDna, meta: { origem: OrigemDna; aprovadoPor: string; nota: string }): Promise<VersaoDna> {
+    return this.trancas.com(`dna:${canalId}`, () => this.gravarVersaoTrancada(canalId, base, secoes, meta));
+  }
+
+  /** Só chamar com a tranca `dna:<canal>` já em mãos (a trava não é reentrante). */
+  private async gravarVersaoTrancada(canalId: string, base: number, secoes: SecoesDna, meta: { origem: OrigemDna; aprovadoPor: string; nota: string }): Promise<VersaoDna> {
+    {
       const { dir, legado } = await this.pasta(canalId);
       if (legado) throw new DnaErro(409, 'Canal legado: DNA somente leitura até a migração do Jardim Vertical (OCE-76).', 'SOMENTE_LEITURA');
       const atual = await this.atual(canalId);
@@ -215,7 +220,7 @@ export class DnaDosCanais {
         await this.brain.escreverJson(`${dir}/dna/vigente.json`, { contract: 'morph-dna-vigente', channel_id: canalId, versao: n, hash: completo.hash, atualizadoEm: completo.criadoEm });
         return completo;
       }
-    });
+    }
   }
 
   /** Edição manual direta: só por uma pessoa nomeada, com confirmação. Feedback e IA passam pelo rascunho. */
@@ -277,23 +282,31 @@ export class DnaDosCanais {
   async aprovar(canalId: string, id: string, corpo: Record<string, unknown>): Promise<{ rascunho: RascunhoDna; versao: VersaoDna }> {
     const autor = validarAutor(corpo.autor);
     if (corpo.confirmado !== true) throw new DnaErro(400, 'Confirme explicitamente (confirmado: true).');
-    const l = this.linha(canalId, id);
-    if (l.estado !== 'aberto') throw new DnaErro(409, 'O rascunho já foi decidido.');
-    const atual = await this.atual(canalId);
-    const versao = await this.gravarVersao(canalId, l.base_versao, aplicarMudancas(atual.secoes, JSON.parse(l.mudancas) as Mudancas), {
-      origem: l.origem, aprovadoPor: autor, nota: `Rascunho ${id}${l.fonte ? `: ${l.fonte}` : ''}`.slice(0, 500),
+    this.linha(canalId, id);
+    // Estado, escrita da versão e transição do rascunho numa só seção crítica: aprovar e rejeitar o mesmo rascunho nunca se cruzam.
+    const versao = await this.trancas.com(`dna:${canalId}`, async () => {
+      const l = this.linha(canalId, id);
+      if (l.estado !== 'aberto') throw new DnaErro(409, 'O rascunho já foi decidido.');
+      const atual = await this.atual(canalId);
+      const nova = await this.gravarVersaoTrancada(canalId, l.base_versao, aplicarMudancas(atual.secoes, JSON.parse(l.mudancas) as Mudancas), {
+        origem: l.origem, aprovadoPor: autor, nota: `Rascunho ${id}${l.fonte ? `: ${l.fonte}` : ''}`.slice(0, 500),
+      });
+      this.db.prepare("UPDATE morph_dna_rascunhos SET estado = 'aprovado', decidido_por = ?, decidido_em = ?, versao_resultante = ? WHERE id = ? AND estado = 'aberto'").run(autor, new Date().toISOString(), nova.versao, id);
+      return nova;
     });
-    this.db.prepare("UPDATE morph_dna_rascunhos SET estado = 'aprovado', decidido_por = ?, decidido_em = ?, versao_resultante = ? WHERE id = ? AND estado = 'aberto'").run(autor, new Date().toISOString(), versao.versao, id);
     return { rascunho: await this.rascunho(canalId, id), versao };
   }
 
   async rejeitar(canalId: string, id: string, corpo: Record<string, unknown>): Promise<RascunhoDna> {
     const autor = validarAutor(corpo.autor);
     if (corpo.confirmado !== true) throw new DnaErro(400, 'Confirme explicitamente (confirmado: true).');
-    const l = this.linha(canalId, id);
-    if (l.estado !== 'aberto') throw new DnaErro(409, 'O rascunho já foi decidido.');
-    this.db.prepare("UPDATE morph_dna_rascunhos SET estado = 'rejeitado', decidido_por = ?, decidido_em = ?, motivo = ? WHERE id = ?")
-      .run(autor, new Date().toISOString(), typeof corpo.motivo === 'string' ? corpo.motivo.slice(0, 500) : null, id);
+    this.linha(canalId, id);
+    // Mesma trava da aprovação: decisões do mesmo rascunho (ou do mesmo DNA) nunca se cruzam.
+    await this.trancas.com(`dna:${canalId}`, async () => {
+      const r = this.db.prepare("UPDATE morph_dna_rascunhos SET estado = 'rejeitado', decidido_por = ?, decidido_em = ?, motivo = ? WHERE id = ? AND canal_id = ? AND estado = 'aberto'")
+        .run(autor, new Date().toISOString(), typeof corpo.motivo === 'string' ? corpo.motivo.slice(0, 500) : null, id, canalId);
+      if (Number(r.changes) !== 1) throw new DnaErro(409, 'O rascunho já foi decidido.');
+    });
     return this.rascunho(canalId, id);
   }
 
@@ -324,9 +337,20 @@ export class DnaDosCanais {
     const c = compilarDna(atual.secoes, etapa, atual.versao);
     const parametros = Object.entries(c.parametros).map(([k, p]) => `${k}=${Array.isArray(p.valor) ? p.valor.join('|') : String(p.valor)}`).join('; ');
     const bloco = `DNA do canal v${c.dnaVersao} (${c.dnaHash.slice(0, 12)})${parametros ? `\nParâmetros: ${parametros}` : ''}${c.prompt ? `\n${c.prompt}` : ''}`.slice(0, 6000);
-    const execucao = await this.execucao.run({ ...pedido, etapa, handoff: { ...pedido.handoff, delta: `${pedido.handoff.delta}\n\n${bloco}` } });
-    this.db.prepare('INSERT OR IGNORE INTO morph_dna_usos (execucao_id, canal_id, video_id, etapa, versao, hash, campos, criado_em) VALUES (?,?,?,?,?,?,?,?)')
-      .run(execucao.ref.id, canalId, pedido.videoId, etapa, c.dnaVersao, c.dnaHash, JSON.stringify(c.campos.map(x => x.caminho)), new Date().toISOString());
+    // O uso é gravado na reserva da execução, antes do handoff: nunca há execução real sem versão/hash registrados.
+    let reservada: string | null = null;
+    let execucao: StatusExecucao;
+    try {
+      execucao = await this.execucao.run({ ...pedido, etapa, handoff: { ...pedido.handoff, delta: `${pedido.handoff.delta}\n\n${bloco}` } }, ref => {
+        reservada = ref.id;
+        this.db.prepare('INSERT OR IGNORE INTO morph_dna_usos (execucao_id, canal_id, video_id, etapa, versao, hash, campos, criado_em) VALUES (?,?,?,?,?,?,?,?)')
+          .run(ref.id, canalId, pedido.videoId, etapa, c.dnaVersao, c.dnaHash, JSON.stringify(c.campos.map(x => x.caminho)), new Date().toISOString());
+      });
+    } catch (erro) {
+      // Handoff recusado: a reserva some, o uso também.
+      if (reservada) this.db.prepare('DELETE FROM morph_dna_usos WHERE execucao_id = ?').run(reservada);
+      throw erro;
+    }
     const uso = this.db.prepare('SELECT versao, hash, campos FROM morph_dna_usos WHERE execucao_id = ?').get(execucao.ref.id) as { versao: number; hash: string; campos: string };
     return { execucao, dna: { versao: uso.versao, hash: uso.hash, campos: JSON.parse(uso.campos) as string[] } };
   }

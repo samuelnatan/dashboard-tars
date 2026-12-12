@@ -150,6 +150,36 @@ test('API do Channel DNA: versões imutáveis, rascunho só vigora com aprovaç�
   const corr = await Promise.all([1, 2, 3, 4, 5].map(i => pedir('POST', `${D}/versoes`, { baseVersao: 5, mudancas: { marca: { texto: `M${i}` } }, autor: 'Samuel', confirmado: true })));
   assert.deepEqual(corr.map(r => r.status).sort(), [201, 409, 409, 409, 409]);
 
+  // Aprovar e rejeitar o mesmo rascunho ao mesmo tempo: só uma decisão vale e o estado nunca contradiz a versão gravada.
+  for (let i = 0; i < 6; i++) {
+    const vig = (await pedir('GET', `${D}/versoes`)).corpo.vigente;
+    const rid2 = (await pedir('POST', `${D}/rascunhos`, { baseVersao: vig, mudancas: { marca: { texto: `Corrida ${i}` } } })).corpo.id;
+    const pares = await Promise.all([
+      pedir('POST', `${D}/rascunhos/${rid2}/aprovar`, { autor: 'Samuel', confirmado: true }),
+      pedir('POST', `${D}/rascunhos/${rid2}/rejeitar`, { autor: 'Samuel', confirmado: true, motivo: 'não' }),
+    ]);
+    assert.deepEqual(pares.map(r => r.status).sort(), [201, 409], `rodada ${i}: exatamente uma decisão vence`);
+    const fim = (await pedir('GET', `${D}/rascunhos/${rid2}`)).corpo;
+    const vigDepois = (await pedir('GET', `${D}/versoes`)).corpo.vigente;
+    if (fim.estado === 'aprovado') { assert.equal(vigDepois, vig + 1); assert.equal(fim.versaoResultante, vig + 1); }
+    else { assert.equal(fim.estado, 'rejeitado'); assert.equal(vigDepois, vig, 'rejeitado não pode ter gerado versão'); assert.equal(fim.versaoResultante, null); }
+  }
+
+  // O uso da versão do DNA já está registrado quando o handoff sai; handoff recusado não deixa uso órfão.
+  const janela: { usos: any[] | null } = { usos: null };
+  fake.aoRodar = async () => { janela.usos = (await pedir('GET', `${D}/usos?videoId=v-janela`)).corpo.usos; };
+  const exJanela = await pedir('POST', `${D}/etapas/roteiro/executar`, { videoId: 'v-janela', titulo: 'Janela', handoff });
+  fake.aoRodar = null;
+  assert.equal(exJanela.status, 202);
+  assert.equal(janela.usos?.length, 1, 'uso gravado antes do handoff');
+  assert.equal(janela.usos?.[0].versao, exJanela.corpo.dna.versao);
+  assert.equal(janela.usos?.[0].execucaoId, exJanela.corpo.execucao.ref.id);
+  fake.indisponivel = true;
+  const recusada = await pedir('POST', `${D}/etapas/voz/executar`, { videoId: 'v-recusado', titulo: 'R', handoff });
+  fake.indisponivel = false;
+  assert.ok(recusada.status >= 400);
+  assert.deepEqual((await pedir('GET', `${D}/usos?videoId=v-recusado`)).corpo.usos, [], 'sem execução, sem uso');
+
   // Canal legado (Jardim): leitura e compilação sim; escrita e execução não.
   const L = `${C}/jardim-teste/dna`;
   const leitura = (await pedir('GET', L)).corpo;
@@ -166,9 +196,9 @@ test('API do Channel DNA: versões imutáveis, rascunho só vigora com aprovaç�
 
   // Adulteração: versão vigente alterada no disco não é usada.
   const vigente = (JSON.parse(await readFile(join(pastaCanal, 'vigente.json'), 'utf8')) as { versao: number }).versao;
-  assert.equal(vigente, 6, 'a versão vigente é a que venceu a corrida');
-  const alvo = join(pastaCanal, `dna-v000${vigente}.json`);
-  await writeFile(alvo, (await readFile(alvo, 'utf8')).replace(/"texto": "M\d"/, '"texto": "ADULTERADO"'));
+  assert.equal(vigente, (await pedir('GET', `${D}/versoes`)).corpo.vigente, 'vigente.json acompanha a última versão gravada (corridas incluídas)');
+  const alvo = join(pastaCanal, `dna-v${String(vigente).padStart(4, '0')}.json`);
+  await writeFile(alvo, (await readFile(alvo, 'utf8')).replace(/"texto": "(M\d|Corrida \d)"/, '"texto": "ADULTERADO"'));
   const adult = await pedir('GET', D);
   assert.equal(adult.status, 409);
   assert.equal(adult.corpo.codigo, 'DNA_ADULTERADO');
