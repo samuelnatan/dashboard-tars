@@ -36,7 +36,7 @@ test('backlog editorial: ponteiros são relativos à raiz do TARS-BRAIN, sem cam
 });
 
 // Com o TARS-BRAIN real disponível, cada ponteiro tem de existir e ser arquivo. No CI (sem a raiz), o teste é pulado.
-const brain = process.env.MORPH_BRAIN_REAL || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
+const brain = process.env.MORPH_BRAIN_REAL || '';
 const disponivel = brain !== '' && existsSync(join(brain, '02-projetos', 'CANAIS'));
 test('backlog editorial: todo ponteiro existe no TARS-BRAIN real', { skip: !disponivel && 'TARS-BRAIN real indisponível' }, () => {
   for (const item of backlog.itens) {

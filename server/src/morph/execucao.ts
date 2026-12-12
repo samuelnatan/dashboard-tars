@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { CapacidadesExecucao, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../shared/morph-execucao.js';
+import type { CapacidadesExecucao, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, RetomadaComModelo, StatusExecucao } from '../../../shared/morph-execucao.js';
 import { AdaptadorOrca, OrcaIndisponivel } from './execucao-orca.js';
 import { ExecucaoFalsa } from './execucao-fake.js';
 import { AdaptadorStandalone, ErroStandalone } from './standalone/adaptador.js';
@@ -101,8 +101,10 @@ export class Execucao {
    * Uma etapa de um vídeo roda uma vez por vez. A reserva é atômica (índice único das execuções abertas) e acontece antes
    * do envio ao Orca: um pedido concorrente ou repetido recebe a execução já reservada e nunca gera um segundo handoff.
    * Se o Orca recusar, a reserva é desfeita e nada fica registrado.
+   * `aoReservar` roda só numa reserva nova, depois dela e antes do handoff: serve para gravar metadados que precisam existir
+   * antes de qualquer envio (ex.: versão do DNA usada). Se falhar, a reserva é desfeita e nada é enviado.
    */
-  async run(pedido: PedidoDeEtapa): Promise<StatusExecucao> {
+  async run(pedido: PedidoDeEtapa, aoReservar?: (ref: ReferenciaExecucao) => void): Promise<StatusExecucao> {
     const porta = this.exigirPorta();
     // dono que perdeu o lease (venceu ou foi liberado): a execução antiga é dada como perdida e a etapa pode ser assumida
     const aberta0 = this.db.prepare("SELECT id FROM morph_execucoes WHERE video_id = ? AND etapa = ? AND estado NOT IN ('concluida', 'cancelada', 'falhou')").get(pedido.videoId, pedido.etapa) as { id: string } | undefined;
@@ -118,6 +120,7 @@ export class Execucao {
       return this.status(aberta.id);
     }
     try {
+      aoReservar?.(ref);
       const r = await this.chamar(() => porta.run(pedido, ref));
       this.db.prepare('UPDATE morph_execucoes SET item = ?, mensagem = ?, atualizado_em = ? WHERE id = ?').run(r.item, r.mensagem, new Date().toISOString(), ref.id);
       return { ref, estado: 'na_fila', item: r.item, pergunta: null, detalhe: null, workers: [] };
@@ -160,6 +163,21 @@ export class Execucao {
     await this.chamar(() => this.exigirPorta().answer(this.ref(l), l.item ?? atual.item, d));
     this.db.prepare('UPDATE morph_decisoes SET decisao = ?, respondido_em = ? WHERE execucao_id = ? AND pergunta = ? AND decisao IS NULL').run(d, new Date().toISOString(), id, atual.pergunta.texto);
     return { ...atual, estado: 'rodando', pergunta: null };
+  }
+
+  /** Existe execução aberta com este id e a porta sabe reencaminhar a etapa? */
+  podeRetomar(id: string): boolean {
+    const l = this.db.prepare('SELECT estado FROM morph_execucoes WHERE id = ?').get(id) as { estado: EstadoExecucao } | undefined;
+    return Boolean(l && !terminais.includes(l.estado) && l.estado !== 'cancelando' && this.porta?.retomar);
+  }
+
+  /** Reencaminha a etapa em andamento ao agente central com outro modelo e esforço. Só a porta decide se aceitou. */
+  async retomar(id: string, instrucao: RetomadaComModelo): Promise<void> {
+    const l = this.linha(id);
+    if (terminais.includes(l.estado) || l.estado === 'cancelando') throw new ExecucaoErro(409, 'A execução já terminou ou está sendo cancelada.');
+    const porta = this.exigirPorta();
+    if (!porta.retomar) throw new ExecucaoErro(409, 'A Execution port em uso não sabe retomar a etapa com outro modelo.');
+    await this.chamar(() => porta.retomar!(this.ref(l), l.item, instrucao));
   }
 
   async cancel(id: string, motivo: string): Promise<StatusExecucao> {
