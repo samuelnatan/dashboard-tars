@@ -94,3 +94,17 @@ test('SamPC fora na hora de trazer: o arquivo espera e vem quando a origem volta
   await esperar(async () => (await b.get(`/api/morph/render/jobs/${job.id}`)).corpo.recebido !== null, 15_000);
   assert.equal(await readFile(join(recebidos, sha(CONTEUDO).slice(0, 2), sha(CONTEUDO), `${job.id.slice(0, 8)}-fake.mp4`), 'utf8'), CONTEUDO);
 });
+
+test('caminho remoto com metacaracteres de shell, ou dentro da pasta mas diferente do nome validado, é recusado antes de qualquer scp', async t => {
+  for (const sufixo of ['x;touch pwned.mp4', 'a b.mp4', '$(id).mp4', 'x`id`.mp4', 'sub/../outro.mp4', '../fora.mp4']) {
+    const { b, remoto } = await montar(t, { caminho_declarado: `${'__REMOTO__'}/${sufixo}` });
+    await escreverCenario(join(b.pasta, 'cenario.json'), { modo: 'ok', pasta: remoto, conteudo: CONTEUDO, caminho_declarado: `${remoto}/${sufixo}` });
+    const job = await b.enfileirar({ projeto: `p-${sufixo.length}` });
+    await esperar(async () => (await b.job(job.id)).estado === 'concluido', 15_000);
+    const r = await b.post(`/api/morph/render/jobs/${job.id}/receber`);
+    assert.equal(r.status, 422, sufixo);
+    assert.equal(r.corpo.codigo, 'origem', sufixo);
+    assert.equal((await b.get(`/api/morph/render/jobs/${job.id}`)).corpo.recebido, null, sufixo);
+    await b.parar();
+  }
+});

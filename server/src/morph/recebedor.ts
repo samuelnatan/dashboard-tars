@@ -23,7 +23,7 @@ export class TransferidorSsh implements Transferidor {
   trazer(origem: string, destino: string): Promise<void> {
     return new Promise((resolve, reject) => {
       // cwd na pasta do destino e nome relativo: "C:" não é lido como host pelo scp.
-      const filho = spawn('scp', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=15', `${this.alvo}:${origem.replaceAll('\\', '/')}`, join('.', destino.split(/[\\/]/).at(-1)!)],
+      const filho = spawn('scp', ['-s', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=15', `${this.alvo}:${origem.replaceAll('\\', '/')}`, join('.', destino.split(/[\\/]/).at(-1)!)],
         { cwd: dirname(destino), stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let erro = '';
       filho.stderr.on('data', d => { erro = (erro + d).slice(-400); });
@@ -39,6 +39,9 @@ async function sha256(arquivo: string): Promise<string> {
   for await (const pedaco of createReadStream(arquivo)) h.update(pedaco as Buffer);
   return h.digest('hex');
 }
+
+/** Letras, números, `.`, `_`, `-`, `:` (unidade) e barras; sem espaço, aspas, `;`, `$`, `&`, crase, `*` etc. */
+const CAMINHO_SIMPLES = /^[A-Za-z0-9._:\\/-]+$/;
 
 interface Linha { job_id: string; nome: string; sha256: string; bytes: number; caminho: string; recebido: number }
 
@@ -90,8 +93,11 @@ export class Recebedor {
     const prefixo = this.opcoes.prefixoOrigem;
     if (prefixo) {
       const norm = (p: string) => p.replaceAll('\\', '/').toLowerCase();
-      if (/(^|\/)\.\.(\/|$)/.test(norm(s.caminho)) || !norm(s.caminho).startsWith(norm(prefixo).replace(/\/?$/, '/'))) {
-        throw new ErroFila(422, 'origem', 'O arquivo declarado está fora da pasta de saída do executor.');
+      // O caminho remoto é derivado, não aceito: tem de ser exatamente <pasta de saída>/<nome validado>, só com caracteres
+      // simples (nada que um shell remoto interprete, mesmo que o scp caia no protocolo legado).
+      const esperado = `${norm(prefixo).replace(/\/+$/, '')}/${s.nome.toLowerCase()}`;
+      if (!CAMINHO_SIMPLES.test(s.caminho) || /(^|[\\/])\.\.([\\/]|$)/.test(s.caminho) || norm(s.caminho) !== esperado) {
+        throw new ErroFila(422, 'origem', 'O arquivo declarado não é <pasta de saída do executor>/<nome validado>.');
       }
     }
     const pastaFinal = join(this.pasta, s.sha256.slice(0, 2), s.sha256);

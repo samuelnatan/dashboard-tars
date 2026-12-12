@@ -47,9 +47,11 @@ export function criarRender(db: DatabaseSync, porta: number, pasta: string, env:
   let lancador: Lancador | null = null;
   if (modo === 'ssh') {
     const base = env.RENDER_SAMPC_BASE ?? '';
+    const alvo = (env.RENDER_SSH_ALVO ?? '').trim();
+    if (!/^[A-Za-z0-9._-]+$/.test(alvo)) throw new Error('RENDER_EXECUTOR=ssh exige RENDER_SSH_ALVO: o alias do SamPC no ~/.ssh/config. Veja .env.example.');
     if (!base.trim()) throw new Error('RENDER_EXECUTOR=ssh exige RENDER_SAMPC_BASE: a pasta de trabalho do MORPH no SamPC (caminho absoluto no SamPC, sem barra final). Veja .env.example.');
     lancador = lancadorSsh({
-      alvo: env.RENDER_SSH_ALVO || 'sampc', tunelPorta: numero(env.RENDER_TUNEL_PORTA) ?? 47411,
+      alvo, tunelPorta: numero(env.RENDER_TUNEL_PORTA) ?? 47411,
       pastaExecutor: env.RENDER_SAMPC_EXECUTOR || `${base}\\render-farm\\executor`,
       motor: {
         python: env.RENDER_SAMPC_PYTHON || `${base}\\baseline\\venv_main\\Scripts\\python.exe`,
@@ -78,7 +80,7 @@ export function criarRender(db: DatabaseSync, porta: number, pasta: string, env:
   }) : null;
   const saidaRemota = env.RENDER_SAMPC_SAIDA || `${env.RENDER_SAMPC_BASE ?? ''}\\render-farm\\saida`;
   const recebedor = modo === 'desligado' ? null : new Recebedor(db, fila,
-    modo === 'ssh' ? new TransferidorSsh(env.RENDER_SSH_ALVO || 'sampc') : new TransferidorLocal(), join(pasta, 'render-recebidos'),
+    modo === 'ssh' ? new TransferidorSsh(env.RENDER_SSH_ALVO ?? '') : new TransferidorLocal(), join(pasta, 'render-recebidos'),
     { prefixoOrigem: modo === 'ssh' ? saidaRemota : env.RENDER_SAIDA, intervaloMs: numero(env.RENDER_INTERVALO_MS), esperaFalhaMs: numero(env.RENDER_ESPERA_FALHA_MS) });
   return { modo, fila, token, despachante, recebedor, iniciar: () => { despachante?.iniciar(); recebedor?.iniciar(); }, parar: () => { despachante?.parar(); recebedor?.parar(); } };
 }

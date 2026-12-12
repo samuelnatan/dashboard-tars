@@ -107,7 +107,7 @@ O resultado fica em `job.saida` (`nome`, `caminho` no executor, `bytes`, `sha256
 
 Em `render-farm\`, na pasta de trabalho do MORPH no SamPC: `dados\` (com `config.json` do baseline, a junção `runtime` para
 `baseline\dados\runtime` e o projeto mestre em `dados\projetos\`), `saida\` e `executor\` (preenchida pelo próprio
-coordenador). O motor vem de `ctr_motor\` (Motor MORPH importado na OCE-46/47) com o Python do `venv_main`.
+coordenador). O motor é o Motor MORPH importado na OCE-46/47, com o Python do ambiente principal do baseline (variáveis `RENDER_SAMPC_*`).
 
 ## Testes
 

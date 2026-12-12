@@ -15,7 +15,7 @@ configurada); nenhuma conta de Claude ou Codex é usada no SamPC.
 | FFmpeg | gyan full build 2023-09-07; decoders `*_cuvid` | `ffprobe` e `ffmpeg` (volumedetect) do executor vêm daí |
 | Navegador headless | Chrome Headless Shell 159 (Playwright 1.65.1) | Renderizou as 8 cenas do baseline |
 | Whisper pequeno (41 s de fala) | GPU 6,4 s (2,0 GB de VRAM); CPU 22,6 s | Etapa `tempos` em 16 s no motor (209 s no Samnote) |
-| Discos | NVMe 932 GB (C: ≈135 GB livres), HDD 932 GB, Seagate 1,8 TB | Saídas e cópias de trabalho em C:, na pasta do farm |
+| Discos | NVMe de 932 GB com ≈135 GB livres, mais dois discos de dados | Saídas e cópias de trabalho no NVMe, na pasta do farm |
 | Ausentes | `onnxruntime`, `facenet_pytorch` | Só avisos não fatais; instalar se o critério visual exigir |
 | Job real (OCE-68/69) | render das cenas + montagem do baseline em ≈34 s, incluindo cópia do projeto e subida do motor | Lease de 90 s com heartbeat a cada 30 s é folgado; `timeout_s` padrão de 1 h cobre jobs longos |
 
@@ -27,11 +27,11 @@ configurada); nenhuma conta de Claude ou Codex é usada no SamPC.
 | Lease / heartbeat | 90 s / 30 s | Jobs reais fazem heartbeat a cada `lease/3`; queda do SSH vence o lease em até 90 s |
 | Tentativas / backoff | 5; 30 s × 2^(n−1), teto 10 min | Absorve queda de SSH e do motor sem laço infinito |
 | Ocioso | 30 s sem job e o executor sai | Nenhum processo residente no SamPC |
-| Caminhos | `render-farm\{executor,dados,saida}` na pasta de trabalho do MORPH no SamPC; motor em `ctr_motor`; Python do `venv_main` | Tudo dentro da pasta de trabalho; nada fora dela foi alterado |
+| Caminhos | `render-farm\{executor,dados,saida}` dentro de `RENDER_SAMPC_BASE` (pasta de trabalho do MORPH no SamPC); motor e Python como nas demais variáveis `RENDER_SAMPC_*` | Tudo dentro da pasta de trabalho; nada fora dela foi alterado |
 
 ## Instalação (uma vez, só por SSH)
 
-1. Criar `render-farm\dados` com o `config.json` do baseline, a junção `runtime` para `baseline\dados\runtime` e o
+1. Criar `render-farm\dados` com o `config.json` do baseline, a junção `runtime` para o `runtime` do baseline e o
    projeto mestre em `dados\projetos\`; criar `render-farm\saida`.
 2. O código do executor (`executor\`) é copiado pelo próprio coordenador por `scp` a cada lançamento (`ARQUIVOS_EXECUTOR`).
 3. No Samnote: `RENDER_EXECUTOR=ssh` (variáveis em [14-render-farm.md](14-render-farm.md)).
@@ -42,7 +42,7 @@ SamPC desligado: os jobs esperam na fila (estado do despachante `indisponivel`);
 
 Depois que a fila valida o arquivo (`job.estado = concluido`), o **recebedor** do Samnote o traz por `scp`:
 
-- só aceita origem dentro da pasta `render-farm\saida` (um relatório forjado não faz ler outro arquivo do SamPC);
+- só aceita origem **derivada**: exatamente `<pasta de saída do executor>/<nome validado>`, com caracteres simples (letras, números, `.`, `_`, `-`, `:` e barras). Nada que um shell remoto interprete e nenhum outro arquivo do SamPC, mesmo com relatório forjado. O `scp` ainda roda com `-s` (SFTP, sem shell remoto);
 - baixa para `render-recebidos\.parciais\<uuid>.parcial`, confere **tamanho e SHA-256** contra o que foi validado e só então
   cria `render-recebidos\<2>\<sha256>\<nome>` com `link` (falha se já existir): nunca sobrescreve;
 - se o destino já existe com o mesmo hash, só registra; com hash diferente, recusa (`409 conflito`) e não toca em nada;
