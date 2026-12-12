@@ -30,7 +30,7 @@ Entregáveis (`DOCS`, `CAPA`, `RENDER`) ficam separados da evidência técnica (
 Base `/api/morph/arquivos/canais`:
 
 | Rota | Retorno |
-|---|---|
+| --- | --- |
 | `/` | canais com `canal/canal-dna.json` |
 | `/:canal/episodios` | episódios por ID (legado e canônico sem duplicar) e problemas |
 | `/:canal/episodios/:id` | manifesto normalizado e mapa de caminhos (classe entregável/evidência/canal) |
