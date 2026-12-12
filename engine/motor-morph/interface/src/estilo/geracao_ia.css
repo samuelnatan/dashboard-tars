@@ -1,0 +1,11 @@
+.gi-campo { display: grid; gap: 4px; min-width: 0; }
+.gi-linha { align-items: end; flex-wrap: wrap; }
+.gi-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; padding: 4px 0; }
+.gi-item { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.gi-midia { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 10px; background: rgba(128, 128, 128, 0.12); }
+.gi-sem { display: grid; place-items: center; font-size: 0.85rem; opacity: 0.7; }
+.gi-corpo { display: grid; gap: 6px; min-width: 0; }
+.gi-prompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gi-corta { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gi-quebra { overflow-wrap: anywhere; }
+.gi-item .bt:focus-visible, .gi-campo .campo:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

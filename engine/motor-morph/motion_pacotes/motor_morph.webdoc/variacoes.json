@@ -1,0 +1,30 @@
+{
+  "cenas": [
+    {
+      "nome": "titulo_v2",
+      "base": "titulo",
+      "arquivo": "variacoes/titulo_v2.html",
+      "ideia": "Título centralizado em palavras cobertas por tarjas de censura que levantam em sequência, entre dois fios verde-água, com marca-texto âmbar na palavra mais longa e subtítulo datilografado em Courier verde-água, com deriva vertical.",
+      "criada": "2026-11-10",
+      "projeto": "20261110-202253-teste-beta-01-longo-acao-coracao-aspas-b"
+    },
+    {
+      "nome": "titulo_v3",
+      "base": "titulo",
+      "arquivo": "variacoes/titulo_v3.html",
+      "ideia": "Palavras empilhadas e alinhadas à esquerda ao longo de uma régua verde-água que se traça na vertical, entrando em foco com stagger, com a palavra mais longa circulada a caneta âmbar, subtítulo em Georgia itálico e deriva lateral lenta.",
+      "criada": "2026-11-10",
+      "projeto": "20261110-202253-teste-beta-01-longo-acao-coracao-aspas-b"
+    }
+  ],
+  "uso": [
+    "rotulo",
+    "titulo",
+    "titulo_v2",
+    "titulo_v3",
+    "rotulo",
+    "titulo",
+    "titulo_v2",
+    "titulo_v3"
+  ]
+}

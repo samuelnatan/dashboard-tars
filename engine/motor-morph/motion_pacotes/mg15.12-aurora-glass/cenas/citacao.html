@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden;width:100vw;height:100vh}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Citação: a conversa do original. Cartão de voz "ouvindo" (orbe vivo + forma de onda) e cartão principal com o
+// autor no cabeçalho, os três pontos de "digitando" e a frase chegando palavra por palavra (opacidade + 8 px).
+import * as A from '/mg15.12-aurora-glass/assets/aurora.js';
+const { U, W, H, DUR } = A, V = PX.vertical;
+const texto = PX.t('texto', ''), autor = PX.t('autor', '');
+const wA = Math.min(1000 * U, W * 0.88), P0 = 50 * U;
+const mc = document.createElement('canvas').getContext('2d');
+const fit = A.caber(mc, '“' + texto + '”', 400, (V ? 50 : 46) * U, wA - 2 * P0, 4, A.FONT_UI, 18);
+const LH = fit.tam * 1.42;
+const hA = 120 * U + fit.linhas.length * LH + P0 * 0.9;
+const fitA = A.caber(mc, autor, 600, 26 * U, wA - 2 * P0 - 60 * U, 1);
+const T_TYP = 0.7, T_TXT = 1.25, nPal = fit.linhas.join(' ').split(' ').length, passo = Math.min(0.07, (DUR - 2.6) / nPal);
+
+A.cartao({ w: wA, h: hA, r: 42 * U, pos: [V ? W * 0.5 : W * 0.55, V ? H * 0.39 : H * 0.47, 0], rot: [2, 6.5], tin: 0, catch: true,
+  drift: [920 * U, -30 * U, -560 * U], prot: [2, -16], onda: 3.2,
+  desenhar(g, t, c) {
+    const hr = A.riseA(t, 0.35, 0.9);
+    g.globalAlpha = hr.a; g.textBaseline = 'alphabetic';
+    A.orb(g, P0 + 16 * U, P0 + 16 * U + hr.dy, 16 * U);
+    A.font(g, 600, fitA.tam); g.fillStyle = A.WHITE(0.95); g.fillText(fitA.linhas[0], P0 + 46 * U, P0 + 25 * U + hr.dy);
+    g.globalAlpha = 1;
+    // "digitando": três pontos pulsando antes da frase
+    const ty = A.inv(T_TYP, T_TYP + 0.3, t) * (1 - A.inv(T_TXT - 0.1, T_TXT + 0.2, t));
+    if (ty > 0.001) {
+      g.globalAlpha = A.eSine(ty);
+      A.rr(g, P0, 104 * U, 80 * U, 42 * U, 21 * U); g.fillStyle = A.WHITE(0.12); g.fill();
+      for (let i = 0; i < 3; i++) { const ph = 0.5 + 0.5 * Math.sin(t * 7.5 - i * 0.9); g.fillStyle = A.WHITE(0.35 + 0.5 * ph); g.beginPath(); g.arc(P0 + 23 * U + i * 17 * U, 125 * U - 2 * U * ph, 4.2 * U, 0, Math.PI * 2); g.fill(); }
+      g.globalAlpha = 1;
+    }
+    A.font(g, 400, fit.tam); g.letterSpacing = `${-0.01 * fit.tam}px`;
+    A.fluxo(g, fit.linhas, P0, 120 * U + fit.tam, LH, t, T_TXT, passo, A.WHITE(0.97));
+    g.letterSpacing = '0px';
+  } });
+A.cartao({ w: 420 * U, h: 200 * U, r: 38 * U, pos: [V ? W * 0.30 : W * 0.22, V ? H * (0.39) - hA / 2 - 90 * U : H * 0.47 - hA / 2 - 40 * U, 230 * U], rot: [4, -10], tin: 0.15, ph: 1.7,
+  drift: [-640 * U, -400 * U, -520 * U], prot: [-8, 14],
+  desenhar(g, t, c) {
+    g.globalAlpha = A.riseA(t, c.tin + 0.35, 0.9).a;
+    const on = A.seg(t, 0.45, 1.2) * (1 - 0.6 * A.seg(t, T_TXT + nPal * passo, T_TXT + nPal * passo + 0.8));
+    A.ondas(g, 30 * U, c.w - 30 * U, c.w * 0.42, c.h * 0.5, 90 * U, t, on, 6 * U, 11.5 * U);
+    A.orbVivo(g, c.w * 0.42, c.h * 0.5, 20 * U, A.seg(t, 0.45, 1.2), A.envAt(t));
+  } });
+await A.iniciar();
+</script></body></html>

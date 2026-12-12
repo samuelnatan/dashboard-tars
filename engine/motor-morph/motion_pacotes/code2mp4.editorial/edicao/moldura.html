@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Editorial (laço de 2 s, página parada): a foto vira uma ilustração de página de revista. Só a margem é
+// desenhada (o miolo fica vazio): cabeçalho corrido com fio duplo e a marca ferrugem, fios verticais de coluna dos dois lados,
+// legenda "Fig. 1" em itálico embaixo e o fólio. Fios de 1 px, sem sombra. Ferrugem só 2 vezes.
+// Origem: code2mp4 · motion-systems/editorial (revista de domingo, Playfair + Source Serif + mono).
+const W = PX.W, H = PX.H, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.2 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const E = 0.76, cw = Math.floor(W * E / 2) * 2, ch = Math.floor(H * E / 2) * 2, bw = Math.floor(W * 0.002);
+const x0 = (W - cw) / 2 - bw, x1 = (W + cw) / 2 + bw, y0 = (H - ch) / 2 - bw, y1 = (H + ch) / 2 + bw;
+const INK = "#1B1B1B", RUST = "#C44F34", RAIZ = "/code2mp4.editorial/assets/";
+const fio = (xa, ya, xb, yb, cor, a = 1, l = 1.4 * u) => { g.strokeStyle = cor; g.globalAlpha = a; g.lineWidth = l; g.beginPath(); g.moveTo(xa, ya); g.lineTo(xb, yb); g.stroke(); g.globalAlpha = 1; };
+window.DEMO = { duration: PX.dur };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  // cabeçalho corrido: fio duplo e a marca ferrugem
+  const ya = y0 - 26 * u;
+  fio(x0, ya, x1, ya, INK); fio(x0, ya + 5 * u, x1, ya + 5 * u, INK, 0.7, 1 * u);
+  g.fillStyle = RUST; g.fillRect(x0, ya - 4 * u, 56 * u, 4 * u);
+  g.fillStyle = INK; g.globalAlpha = 0.82; g.textBaseline = "alphabetic"; g.font = `400 ${Math.round(15 * u)}px EdMono`; g.letterSpacing = `${2.6 * u}px`;
+  g.textAlign = "left"; g.fillText("REPORTAGEM ESPECIAL", x0, ya - 16 * u);
+  g.textAlign = "right"; g.fillText("Nº 14  ·  OUTUBRO", x1, ya - 16 * u);
+  g.globalAlpha = 1; g.letterSpacing = "0px";
+  // fios de coluna
+  fio(x0 - 20 * u, y0, x0 - 20 * u, y1, INK, 0.35, 1 * u); fio(x1 + 20 * u, y0, x1 + 20 * u, y1, INK, 0.35, 1 * u);
+  // legenda da figura e fólio
+  const yb = y1 + 34 * u;
+  g.textAlign = "left"; g.font = `italic 400 ${Math.round(22 * u)}px EdSerifI`; g.fillStyle = RUST; g.fillText("Fig. 1", x0, yb);
+  g.font = `italic 400 ${Math.round(20 * u)}px EdSerifI`; g.fillStyle = INK; g.globalAlpha = 0.75; g.fillText("— imagem de arquivo", x0 + 64 * u, yb); g.globalAlpha = 1;
+  fio(x0, yb + 14 * u, x1, yb + 14 * u, INK, 0.5, 1 * u);
+  g.textAlign = "center"; g.font = `400 ${Math.round(15 * u)}px EdMono`; g.fillStyle = INK; g.globalAlpha = 0.7; g.letterSpacing = `${2 * u}px`;
+  g.fillText("— 24 —", W / 2, Math.min(H - 22 * u, yb + 52 * u)); g.globalAlpha = 1;
+};
+(async () => {
+  for (const [n, f] of [["EdMono", "JetBrainsMono-400.ttf"], ["EdSerifI", "SourceSerif4-400i.ttf"]]) {
+    const ff = new FontFace(n, `url(${RAIZ}${f})`); await ff.load(); document.fonts.add(ff);
+  }
+  window.__ready = true;
+})();
+</script></body></html>

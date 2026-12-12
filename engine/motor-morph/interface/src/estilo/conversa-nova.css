@@ -1,0 +1,68 @@
+/* MOTOR MORPH · conversa-nova.css: peças da conversa e do Procurar que o protótipo não desenhou */
+
+/* o ponto de novidade fica parado: nada pisca sozinho na interface nova */
+.conversa-botao .conversa-novidade { animation: none; }
+
+.cv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* escolha do vídeo no cabeçalho da conversa */
+.conversa-escolha { display: block; min-width: 0; }
+.conversa-escolha select {
+  max-width: 100%; height: 22px; padding: 0 4px 0 0;
+  border: 0; border-radius: 6px; background: transparent;
+  color: var(--texto-2); font-size: 12px; cursor: pointer;
+}
+.conversa-escolha select:hover { color: var(--texto); }
+.conversa-escolha select:disabled { cursor: not-allowed; opacity: .6; }
+.conversa-escolha option { background: #1e142c; color: var(--texto); }
+
+/* avisos, estado vazio e confirmação em dois toques */
+.cv-alerta {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--e1);
+  padding: 12px 14px; border-radius: 12px;
+  border: 1px solid rgba(255, 143, 107, .32); background: rgba(255, 143, 107, .08);
+  color: var(--texto); font-size: 13px;
+}
+.msg-motor_morph .msg-bolha.cv-erro { border-color: rgba(255, 143, 107, .4); background: rgba(255, 143, 107, .08); }
+.cv-pensando { color: var(--texto-2); font-style: italic; }
+.cv-vazio { padding: var(--e4) var(--e2); }
+.cv-confirma { overflow: hidden; }
+.cv-confirma > p { margin-top: 12px; font-size: 13px; color: var(--texto); }
+.conversa-chips .chip:disabled { opacity: .45; cursor: not-allowed; }
+
+/* anexo dentro do campo */
+.cv-anexo {
+  display: flex; align-items: center; gap: var(--e1); min-width: 0; overflow: hidden;
+  margin: var(--e1) var(--e1) 0; padding: 4px 4px 4px 10px;
+  border-radius: var(--r-pequeno); border: 1px solid var(--borda); background: rgba(255, 255, 255, .03);
+  font-size: 13px; color: var(--texto);
+}
+.cv-anexo-nome { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-anexo small { flex: none; color: var(--texto-3); font-size: 11px; }
+
+/* Procurar */
+.pq { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.pq-campo { position: relative; display: block; }
+.pq-campo .ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--texto-3); pointer-events: none; }
+.pq-campo .campo { padding-left: 36px; }
+.pq-res { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.pq-grupo ul { display: flex; flex-direction: column; gap: 2px; }
+.pq-tit { margin-bottom: 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
+.pq-item { width: 100%; padding: var(--e1) 12px; text-align: left; color: var(--texto); }
+.pq-item .linha-titulo { display: block; font-weight: 500; }
+.pq-item > .texto-p { flex: none; }
+.pq-item:disabled { opacity: .6; cursor: not-allowed; }
+.pq-confirma { padding: 0 12px var(--e1); }
+.pq-confirma .fila { margin-top: var(--e1); }
+.pq-dica { margin-right: auto; align-self: center; }
+
+/* aba Conversa do vídeo: a conversa inteira numa tela, presa ao projeto */
+.cartao.cv-aba { display: flex; flex-direction: column; height: min(72vh, 780px); min-height: 440px; padding: 0; overflow: hidden; }
+.cartao.cv-aba:hover { transform: none; }
+.cv-aba-cab { flex: none; display: flex; flex-direction: column; gap: 12px; padding: var(--e2); border-bottom: 1px solid var(--borda); }
+.cv-aba-cab .chip strong { color: var(--texto); font-weight: 600; }
+.cv-aba-cab .chip .seta { width: 14px; height: 14px; opacity: .7; }
+.cv-aba-cab .chip .ico:first-child { color: var(--lilas); }
+/* a conversa como coluna da tela de edição */
+.cartao.cv-lado .cv-aba-cab { padding: 12px var(--e2); gap: 8px; }
+.cv-lado-titulo { font-size: 14px; font-weight: 600; }

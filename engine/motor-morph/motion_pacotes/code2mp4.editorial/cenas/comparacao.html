@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.editorial/assets/ed.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/SplitText.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.editorial/assets/ed.js"></script>
+<style>
+  /* comparação em página dupla: manchete com fio, duas colunas separadas por fio vertical; em cada uma o nome em
+     itálico, o número em Playfair (A em ardósia, B em ferrugem) e uma barra fina proporcional que corre em expo.out */
+  #t { position: absolute; left: 9%; top: 19%; }
+  html.vertical #t { left: 8%; top: 14%; }
+  #r { position: absolute; left: 9%; }
+  html.vertical #r { left: 8%; }
+  .col { position: absolute; }
+  .col .nm { font-size: calc(var(--u) * 46); white-space: nowrap; }
+  .col .val { white-space: nowrap; font-variant-numeric: lining-nums; margin-top: calc(var(--u) * 10); }
+  .col .barra { height: calc(var(--u) * 12); background: var(--texto); transform-origin: 0 50%; margin-top: calc(var(--u) * 22); }
+  #cb .val { color: var(--acento); }
+  #cb .barra { background: var(--acento); }
+  #div { position: absolute; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="pagina">
+  <div class="titulo" id="t"></div>
+  <div class="fio escuro" id="r"></div>
+  <div class="col" id="ca"><div class="italico nm"></div><div class="titulo val"></div><div class="barra"></div></div>
+  <div id="div"></div>
+  <div class="col" id="cb"><div class="italico nm"></div><div class="titulo val"></div><div class="barra"></div></div>
+</div></div>
+<script>
+ED.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const t = $("t"), larg = W * (V ? 0.84 : 0.8), x0 = W * (V ? 0.08 : 0.09);
+  t.textContent = PX.t("titulo", "");
+  t.style.width = larg + "px";
+  t.style.fontSize = PX.u(V ? 100 : 90) + "px";
+  PX.caber(t, larg, H * (V ? 0.1 : 0.12));
+  const base = t.offsetTop + t.offsetHeight;
+  Object.assign($("r").style, { top: (base + PX.u(26)) + "px", width: larg + "px" });
+  const L = [{ c: $("ca"), nome: PX.t("a", ""), txt: PX.t("valor_a", "") }, { c: $("cb"), nome: PX.t("b", ""), txt: PX.t("valor_b", "") }];
+  L.forEach(x => { x.e = PX.numero(x.txt); x.n = x.e ? x.e.n : 1; });
+  const mx = Math.max(L[0].n, L[1].n, 1e-9), topo = base + PX.u(V ? 80 : 70);
+  const colW = V ? larg : larg / 2 - PX.u(60), dv = $("div");
+  L.forEach((x, i) => {
+    const nm = x.c.querySelector(".nm"), val = x.c.querySelector(".val"), b = x.c.querySelector(".barra");
+    nm.textContent = x.nome; val.textContent = x.txt;
+    PX.caber(nm, colW, PX.u(70), PX.u(18));
+    val.style.fontSize = PX.u(V ? 150 : 170) + "px";
+    PX.caber(val, colW, H * (V ? 0.1 : 0.2));
+    b.style.width = (colW * x.n / mx) + "px";
+    x.c.style.width = colW + "px";
+    if (V) Object.assign(x.c.style, { left: x0 + "px", top: (topo + i * H * 0.2) + "px" });
+    else Object.assign(x.c.style, { left: (x0 + i * (larg / 2 + PX.u(60))) + "px", top: topo + "px" });
+  });
+  if (V) Object.assign(dv.style, { left: x0 + "px", top: (topo + H * 0.2 - PX.u(36)) + "px", width: larg + "px", height: "1px", background: "var(--extra2)" });
+  else Object.assign(dv.style, { left: (x0 + larg / 2) + "px", top: (topo - PX.u(10)) + "px", width: "1px", height: (L[0].c.offsetHeight + PX.u(20)) + "px", background: "var(--extra2)" });
+
+  const tl = gsap.timeline({ paused: true });
+  ED.cabeca(tl, "Comparação", "Nº 05");
+  ED.camera(tl);
+  ED.manchete(tl, ED.linhas(t), 0.1);
+  ED.fio(tl, "#r", 0.4, 0.7);
+  tl.fromTo(dv, V ? { scaleX: 0, transformOrigin: "0 50%" } : { scaleY: 0, transformOrigin: "50% 0" }, V ? { scaleX: 1, duration: 0.6, ease: "power2.out" } : { scaleY: 1, duration: 0.6, ease: "power2.out" }, 0.5);
+  L.forEach((x, i) => {
+    const t0 = 0.55 + i * 0.4;
+    ED.apoio(tl, x.c.querySelector(".nm"), t0);
+    tl.fromTo(x.c.querySelector(".val"), { y: PX.u(50), opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power2.out" }, t0 + 0.1);
+    PX.contar(tl, x.c.querySelector(".val"), x.txt, t0 + 0.1, 1.4, "expo.out");
+    tl.fromTo(x.c.querySelector(".barra"), { scaleX: 0 }, { scaleX: 1, duration: 1.4, ease: "expo.out" }, t0 + 0.3);
+  });
+  ED.fim(tl);
+});
+</script></body></html>

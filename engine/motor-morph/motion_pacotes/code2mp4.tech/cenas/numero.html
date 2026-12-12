@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.tech/assets/tech.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.tech/assets/tech.js"></script>
+<style>
+  #r { position: absolute; font-size: calc(var(--u) * 47); white-space: nowrap; }
+  #r b { font-weight: 500; }
+  #v { position: absolute; font-size: calc(var(--u) * 230); white-space: nowrap; line-height: 1; }
+  #graf { position: absolute; }
+  #graf svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  #eixo { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * -38); display: flex; justify-content: space-between; font-size: calc(var(--u) * 16); }
+  #topo { position: absolute; left: 6%; right: 6%; top: 7%; display: flex; justify-content: space-between; font-size: calc(var(--u) * 20); }
+  #topo .verde::before { content: "● "; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="topo" class="mono cinza"><span class="verde" id="rel"></span><span id="res"></span></div>
+  <div class="mono cinza" id="r"><span class="verde">&gt;</span> <b id="rt"></b></div>
+  <div class="titulo azul" id="v"></div>
+  <div class="painel" id="graf"><div id="eixo" class="mono cinza"></div></div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  T.pronto().then(() => {
+    T.base();
+    const V = PX.vertical, W = PX.W, H = PX.H, x0 = W * (V ? 0.07 : 0.08), larg = W * (V ? 0.86 : 0.84);
+    const valor = String(PX.t("valor", "0")), v = document.getElementById("v"), r = document.getElementById("r"), rt = document.getElementById("rt");
+    v.textContent = valor;
+    rt.textContent = PX.t("rotulo", "");
+    PX.caber(v, larg, H * (V ? 0.1 : 0.24), 24);
+    PX.caber(r, larg, H * 0.08, 12);
+    const yR = H * (V ? 0.13 : 0.17);
+    Object.assign(r.style, { left: x0 + "px", top: yR + "px" });
+    Object.assign(v.style, { left: x0 - v.offsetHeight * 0.03 + "px", top: yR + r.offsetHeight + PX.u(16) + "px" });
+    v.style.width = v.offsetWidth + "px";
+    document.getElementById("res").textContent = `${W}×${H}`;
+    // painel de série: linha com semente que sobe até o valor, área em gradiente, grade e marcador que acompanha a ponta
+    const g = document.getElementById("graf"), gy = v.offsetTop + v.offsetHeight + H * (V ? 0.04 : 0.05), gh = H * (V ? 0.17 : 0.2);
+    Object.assign(g.style, { left: x0 + "px", top: gy + "px", width: larg + "px", height: gh + "px", overflow: "visible" });
+    const NS = "http://www.w3.org/2000/svg", el = (tag, at, pai) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); pai.appendChild(e); return e; };
+    const svg = el("svg", { width: larg, height: gh, viewBox: `0 0 ${larg} ${gh}` }, g);
+    const def = el("defs", {}, svg), lg = el("linearGradient", { id: "area", x1: 0, y1: 0, x2: 0, y2: 1 }, def);
+    el("stop", { offset: 0, "stop-color": T.cor("acento"), "stop-opacity": 0.28 }, lg);
+    el("stop", { offset: 1, "stop-color": T.cor("acento"), "stop-opacity": 0 }, lg);
+    for (let k = 1; k < 4; k++) el("line", { x1: 0, x2: larg, y1: gh * k / 4, y2: gh * k / 4, stroke: T.cor("borda"), "stroke-dasharray": "4 6" }, svg);
+    const rnd = PX.aleatorio(17), N = 48, pts = [];
+    let y = 0.15;
+    for (let i = 0; i < N; i++) { y = Math.min(0.95, Math.max(0.05, y + (rnd() - 0.38) * 0.12)); pts.push([larg * i / (N - 1), gh * (1 - (i === N - 1 ? 0.88 : y))]); }
+    const d = "M" + pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" L");
+    const area = el("path", { d: d + ` L${larg},${gh} L0,${gh} Z`, fill: "url(#area)" }, svg);
+    const linha = el("path", { d, fill: "none", stroke: T.cor("acento"), "stroke-width": Math.max(2, PX.u(3)), "stroke-linejoin": "round" }, svg);
+    const ponta = el("circle", { r: PX.u(7), fill: T.cor("extra1") }, svg), halo = el("circle", { r: PX.u(7), fill: "none", stroke: T.cor("extra1"), "stroke-width": 2 }, svg);
+    const eixo = document.getElementById("eixo");
+    for (let k = 0; k <= 4; k++) { const s = document.createElement("span"); s.textContent = "t" + String(k * 25).padStart(2, "0"); eixo.appendChild(s); }
+
+    const tl = gsap.timeline({ paused: true });
+    T.deriva(tl);
+    T.dissolver(tl, 0);
+    T.relogio(tl, document.getElementById("rel"));
+    T.entrar(tl, ["#topo"], 0.1);
+    T.linhas(tl, [r], 0.2);
+    tl.fromTo(v, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 0.3);
+    PX.contar(tl, v, valor, 0.3, 1.2, "power2.out");
+    T.linhas(tl, [g], 0.35);
+    const p = { s: 0 }, L = linha.getTotalLength();
+    const seguir = () => {
+      const q = linha.getPointAtLength(L * p.s);
+      for (const c of [ponta, halo]) { c.setAttribute("cx", q.x); c.setAttribute("cy", q.y); }
+      area.style.clipPath = `inset(0 ${(1 - p.s) * 100}% 0 0)`;
+    };
+    seguir();
+    tl.fromTo(linha, { drawSVG: "0%" }, { drawSVG: "100%", duration: 1.2, ease: "power2.out" }, 0.45);
+    tl.to(p, { s: 1, duration: 1.2, ease: "power2.out", onUpdate: seguir }, 0.45);
+    // pulso do marcador (back.out na chegada, depois respira)
+    tl.fromTo(ponta, { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: 0.4, ease: "back.out(1.4)" }, 0.45);
+    for (let k = 0, t0 = 1.6; t0 < PX.dur - 0.6; k++, t0 += 0.9) tl.fromTo(halo, { attr: { r: PX.u(7) }, opacity: 0.9 }, { attr: { r: PX.u(30) }, opacity: 0, duration: 0.85, ease: "power2.out", immediateRender: false }, t0);
+    T.entrar(tl, [eixo], 0.8);
+    tl.to("#graf, #v, #r", { y: -PX.u(6), duration: PX.dur - 1.6, ease: "sine.inOut" }, 1.2);
+    tl.to("#graf, #v, #r, #topo", { opacity: 0, duration: 0.2, ease: "power2.in" }, PX.dur - 0.36);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

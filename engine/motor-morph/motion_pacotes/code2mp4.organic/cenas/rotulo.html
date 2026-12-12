@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.organic/assets/organico.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.organic/assets/organico.js"></script>
+<style>
+  #c { position: absolute; display: flex; align-items: center; gap: calc(var(--u) * 28); padding: calc(var(--u) * 30) calc(var(--u) * 48) calc(var(--u) * 30) calc(var(--u) * 34); overflow: hidden; }
+  #ic { flex: none; overflow: visible; }
+  #t { font-size: calc(var(--u) * 66); white-space: nowrap; line-height: 1.1; }
+  #s { letter-spacing: .06em; font-size: calc(var(--u) * 47); margin-top: calc(var(--u) * 10); }
+  #borda { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  html:not(.alpha) #root { background: var(--fundo1); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="cartao" id="c">
+    <svg id="ic"></svg>
+    <div><div class="titulo" id="t"></div><div class="legenda" id="s"></div></div>
+    <svg id="borda"></svg>
+  </div>
+</div>
+<script>
+  PX.cores();
+  G.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const c = document.getElementById("c"), t = document.getElementById("t"), s = document.getElementById("s");
+    G.palavras(t, PX.t("titulo", ""), 9999);   // sem itálico: o nome fica inteiro em pé
+    s.textContent = PX.t("subtitulo", "");
+    if (!s.textContent) s.style.display = "none";
+    const larg = W * (V ? 0.86 : 0.6) - PX.u(190);
+    PX.caber(t, larg, H * 0.09, 18);
+    PX.caber(s, larg, H * 0.08, 11);
+    // ícone: raminho com duas folhas (desenhado na hora)
+    const ic = document.getElementById("ic"), L = PX.u(46);
+    ic.setAttribute("width", L * 1.4); ic.setAttribute("height", L * 1.6);
+    const haste = G.el("path", { d: `M${L * 0.7},${L * 1.55} Q${L * 0.62},${L * 0.8} ${L * 0.78},${L * 0.12}`, fill: "none", stroke: G.cor("acento"), "stroke-width": Math.max(1.5, PX.u(2.6)), "stroke-linecap": "round" }, ic);
+    const f1 = G.folha(ic, L * 0.68, L * 0.95, L * 0.7, -150), f2 = G.folha(ic, L * 0.72, L * 0.62, L * 0.62, -40);
+    c.style.left = W * 0.07 + "px";
+    c.style.top = H * (V ? 0.6 : 0.74) - c.offsetHeight + "px";
+    const w = c.offsetWidth, h = c.offsetHeight;
+    // abertura em diagonal (baixo-esquerda → cima-direita, 45°) com a borda de ouro na frente
+    const borda = document.getElementById("borda");
+    borda.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const ouro = G.el("line", { stroke: G.cor("extra1"), "stroke-width": Math.max(2, PX.u(4)), "stroke-linecap": "round" }, borda);
+    const p = { s: 0 };
+    const abrir = () => {
+      const S = p.s * (w + h);
+      c.style.clipPath = `polygon(0px ${h}px, ${S}px ${h}px, ${S - h}px 0px, 0px 0px)`;
+      ouro.setAttribute("x1", S); ouro.setAttribute("y1", h); ouro.setAttribute("x2", S - h); ouro.setAttribute("y2", 0);
+    };
+    abrir();
+
+    const tl = gsap.timeline({ paused: true });
+    tl.to(p, { s: 1.02, duration: 0.9, ease: "power2.out", onUpdate: abrir }, 0.05);
+    tl.to(ouro, { opacity: 0, duration: 0.5, ease: "sine.inOut" }, 0.85);
+    G.abrirFolhas(tl, [f1, f2], 0.45, 0.2);
+    tl.fromTo(haste, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "sine.inOut" }, 0.3);
+    G.entrar(tl, t.querySelectorAll(".palavra"), 0.35, 0.08, 14);
+    tl.fromTo(s, { opacity: 0, x: -PX.u(6) }, { opacity: 1, x: 0, duration: 0.5, ease: "power2.out" }, 0.8);
+    tl.to(c, { y: -PX.u(6), duration: PX.dur - 1.2, ease: "sine.inOut" }, 0.9);   // flutua, como folha no ar
+    tl.to([f1, f2], { rotation: 8, duration: Math.max(0.5, (PX.dur - 1.9) / 2), ease: "sine.inOut", yoyo: true, repeat: 1 }, 1.4);
+    G.sair(tl, "#c");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

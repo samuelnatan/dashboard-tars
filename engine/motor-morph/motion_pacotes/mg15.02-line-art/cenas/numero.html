@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Número: uma linha só. Ela corre no horizonte, sobe e desenha um anel (a caneta desacelera na curva); quando o anel
+// fecha, ele incha em moeda de ouro (borda derretida, chanfro, clarão, eco). A linha volta ao horizonte e segue; do
+// horizonte nascem as canetas que escrevem o número em contorno, que depois vira ouro. Rótulo espaçado com fios.
+import * as L from '/mg15.02-line-art/assets/linha.js';
+const { W, H, V, U, ctx, clamp, smooth } = L;
+
+L.iniciar(() => {
+  const valor = PX.t('valor', ''), rot = PX.t('rotulo', '');
+  const R = V ? H * 0.105 : H * 0.17, cx = V ? W * 0.5 : W * 0.2, cy = V ? H * 0.19 : H * 0.42, hy = V ? H * 0.355 : H * 0.7;
+  const fb = cy + R;
+  const pen = L.caneta([
+    { n: 'entra', a: 0.2, d: `M${-60 * U},${hy} L${cx - R * 1.9},${hy}` },
+    { n: 'sobe', a: 0.3, d: `C${cx - R * 1.1},${hy} ${cx - R * 0.6},${fb} ${cx},${fb}` },
+    { n: 'anel', a: 0, d: `A${R},${R} 0 1 1 ${cx},${cy - R} A${R},${R} 0 1 1 ${cx},${fb}` },
+    { n: 'desce', a: 0.3, d: `C${cx + R * 0.6},${fb} ${cx + R * 1.1},${hy} ${cx + R * 1.9},${hy}` },
+    { n: 'horizonte', a: 0.12, d: `L${W + 60 * U},${hy}` },
+  ], { chaves: [[0, 0], [0.45, 'sobe'], [1.35, 'anel>'], [1.5, 'anel>'], [2.6, 1]] });
+  const tMoeda = 1.36;
+  const nx = V ? W / 2 : W * 0.43, ny = V ? H * 0.485 : H * 0.53;
+  const T = L.tituloContorno(valor, { cx: nx, y: ny, size: (V ? 260 : 330) * U, maxW: V ? W * 0.88 : W * 0.52, linhas: 1, alinhar: V ? 'meio' : 'esq', track: 0.02 });
+  const tTr = 1.05, vel = 1300 * U, stag = clamp(0.8 / T.nG, 0.03, 0.08), tFill = L.fimTraco(T, tTr, stag, vel) + 0.05;
+  const fr = rot ? L.caber(rot.toUpperCase(), { peso: 500, size: (V ? 52 : 50) * U, maxW: V ? W * 0.86 : W * 0.52, linhas: 2, track: 0.24, lh: 1.5 }) : null;
+  const ry = ny + T.size * 0.24 + (fr ? fr.s * 1.2 : 0);
+
+  return (t) => {
+    const c = L.seguir(pen, Math.min(t, 2.4), { z0: 1.45, tSolta: [1.25, 2.5], lead: 0.1 });
+    L.fundo(c, t);
+    L.moeda(c, t, { cx, cy, r: R, t0: tMoeda });
+    const lg = L.linhaInicio(); L.aplicar(lg, c);
+    pen.desenhar(lg, t, c);
+    const pontas = L.tracar(lg, T, t, c, { t0: tTr, stag, vel, larg: 0.8 });
+    L.linhaCompor();
+    const fa = smooth(tFill, tFill + 0.5, t);
+    if (fa > 0) { ctx.save(); L.aplicar(ctx, c); L.preencher(ctx, T, 0.95 * fa); ctx.restore();
+      const b = 0.4 * Math.exp(-(((t - tFill - 0.1) / 0.18) ** 2)); if (b > 0.01) { ctx.save(); L.aplicar(ctx, c); ctx.globalCompositeOperation = 'screen'; ctx.filter = `blur(${24 * U * c.z}px)`; L.preencher(ctx, T, b); ctx.restore(); } }
+    L.ponta(c, pen.ponta(t), pen.ponta(t - 1 / 120), { vis: 1 - smooth(2.5, 2.9, t), t, extra: Math.exp(-(((t - tMoeda) / 0.06) ** 2)) });
+    for (const p of pontas) L.ponta(c, p, p, { vis: 0.7, t });
+    if (fr) { ctx.save(); L.aplicar(ctx, c);
+      L.letreiro(ctx, fr, { x: V ? W / 2 : nx, y: ry, alinhar: V ? 'meio' : 'esq', t0: tFill + 0.15, t, stag: 0.025, dur: 0.9 });
+      if (V) L.fios(ctx, c, { cx: W / 2, y: ry - fr.s * 0.33, meio: fr.larg / 2 + fr.s, comp: 40 * U, t0: tFill + 0.6, t1: tFill + 1.2, t });
+      ctx.restore(); }
+    L.acabamento(t);
+  };
+});
+</script></body></html>

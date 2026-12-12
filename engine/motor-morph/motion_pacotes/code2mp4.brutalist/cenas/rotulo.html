@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.brutalist/assets/brut.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.brutalist/assets/brut.js"></script>
+<style>
+  /* sobre a filmagem: laje preta com o nome em grotesca 900, aba vermelha de perigo, caixa mono deslocada para a direita;
+     entra em chicote (0,15 s, ease none), desregistra a chapa vermelha uma vez e sai em corte seco */
+  #r { position: absolute; left: 5%; bottom: 25%; }
+  html.vertical #r { bottom: 39%; }
+  #lt { display: flex; align-items: stretch; }
+  #aba { width: calc(var(--u) * 34); flex: none; }
+  #t { padding: .1em .28em .06em .22em; white-space: nowrap; }
+  #sb { display: inline-block; margin: 0 0 0 calc(var(--u) * 74); padding: calc(var(--u) * 10) calc(var(--u) * 18); font-size: calc(var(--u) * 50);
+    white-space: nowrap; border-top-width: 0; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="palco">
+  <div id="r">
+    <div id="lt"><div class="vermelho" id="aba"></div><div class="laje grot" id="t"></div></div>
+    <div class="caixa mono" id="sb"><span id="s"></span><span class="cursor" id="cur"></span></div>
+  </div>
+</div></div>
+<script>
+BR.pronto(() => {
+  const V = PX.vertical, W = PX.W;
+  const t = document.getElementById("t"), s = document.getElementById("s"), sb = document.getElementById("sb");
+  t.textContent = PX.t("titulo", "");
+  s.textContent = PX.t("subtitulo", "");
+  if (!s.textContent) sb.style.display = "none";
+  t.style.fontSize = PX.u(V ? 96 : 92) + "px";
+  PX.caber(t, W * (V ? 0.8 : 0.6), PX.u(V ? 150 : 130));
+  PX.caber(sb, W * (V ? 0.78 : 0.56), PX.u(80), PX.u(20));
+  gsap.set([sb, "#aba"], { autoAlpha: 0 });
+
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo("#lt", { x: -W }, { x: 0, duration: 0.15, ease: "none" }, 0.04);          // chicote
+  tl.set("#aba", { autoAlpha: 1 }, 0.24);
+  BR.registro(tl, t, 0.3);
+  tl.set(sb, { autoAlpha: 1 }, 0.42);
+  BR.cursor(tl, "#cur", BR.digitar(tl, s, 0.42, 0.03));
+  tl.to("#r", { x: PX.u(16), duration: PX.dur - 0.9, ease: "none" }, 0.5);
+  tl.set("#aba", { scaleY: 1.5, transformOrigin: "50% 0" }, PX.dur * 0.6);
+  BR.fim(tl);
+});
+</script></body></html>

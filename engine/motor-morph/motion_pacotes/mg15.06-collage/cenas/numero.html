@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Número: página vermelha riso; uma tira rasgada da "foto do abismo" é batida e o batiscafo recortado desce por um
+// cabo em paradas de stop-motion; o número em Anton conta em degraus de 12 qps sobre papel creme rasgado, a faixa
+// preta traz o rótulo, a tesoura dá um corte e a mão-indicador aponta o valor. Tudo ferve a 6 qps.
+import * as C from '/mg15.06-collage/assets/colagem.js';
+const { W, H, V, S } = C;
+const X = await C.iniciar();
+const valor = PX.t('valor', ''), rotulo = PX.t('rotulo', ''), num = PX.numero(valor);
+const bat = C.batiscafo();
+const L = V ? { foto: [0.5, 0.21, 0.94, 0.34], bat: [0.5, 0.23], val: [0.5, 0.46, 0.92, 0.13, -3], fx: [0.5, 0.585, -4] }
+              : { foto: [0.79, 0.47, 0.36, 0.86], bat: [0.79, 0.55], val: [0.37, 0.4, 0.64, 0.3, -3], fx: [0.37, 0.64, -4] };
+const foto = C.fotoAbismo(Math.round(L.foto[2] * W), Math.round(L.foto[3] * H), 5);
+const T = { foto: 0.25, news: 0.4, bat: 0.6, val: 1.0, faixa: 2.1, tes: 2.9, mao: 3.2 };
+const vfs = C.caberFonte(valor, 'Anton', 400, (V ? 230 : 300) * S, L.val[2] * W * 0.84, 4), lfs = C.caberFonte(rotulo.toUpperCase(), 'Bebas', 400, (V ? 66 : 78) * S, (V ? 0.86 : 0.6) * W, 3);
+C.rodar((c, t) => {
+  c.save(); C.rostrum(c, t, { socos: [T.val], zoom: 0.03 });
+  C.pagina(c, C.I.red);
+  const sn = C.slap(t, T.news, 2); if (sn) C.piece(c, C.I.news_a, V ? W * 0.2 : W * 0.12, V ? H * 0.82 : H * 0.84, { rot: -4 * C.DEG, s: sn.s * S * 0.8, lift: sn.lift, id: 6, t, ...C.boil(sn.k < 2) });
+  const sf = C.slap(t, T.foto); if (sf) { C.piece(c, foto, L.foto[0] * W, L.foto[1] * H, { rot: 1.5 * C.DEG, s: sf.s, lift: sf.lift, id: 11, t, ...C.boil(sf.k < 2) }); if (sf.k >= 1) C.tape(c, C.I.tapeK, L.foto[0] * W, L.foto[1] * H - L.foto[3] * H * 0.5, 190 * S, 0.06, 4, t); }
+  // batiscafo desce pelo cabo em paradas (stop-motion: posição só muda a cada 2 passos)
+  const kb = C.ks(t, T.bat);
+  if (kb >= 0) {
+    const steps = Math.min(Math.floor(kb / 2), 9), u = 1 - Math.pow(0.72, steps), y0 = -0.2 * H, y1 = L.bat[1] * H;
+    const by = C.lerp(y0, y1, u) + (Math.floor(t * 6) % 2 ? 2 : -2) * S, bx = L.bat[0] * W;
+    c.save(); c.strokeStyle = '#16130F'; c.lineWidth = 3 * S; c.setLineDash([10 * S, 7 * S]); c.beginPath(); c.moveTo(bx + 10 * S, -10); c.lineTo(bx + 10 * S, by - 150 * S * (V ? 0.6 : 0.7)); c.stroke(); c.restore();
+    C.piece(c, bat, bx, by, { s: (V ? 0.62 : 0.7) * S, rot: (Math.floor(t * 6) % 2 ? 1 : -1) * 1.2 * C.DEG, lift: 0.3, id: 31, t, ...C.boil(steps < 9) });
+  }
+  // o número: papel creme rasgado + contagem em degraus de 12 qps
+  const sv = C.slap(t, T.val, 3);
+  if (sv) {
+    const [jx, jy, jr] = C.jit(52, t, sv.k < 2 ? 2 : 1.1, sv.k < 2 ? 12 : 6);
+    c.save(); c.translate(L.val[0] * W + jx + 30 * S * sv.lift, L.val[1] * H + jy - 40 * S * sv.lift); c.rotate(L.val[4] * C.DEG + jr); c.scale(sv.s, sv.s);
+    C.tornStrip(c, L.val[2] * W, vfs * 1.35, 53, 16); C.shadow(c, sv.lift); c.fillStyle = '#EFE8DA'; c.fill(); C.noShadow(c);
+    const u = C.eOut(C.Q(t) - T.val) ; const k = Math.min(1, Math.max(0, (C.Q(t) - T.val) / 1.2));
+    const txt = num ? PX.formatar(num.n * C.eOut(k), num) : valor;
+    c.fillStyle = '#16130F'; c.font = `400 ${vfs}px "Anton"`; c.letterSpacing = 4 * S + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 0, vfs * 0.06);
+    c.restore(); C.noShadow(c);
+    C.flecks(c, [[L.val[0] * W - L.val[2] * W * 0.45, L.val[1] * H, -1, 0.2], [L.val[0] * W + L.val[2] * W * 0.45, L.val[1] * H, 1, -0.2]], sv.k, 80, 8);
+    if (sv.k >= 2) C.tape(c, C.I.tapeW, L.val[0] * W - L.val[2] * W * 0.42, L.val[1] * H - vfs * 0.62, 150 * S, -0.5, 61, t);
+  }
+  C.faixa(c, t, T.faixa, { x: L.fx[0] * W, y: L.fx[1] * H, rot: L.fx[2], w: (V ? 1.25 : 0.9) * W, h: lfs * 1.5, fs: lfs, fonte: 'Bebas', ls: 3, texto: rotulo.toUpperCase(), tx: -(V ? W * 0.43 : W * 0.3), seed: 21 });
+  // tesoura: corta a ponta do papel do número
+  const kt = C.ks(t, T.tes);
+  if (kt >= 0 && kt < 10) { const open = [0.02, 0.4, 0.02, 0.4, 0.3][Math.min(kt, 4)], x0 = L.val[0] * W + L.val[2] * W * 0.42, y0 = L.val[1] * H + vfs * 0.62; C.scissors(c, x0 + Math.min(kt, 4) * 14 * S + Math.max(0, kt - 4) * 60 * S, y0 - Math.max(0, kt - 4) * 40 * S, -0.5, open, 0.75); C.flecks(c, [[x0, y0, 1, 1]], kt % 2, 97, 4); }
+  const km = C.ks(t, T.mao);
+  if (km >= -2) {
+    const p = [[-520, 30], [-170, 10], [-30, 0], [0, 0]][Math.max(0, Math.min(3, km + 2))], poke = km === 3 || km === 7 ? 18 : 0;
+    const MT = [(654 + C.I.maniR.pad) / C.I.maniR.width, (71 + C.I.maniR.pad) / C.I.maniR.height];
+    C.piece(c, C.I.maniR, L.val[0] * W - L.val[2] * W * 0.5 + (p[0] + poke - 10) * S, L.val[1] * H + vfs * 0.15 + p[1] * S, { ax: MT[0], ay: MT[1], rot: -0.04, s: (V ? 0.5 : 0.6) * S, lift: km < 1 ? 0.5 : 0, id: 14, t, ...C.boil(km < 1) });
+  }
+  c.restore();
+});
+</script></body></html>

@@ -1,0 +1,244 @@
+{
+ "id": "code2mp4.warm-soft",
+ "nome": "Quente e suave",
+ "origem": "code2mp4/code2mp4 · motion-systems/warm-soft (Warm & Soft)",
+ "licenca": "Apache-2.0",
+ "tecnica": "creme quente com luzes desfocadas (terracota, sálvia, pêssego) que respiram 1→1,04 e uma varredura de luz quente na entrada; cartões brancos de cantos generosos, pílulas e círculos com sombra macia em duas camadas; Quicksand arredondada em marrom quente; tudo chega por desfoque 6 px + escala 0,98→1 e sobe com mola gentil back.out(1.2), bolhas e ícones estalam com elastic.out(1, 0.4) e o número dá um pulinho 1→1,05→1; anéis e trilhas de ponta redonda, caminho de bolinhas com um viajante terracota; terracota no máximo duas vezes por cena, nada de canto vivo nem movimento lateral brusco",
+ "relogio": "gsap",
+ "vitrine": "lista",
+ "cenas": [
+  {
+   "nome": "titulo",
+   "arquivo": "cenas/titulo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "titulo"
+   ],
+   "quando": "abertura de bloco ou palavra-chave forte, 1 a 5 palavras, com selinho do subtítulo",
+   "campos": {
+    "titulo": "1 a 5 palavras (até 26 letras)",
+    "subtitulo": "complemento curto em pílula (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "O FUNDO DO MAR",
+    "subtitulo": "o ponto mais fundo do planeta"
+   }
+  },
+  {
+   "nome": "numero",
+   "arquivo": "cenas/numero.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "um número ou estatística é o centro da fala (cartão com anel de progresso)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 45 letras)"
+   },
+   "exemplo": {
+    "valor": "11.034 m",
+    "rotulo": "profundidade da Fossa das Marianas"
+   }
+  },
+  {
+   "nome": "lista",
+   "arquivo": "cenas/lista.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "lista"
+   ],
+   "quando": "a fala enumera 3 ou 4 coisas: pílulas brancas numeradas que sobem e assentam",
+   "campos": {
+    "titulo": "tema da lista (até 28 letras)",
+    "itens": "3 a 4 itens curtos (até 26 letras cada)"
+   },
+   "exemplo": {
+    "titulo": "Quem vive lá embaixo",
+    "itens": [
+     "Peixes-caracol",
+     "Anfípodes gigantes",
+     "Pepinos-do-mar",
+     "Bactérias"
+    ]
+   }
+  },
+  {
+   "nome": "citacao",
+   "arquivo": "cenas/citacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "citacao"
+   ],
+   "quando": "a fala cita uma frase dita por alguém (balão de fala com avatar de iniciais)",
+   "campos": {
+    "texto": "a frase citada (até 90 letras)",
+    "autor": "quem disse e quando (até 36 letras)"
+   },
+   "exemplo": {
+    "texto": "É como pousar na Lua, só que mais escuro.",
+    "autor": "James Cameron, 2012"
+   }
+  },
+  {
+   "nome": "comparacao",
+   "arquivo": "cenas/comparacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "comparacao"
+   ],
+   "quando": "a fala compara duas coisas com números (A × B): dois cartões com trilhas que enchem",
+   "campos": {
+    "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+    "a": "nome de A (até 22 letras)",
+    "valor_a": "número de A com unidade (até 9 letras)",
+    "b": "nome de B (até 22 letras)",
+    "valor_b": "número de B com unidade (até 9 letras)"
+   },
+   "exemplo": {
+    "titulo": "Altura × profundidade",
+    "a": "Monte Everest",
+    "valor_a": "8.849 m",
+    "b": "Fossa das Marianas",
+    "valor_b": "11.034 m"
+   }
+  },
+  {
+   "nome": "linha_do_tempo",
+   "arquivo": "cenas/linha_do_tempo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "data",
+    "lista"
+   ],
+   "quando": "a fala percorre datas ou etapas em ordem (3 a 4 marcos): caminho de bolinhas com bolhas que estalam",
+   "campos": {
+    "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+    "itens": "3 a 4 marcos [{data: ano ou data curta (até 5 letras), texto: o que aconteceu (até 30 letras)}]"
+   },
+   "exemplo": {
+    "titulo": "Descendo ao fundo",
+    "itens": [
+     {
+      "data": "1875",
+      "texto": "HMS Challenger mede a fossa"
+     },
+     {
+      "data": "1960",
+      "texto": "Trieste chega ao fundo"
+     },
+     {
+      "data": "2012",
+      "texto": "Cameron mergulha sozinho"
+     },
+     {
+      "data": "2019",
+      "texto": "Vescovo desce 5 vezes"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "rotulo",
+   "arquivo": "cenas/rotulo.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "local",
+    "titulo"
+   ],
+   "quando": "nome de lugar, pessoa ou conceito sobre a filmagem (pílula branca com ícone redondo)",
+   "campos": {
+    "titulo": "nome (até 26 letras)",
+    "subtitulo": "complemento (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "Fossa das Marianas",
+    "subtitulo": "Oceano Pacífico"
+   }
+  },
+  {
+   "nome": "destaque",
+   "arquivo": "cenas/destaque.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "número ou dado que salta por cima da filmagem (bolha branca que estala com anel)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 40 letras)"
+   },
+   "exemplo": {
+    "valor": "1.086 bar",
+    "rotulo": "de pressão no fundo"
+   }
+  }
+ ],
+ "edicao": {
+  "movimento": {
+   "tipos": [
+    "mola",
+    "deriva",
+    "mola",
+    "deriva"
+   ],
+   "intensidade": 0.065,
+   "mao": 0.25,
+   "tremor": 0
+  },
+  "cartao": {
+   "escala": 0.8,
+   "borda": 0.014,
+   "cor_borda": "#FFFFFF",
+   "sombra": 0.22,
+   "giro": 2,
+   "entrada": "mola",
+   "fundo": "#FAF7F2",
+   "raio": 40
+  },
+  "cor": {
+   "contraste": 0.95,
+   "saturacao": 1.06,
+   "brilho": 0.035,
+   "balanco": [
+    0.028,
+    0.012,
+    -0.014
+   ],
+   "grao": 0.012,
+   "vinheta": 0.0
+  },
+  "moldura": "edicao/moldura.html",
+  "moldura_s": 2.0,
+  "transicao": {
+   "tipo": [
+    "html",
+    "fusao",
+    "html"
+   ],
+   "dur_s": 0.6,
+   "cor": "#FAF7F2",
+   "html": "edicao/transicao.html"
+  },
+  "legenda": {
+   "estilo": "karaoke",
+   "cor": "#FFF9F0",
+   "destaque": "#F4A27C",
+   "caixa": "#5B3F35",
+   "fonte": "assets/Quicksand-700.ttf"
+  },
+  "ritmo": "suave"
+ }
+}

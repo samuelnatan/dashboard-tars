@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* linha do tempo com câmera que passeia: a caneta traça a linha, a câmera aproximada segue de marco em marco
+     (datas em marca-texto, fato em Archivo) e no fim recua para mostrar o quadro inteiro */
+  #tit { position: absolute; left: 6%; top: 7%; font-size: calc(var(--u) * 52); z-index: 9; }
+  .ev { position: absolute; width: 22%; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .ev .data { font-size: calc(var(--u) * 112); }
+  .ev .fato { font-size: calc(var(--u) * 47); line-height: 1.25; margin-top: calc(var(--u) * 18); letter-spacing: 0.04em; }
+  .ev.baixo { flex-direction: column-reverse; }
+  .ev.baixo .fato { margin: 0 0 calc(var(--u) * 18); }
+  .pino { position: absolute; width: calc(var(--u) * 30); height: calc(var(--u) * 30); border-radius: 50%; background: var(--extra1);
+    border: calc(var(--u) * 5) solid var(--texto); z-index: 3; }
+  html.vertical #tit { left: 7%; top: 6%; }
+  html.vertical .ev { width: 66%; align-items: flex-start; text-align: left; }
+  html.vertical .ev.baixo { flex-direction: column; }
+  html.vertical .ev.baixo .fato { margin: calc(var(--u) * 14) 0 0; }
+  html.vertical .ev .fato { margin-top: calc(var(--u) * 14); font-size: calc(var(--u) * 48); letter-spacing: 0.03em; white-space: nowrap; }
+  html.vertical .ev .data { font-size: calc(var(--u) * 130); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco"></div>
+  <div id="tit" class="manchete"><span class="marca tinta-cheia ferv"></span></div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root);
+  const itens = (Array.isArray(PX.campos.itens) ? PX.campos.itens : []).slice(0, 4).map(x => typeof x === "object" ? x : { data: String(x), texto: "" });
+  if (!itens.length) itens.push({ data: "—", texto: "" });
+  const tit = document.querySelector("#tit .marca");
+  tit.textContent = PX.t("titulo", "");
+  if (!tit.textContent) tit.style.display = "none";
+  PX.caber(tit, PX.W * 0.8, PX.H * 0.07, 16);
+  gsap.set(tit, { skewX: -1.4, rotation: -0.8 });
+  const n = itens.length, V = PX.vertical;
+  // geometria: 16:9 linha horizontal a 50% (marcos alternam em cima/embaixo); 9:16 linha vertical à esquerda
+  const pos = itens.map((_, i) => V ? [PX.W * 0.14, PX.H * (0.19 + (n > 1 ? i * 0.35 / (n - 1) : 0))]
+    : [PX.W * (n > 1 ? 0.16 + i * 0.68 / (n - 1) : 0.5), PX.H * 0.47]);
+  const evs = itens.map((it, i) => {
+    const e = document.createElement("div"); e.className = "ev" + (i % 2 ? " baixo" : "");
+    e.innerHTML = `<div class="data manchete"><span class="marca ferv"></span></div><div class="fato etiqueta ferv"></div>`;
+    e.querySelector(".marca").textContent = it.data; e.querySelector(".fato").textContent = it.texto || "";
+    palco.appendChild(e);
+    const fW = V ? PX.W * 0.72 : PX.W * 0.21;
+    PX.caber(e.querySelector(".marca"), fW, PX.H * (V ? 0.065 : 0.11), 16);
+    PX.caber(e.querySelector(".fato"), fW, PX.H * (V ? 0.045 : 0.2), 12);
+    const r = e.getBoundingClientRect(), [x, y] = pos[i];
+    if (V) { e.style.left = (x + PX.u(70)) + "px"; e.style.top = (y - PX.u(52)) + "px"; }
+    else { e.style.left = (x - r.width / 2) + "px"; e.style.top = (i % 2 ? y + PX.u(40) : y - PX.u(40) - r.height) + "px"; }
+    const p = document.createElement("div"); p.className = "pino ferv"; palco.appendChild(p);
+    p.style.left = (x - PX.u(15)) + "px"; p.style.top = (y - PX.u(15)) + "px";
+    return { e, p };
+  });
+  // a linha da caneta, tremida, de ponta a ponta
+  const svg = VOX.tinta(palco), r = PX.aleatorio(31), pts = [];
+  const ini = V ? [PX.W * 0.14, PX.H * 0.14] : [PX.W * 0.07, PX.H * 0.47], fim = V ? [PX.W * 0.14, PX.H * 0.59] : [PX.W * 0.93, PX.H * 0.47];
+  for (let i = 0; i <= 12; i++) { const t = i / 12, j = (r() - 0.5) * PX.u(8); pts.push(V ? [ini[0] + j, ini[1] + (fim[1] - ini[1]) * t] : [ini[0] + (fim[0] - ini[0]) * t, ini[1] + j]); }
+  const linha = VOX.traco(svg, pts, "var(--texto)", PX.u(6));
+  svg.style.zIndex = 1;
+
+  // tempos: cada marco chega enquanto a câmera está nele; recuo termina antes de 58% da duração
+  const D = PX.dur, ida = Math.max(1.4, D * 0.42), cada = ida / n, chega = i => 0.25 + i * cada;
+  const tl = gsap.timeline({ paused: true });
+  VOX.grao(tl);
+  tl.from(linha, { drawSVG: "0%", duration: ida + 0.3, ease: "none" }, 0.1);
+  evs.forEach(({ e, p }, i) => {
+    tl.from(p, { autoAlpha: 0, scale: 0, duration: 0.25, ease: "back.out(2.4)" }, chega(i));
+    tl.from(e.querySelector(".marca"), { autoAlpha: 0, scaleX: 0, transformOrigin: "left center", duration: 0.3, ease: "power3.out" }, chega(i) + 0.08);
+    tl.from(e.querySelector(".fato"), { autoAlpha: 0, y: PX.u(12), duration: 0.25, ease: "steps(4)" }, chega(i) + 0.22);
+  });
+  // o título (etiqueta do capítulo) só entra quando a câmera recua para o quadro inteiro
+  const recuo = Math.min(D * 0.58 - 0.6, chega(n - 1) + 0.45);
+  tl.from(tit, { autoAlpha: 0, scaleX: 0, transformOrigin: "left center", duration: 0.3, ease: "power3.out" }, recuo + 0.3);
+  tl.to({}, { duration: Math.max(0, D - tl.duration()) });
+  // câmera (contínua): aproximada (1,55×) seguindo cada marco, depois recua para o quadro inteiro e deriva
+  const cam = gsap.timeline({ paused: true }), Z = V ? 1.3 : 1.55;
+  const mira = ([x, y]) => ({ scale: Z, x: PX.W / 2 - (V ? x + PX.W * 0.3 : x) * Z, y: PX.H * (V ? 0.36 : 0.45) - y * Z });
+  const lim = o => ({ ...o, x: Math.min(0, Math.max(PX.W - PX.W * o.scale, o.x)), y: Math.min(0, Math.max(PX.H - PX.H * o.scale, o.y)) });
+  gsap.set(palco, { transformOrigin: "0 0" });
+  cam.set(palco, lim(mira(pos[0])), 0);
+  pos.forEach((p, i) => { if (i) cam.to(palco, { ...lim(mira(p)), duration: cada, ease: "power2.inOut" }, chega(i) - cada * 0.55); });
+  cam.to(palco, { scale: 1, x: 0, y: 0, duration: 0.6, ease: "power3.inOut" }, recuo);
+  cam.to(palco, { scale: 1.03, x: -PX.W * 0.015, y: -PX.H * 0.015, duration: Math.max(0.5, D - cam.duration()), ease: "none" });
+  VOX.filme(tl, cam);
+});
+</script></body></html>

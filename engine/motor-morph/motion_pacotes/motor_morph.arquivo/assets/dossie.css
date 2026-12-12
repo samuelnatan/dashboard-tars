@@ -1,0 +1,24 @@
+/* Dossiê: mesa azul-marinho, folhas de papel quadriculado claro, ouro velho,
+   máquina de escrever, carimbo, polaroids e um livro antigo. Tudo pousa sobre a mesa; nada quica. */
+:root { --fundo1: #16233a; --fundo2: #22355a; --acento: #d9a43b; --texto: #1c1a17; --extra1: #efe6d2; --extra2: #c8452c; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; color: var(--texto); font-family: Georgia, serif; }
+.mesa { position: absolute; inset: 0; background: radial-gradient(ellipse at 45% 40%, var(--fundo2), var(--fundo1) 72%); }
+.mesa::after { content: ""; position: absolute; inset: 0; opacity: .35;
+  background-image: repeating-linear-gradient(115deg, #ffffff05 0 2px, transparent 2px 9px); }
+.folha { position: absolute; background-color: var(--extra1); box-shadow: 0 calc(var(--u) * 22) calc(var(--u) * 50) #00000066;
+  background-image: linear-gradient(#5b6f8f26 1px, transparent 1px), linear-gradient(90deg, #5b6f8f26 1px, transparent 1px);
+  background-size: calc(var(--u) * 34) calc(var(--u) * 34); }
+.maq { font-family: "Courier New", Courier, monospace; font-weight: 700; }
+.serif { font-family: Georgia, serif; font-weight: 700; }
+.ita { font-family: Georgia, serif; font-style: italic; }
+.mao { font-family: "Ink Free", "Segoe Print", cursive; }
+.ouro { color: var(--acento); }
+.carimbo { position: absolute; border: calc(var(--u) * 6) solid #9e2f1c; color: #9e2f1c; padding: .1em .45em;
+  font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .12em; mix-blend-mode: multiply; }
+.polaroid { position: absolute; background: #fbfaf6; padding: calc(var(--u) * 22) calc(var(--u) * 22) calc(var(--u) * 80);
+  box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 40) #00000073; }
+.cursor { display: inline-block; width: .55em; height: 1em; margin-left: .06em; vertical-align: -.12em; background: var(--extra2); }
+svg.traco path { fill: none; stroke: var(--acento); stroke-linecap: round; }

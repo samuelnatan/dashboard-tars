@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.organic/assets/organico.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.organic/assets/organico.js"></script>
+<style>
+  #texto { position: absolute; inset: 0; }
+  #bloco { position: absolute; text-align: center; }
+  #v { font-size: calc(var(--u) * 150); white-space: nowrap; line-height: 1.05; }
+  #v em { font-weight: 400; font-size: 0.55em; margin-left: 0.08em; }
+  #r { font-size: calc(var(--u) * 47); font-style: italic; color: var(--extra2); margin-top: calc(var(--u) * 6); }
+  svg.org path.cel { filter: drop-shadow(0 2px 8px rgba(212,168,83,0.22)); }
+  html:not(.alpha) #root { background: var(--fundo1); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="texto"><div id="bloco"><div class="titulo" id="v"><span id="n"></span><em class="enfase" id="u"></em></div><div class="corpo" id="r"></div></div></div>
+</div>
+<script>
+  PX.cores();
+  G.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H, cx = W * (V ? 0.5 : 0.5), cy = H * (V ? 0.36 : 0.42);
+    const valor = String(PX.t("valor", "0")), e = PX.numero(valor);
+    const n = document.getElementById("n"), u = document.getElementById("u"), r = document.getElementById("r"), bloco = document.getElementById("bloco");
+    n.textContent = e ? PX.formatar(e.n, { ...e, suf: "" }) : valor;
+    u.textContent = e ? e.suf.trim() : "";
+    r.textContent = PX.t("rotulo", "");
+    const larg = W * (V ? 0.7 : 0.4);
+    PX.caber(document.getElementById("v"), larg, H * (V ? 0.08 : 0.15), 24);
+    PX.caber(r, larg, H * 0.08, 12);
+    n.style.display = "inline-block"; n.style.minWidth = n.offsetWidth + "px"; n.style.textAlign = "right";
+    bloco.style.left = cx - bloco.offsetWidth / 2 + "px";
+    bloco.style.top = cy - bloco.offsetHeight / 2 + "px";
+
+    // célula clara que respira em volta do número, com halo dourado suave e duas curvas de nível verdes
+    const svg = G.svg(), root = document.getElementById("root");
+    root.insertBefore(svg, document.getElementById("texto"));
+    const R = Math.max(bloco.offsetWidth * 0.62, bloco.offsetHeight * 0.9), sx = Math.min(1.8, Math.max(1, bloco.offsetWidth / bloco.offsetHeight * 0.55));
+    const cel = G.blob(svg, { cx, cy, r: R / sx * 1.0, fill: "#FFFFFF", opac: 0.94, amp: 0.1, semente: 71, sx });
+    cel.el.classList.add("cel");
+    const formas = [cel,
+      G.blob(svg, { cx, cy, r: R / sx * 1.14, stroke: G.cor("acento"), sw: Math.max(1.5, PX.u(2)), sop: 0.7, amp: 0.1, semente: 71, fase: 0.6, sx }),
+      G.blob(svg, { cx, cy, r: R / sx * 1.26, stroke: "#FFFFFF", sw: Math.max(1, PX.u(1.5)), sop: 0.7, amp: 0.1, semente: 71, fase: 1.2, sx })];
+
+    const tl = gsap.timeline({ paused: true });
+    formas.forEach((f, i) => tl.fromTo(f, { cresce: 0 }, { cresce: 1, duration: 1.4, ease: "power3.out" }, 0.05 + i * 0.12));
+    G.mover(tl, formas);
+    G.entrar(tl, ["#v"], 0.3);
+    if (e) {
+      const o = { x: 0 };
+      n.textContent = PX.formatar(0, { ...e, suf: "" });
+      tl.to(o, { x: e.n, duration: 1.8, ease: "power2.out", onUpdate: () => { n.textContent = PX.formatar(o.x, { ...e, suf: "" }); } }, 0.3);
+    }
+    G.entrar(tl, [r], 0.75, 0, 12);
+    tl.to(bloco, { y: -PX.u(8), duration: PX.dur - 1.2, ease: "sine.inOut" }, 0.9);
+    G.sair(tl, "#texto, svg.org");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

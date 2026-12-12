@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.archive-lighttable/assets/fonts.css">
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#0d0e10}html.alpha,html.alpha body{background:transparent}</style>
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+<script src="/_comum/motor_morph.js"></script>
+</head><body>
+<script type="module">
+// Destaque sobre a filmagem: a leitura. Um anel laranja se fecha em volta de um ponto da imagem, a linha de chamada vai
+// até a placa de leitura, que entra por um wipe: rótulo em cima, o número em mono laranja contando e pousando, e a
+// referência de arquivo embaixo. Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
+import { ov, W, H, V, K, LIM, DUR, t, ORANGE, anel, ponto, linha, placa, texto, caberFonte, quebrar, wipe, F, seg, eio, eo, cena } from '/lemo.archive-lighttable/assets/mesa.js';
+
+const valor = t('valor'), rotulo = t('rotulo'), num = PX.numero(valor);
+let pw, ph, px, py, vs, ls, alvo;
+await cena({
+  cam: () => ({ c: [0, 0], z: 1, th: 0 }),
+  mesa: () => {
+    pw = V ? W * .84 : W * .38; vs = caberFonte(valor, F.mono, 120 * K, pw - 56 * K); ls = quebrar(rotulo, F.sans(42 * K), pw - 56 * K).slice(0, 2);
+    ph = 56 * K + ls.length * 52 * K + vs * 1.05 + 46 * K; px = V ? (W - pw) / 2 : W * .07; py = LIM - ph - 10 * K;
+    alvo = V ? [W * .62, py - 170 * K] : [W * .64, H * .4];
+  },
+  marcas: q => {
+    const sai = seg(q, DUR - .45, DUR - .05); if (sai >= 1) return;
+    ov.save(); ov.globalAlpha = 1 - sai;
+    const r = 46 * K * (1 + .06 * Math.sin(q * 4));
+    anel(alvo, r, eo(seg(q, .1, .5)), 2.6); ponto(alvo, 3.5);
+    const de = [alvo[0] - r * .72, alvo[1] + r * .72], ate = V ? [px + pw * .7, py] : [px + pw, py + ph * .3];
+    linha(de, ate, eo(seg(q, .4, .8)), ORANGE, 2);
+    const k = eo(seg(q, .65, 1.2));
+    if (k > 0) {
+      ov.save(); wipe(px - 4 * K, py - 4 * K, pw + 8 * K, ph + 8 * K, k);
+      placa(px, py, pw, ph, 1.2);
+      ls.forEach((l, i) => texto(l, px + 28 * K, py + 50 * K + i * 52 * K, F.sans(42 * K), 'rgba(250,250,247,0.95)'));
+      const c = eo(seg(q, .8, 2.1));
+      texto(num && c < 1 ? PX.formatar(num.n * c, num) : valor, px + 24 * K, py + 50 * K + ls.length * 52 * K + vs * .92, F.mono(vs), ORANGE);
+      texto('LEITURA · AR-0001', px + 28 * K, py + ph - 18 * K, F.mono4(18 * K), 'rgba(250,250,247,0.6)');
+      ov.restore();
+    }
+    ov.restore();
+  },
+});
+</script></body></html>

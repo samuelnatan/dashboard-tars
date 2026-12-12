@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Citação: as canetas traçam as aspas em contorno e elas viram ouro; a linha única entra pela esquerda, faz o laço e
+// corre como fio sob a frase — a frase (Cormorant itálica) aparece à medida que a ponta passa, linha por linha. O
+// autor entra espaçado, assinado por dois fios com brilho.
+import * as L from '/mg15.02-line-art/assets/linha.js';
+const { W, H, V, U, ctx, clamp, lerp, smooth, inv, easeIO } = L;
+
+L.iniciar(() => {
+  const frase = PX.t('texto', ''), autor = PX.t('autor', '');
+  const ff = L.caber(frase, { peso: 500, it: true, size: (V ? 92 : 116) * U, min: 22 * U, maxW: W * (V ? 0.86 : 0.76), linhas: V ? 6 : 4, lh: 1.18 });
+  const aspY = V ? H * 0.17 : H * 0.27, y0 = aspY + H * (V ? 0.08 : 0.13);
+  const yR = y0 + (ff.linhas.length - 1) * ff.lh + ff.s * 0.45;   // o fio, logo abaixo da última linha
+  const asp = L.contornos('“', { x: W / 2, y: aspY + (V ? 150 : 170) * U, size: (V ? 440 : 520) * U, alinhar: 'meio' });
+  const x0 = W / 2 - Math.max(ff.larg / 2, W * 0.2) - 40 * U, x1 = W / 2 + Math.max(ff.larg / 2, W * 0.2) + 40 * U, r = 22 * U;
+  const pen = L.caneta([
+    { n: 'entra', a: 0.2, d: `M${-60 * U},${yR} L${x0 - 2.5 * r},${yR}` },
+    { n: 'laco', a: 0.3, d: L.laco(x0 - 0.7 * r, yR, r) },
+    { n: 'fio', a: 0.06, d: `L${x1},${yR}` },
+    { n: 'fim', a: 0.3, d: `C${x1 + 30 * U},${yR} ${x1 + 40 * U},${yR - 20 * U} ${x1 + 28 * U},${yR - 30 * U}` },
+  ], { chaves: [[0.35, 0], [0.9, 'laco>'], [2.6, 'fio>'], [2.85, 1]] });
+  const tA = 0.05, velA = 1500 * U, fimA = L.fimTraco(asp, tA, 0, velA);
+  const tFio0 = pen.tempoDe(pen.fim.laco), tFio1 = pen.tempoDe(pen.fim.fio);
+  const fa = autor ? L.caber(autor.toUpperCase(), { peso: 600, size: (V ? 52 : 44) * U, maxW: W * 0.8, linhas: 1, track: 0.3 }) : null;
+
+  return (t) => {
+    const c = { cx: W / 2, cy: H / 2, z: 1.06 - 0.06 * easeIO(inv(0, 3.2, t)) + 0.012 * smooth(3.2, 5, t) };
+    L.fundo(c, t);
+    const lg = L.linhaInicio(); L.aplicar(lg, c);
+    const pontas = L.tracar(lg, asp, t, c, { t0: tA, stag: 0, vel: velA, larg: 0.8 });
+    pen.desenhar(lg, t, c);
+    L.linhaCompor();
+    const af = smooth(fimA, fimA + 0.4, t);
+    if (af > 0) { ctx.save(); L.aplicar(ctx, c); L.preencher(ctx, asp, 0.95 * af); ctx.restore(); }
+    for (const p of pontas) L.ponta(c, p, p, { vis: 0.8, t });
+    L.ponta(c, pen.ponta(t), pen.ponta(t - 1 / 120), { vis: (t > 0.35 ? 1 : 0) * (1 - smooth(2.85, 3.2, t)), t });
+    ctx.save(); L.aplicar(ctx, c);
+    // a frase aparece na passagem da ponta pelo fio
+    const prog = clamp((pen.ponta(t)[0] - x0) / (x1 - x0)) * (t > tFio0 - 0.1 ? 1 : 0);
+    L.revelar(ctx, ff, { x: W / 2, y: y0, prog: Math.min(1, prog * 1.08), alinhar: 'meio' });
+    if (fa) { const ya = yR + H * (V ? 0.055 : 0.09);
+      L.letreiro(ctx, fa, { x: W / 2, y: ya, t0: tFio1 + 0.05, t, stag: 0.025, dur: 0.9 });
+      L.fios(ctx, c, { cx: W / 2, y: ya - fa.s * 0.33, meio: fa.larg / 2 + fa.s, comp: 40 * U, t0: tFio1 + 0.5, t1: tFio1 + 1.1, t }); }
+    ctx.restore();
+    L.acabamento(t);
+  };
+});
+</script></body></html>

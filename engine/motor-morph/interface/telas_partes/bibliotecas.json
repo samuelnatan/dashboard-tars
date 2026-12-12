@@ -1,0 +1,25 @@
+{"tela": "bibliotecas",
+ "rotas": {"/bibliotecas": "src/telas/bibliotecas/Motores.jsx", "/bibliotecas/sons": "src/telas/bibliotecas/Sons.jsx"},
+ "arquivos": [
+  "src/telas/bibliotecas/dados.js",
+  "src/telas/bibliotecas/useTocador.js",
+  "src/telas/bibliotecas/Abas.jsx",
+  "src/telas/bibliotecas/Explica.jsx",
+  "src/telas/bibliotecas/ListaSons.jsx",
+  "src/telas/bibliotecas/Player.jsx",
+  "src/telas/bibliotecas/JanelaSom.jsx",
+  "src/telas/bibliotecas/JanelaUsar.jsx",
+  "src/telas/bibliotecas/Sons.jsx",
+  "src/telas/bibliotecas/Repos.jsx",
+  "src/telas/bibliotecas/Motores.jsx",
+  "src/estilo/bibliotecas.css"
+ ],
+ "funcoes": {
+  "so_biblioteca": "feito",
+  "so_ouvir": "feito",
+  "so_adicionar": "feito",
+  "so_musicas": "feito",
+  "so_musicas_ouvir_todas": "em_breve",
+  "es_repositorios": "feito",
+  "es_estilo_novo_soltando_a_pasta": "ponte"
+ }}

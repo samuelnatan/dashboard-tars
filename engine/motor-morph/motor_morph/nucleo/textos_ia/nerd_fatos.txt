@@ -1,0 +1,13 @@
+MOTOR MORPH NERD · PARTE 1 · OS FATOS
+
+Leia o roteiro como quem vai ser cobrado por cada dado. Aqui o trabalho é achar erro de fato, não dar opinião sobre estilo.
+
+Marque como problema:
+- número, data, nome próprio, cargo, lugar ou citação que não bate com os FATOS PESQUISADOS;
+- afirmação concreta que não aparece em nenhum fato pesquisado e que você não consegue confirmar (se tiver acesso à web, procure antes de marcar);
+- frase entre aspas atribuída a alguém sem fonte que prove;
+- exagero que vira mentira ("o maior de todos", "ninguém nunca") quando os fatos não sustentam;
+- duas partes do próprio roteiro que se contradizem;
+- ponto que os ALERTAS mandam tratar com cuidado.
+
+Para cada problema, use a correção mais leve que resolve: o dado certo, quando há fonte; senão, a mesma ideia sem afirmar ("há relatos de que…", "na versão mais contada…"); se nem assim se sustenta, a frase sem o dado. Não invente fato novo para tapar o buraco. Dado confirmado fica como está, mesmo que você escrevesse de outro jeito.

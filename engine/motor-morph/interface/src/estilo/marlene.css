@@ -1,0 +1,22 @@
+/* Marlene (parceria): copiado do <style> da tela 56 do protótipo aprovado */
+.marlene { min-height: 100%; display: flex; flex-direction: column; min-width: 0; }
+.marlene-centro {
+  margin: auto; width: min(640px, 100%); min-width: 0;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: var(--e5) 0;
+}
+.marlene-ico {
+  position: relative;
+  width: 88px; height: 88px; border-radius: 50%; margin-bottom: var(--e3);
+  display: grid; place-items: center; color: #ffca85;
+  background: radial-gradient(circle at 50% 35%, rgba(239, 170, 69, .18), rgba(239, 170, 69, .06) 70%);
+  border: 1px solid rgba(239, 170, 69, .35);
+  box-shadow: var(--brilho-topo), 0 0 32px rgba(239, 170, 69, .22), 0 0 0 8px rgba(239, 170, 69, .04);
+}
+.marlene-ico .ico { width: 40px; height: 40px; stroke-width: 1.4; }
+.marlene .selo { margin-bottom: var(--e1); }
+.marlene .titulo-cursivo { margin-bottom: var(--e2); }
+.marlene-texto { color: var(--texto-2); font-size: 15px; line-height: 1.7; max-width: 56ch; margin-bottom: var(--e4); }
+.marlene-texto + .marlene-texto { margin-top: calc(var(--e2) - var(--e4)); }  /* o segundo parágrafo fica junto do primeiro */
+.marlene-bt { height: 48px; padding: 0 var(--e4); font-size: 15px; border-radius: 14px; }
+.marlene-nota { margin-top: var(--e2); justify-content: center; }

@@ -1,0 +1,33 @@
+{
+ "tela": "projeto_cenas",
+ "rotas": {
+  "/p/:id/cenas": "src/telas/cenas/Cenas.jsx"
+ },
+ "arquivos": [
+  "src/estilo/cenas.css",
+  "src/telas/cenas/BuscaProjeto.jsx",
+  "src/telas/cenas/CenaLado.jsx",
+  "src/telas/cenas/Cenas.jsx",
+  "src/telas/cenas/Criterios.jsx",
+  "src/telas/cenas/Estimativa.jsx",
+  "src/telas/cenas/ListaCenas.jsx",
+  "src/telas/cenas/Materiais.jsx",
+  "src/telas/cenas/Material.jsx",
+  "src/telas/cenas/MaterialDetalhe.jsx",
+  "src/telas/cenas/ModoBusca.jsx",
+  "src/telas/cenas/Renderizar.jsx",
+  "src/telas/cenas/TrocarMidia.jsx",
+  "src/telas/cenas/dados.js",
+  "src/telas/cenas/pecas.jsx"
+ ],
+ "funcoes": {
+  "pr_buscar_materiais": "feito",
+  "pr_modo_busca": "feito",
+  "pr_criterios_cena": "feito",
+  "pr_previa_cena": "feito",
+  "pr_estimar_creditos": "feito",
+  "pr_trocar_cena": "feito",
+  "pr_mapa": "ponte",
+  "pr_mapa_regiao": "ponte"
+ }
+}

@@ -1,0 +1,23 @@
+/* Vignelli (heygen-com/hyperframes · registry/examples/vignelli): grade de 6 colunas, Helvetica pesada em caixa alta,
+   branco / preto / grafite #1a1a1a e um único vermelho #cc0000. Blocos chapados encostados na borda da tela que entram
+   deslizando exatamente a própria largura (expo.out 0,8 s) e saem em expo.in; cortinas preta e vermelha de tela cheia. */
+:root { --fundo1: #ffffff; --fundo2: #1a1a1a; --acento: #cc0000; --texto: #000000; --extra1: #ffffff; --extra2: #1a1a1a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); color: var(--texto);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; overflow: hidden; }
+.pesado { font-weight: 900; text-transform: uppercase; letter-spacing: -0.02em; line-height: 0.9; }
+.negrito { font-weight: 700; text-transform: uppercase; letter-spacing: 0; line-height: 1.1; }
+.vermelho { color: var(--acento); }
+.chapa { position: absolute; }
+.grafite { background: var(--fundo2); }
+.coluna-vermelha { position: absolute; top: 0; bottom: 0; background: var(--acento); }
+.cortina { position: absolute; inset: 0; background: #1a1a1a; z-index: 90; }
+.cortina.vermelha { background: var(--acento); z-index: 91; }
+html.alpha .cortina { display: none; }
+.mascara { overflow: hidden; display: block; }
+.linha { display: block; }
+.regua { position: absolute; background: var(--acento); transform-origin: 0% 50%; }
+.barra-lateral { position: absolute; background: var(--texto); }
+.caixa-branca { position: absolute; background: #ffffff; display: flex; }

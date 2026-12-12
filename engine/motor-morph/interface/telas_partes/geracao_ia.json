@@ -1,0 +1,17 @@
+{"tela": "geracao_ia",
+ "rotas": {"/geracao-ia": "src/telas/geracao_ia/GeracaoIA.jsx"},
+ "arquivos": [
+  "src/telas/geracao_ia/dados.js",
+  "src/telas/geracao_ia/GeracaoIA.jsx",
+  "src/telas/geracao_ia/GiPedir.jsx",
+  "src/telas/geracao_ia/GiOpcoes.jsx",
+  "src/telas/geracao_ia/GiProduzidos.jsx",
+  "src/estilo/geracao_ia.css"
+ ],
+ "funcoes": {
+  "gi_situacao": "feito",
+  "gi_pedir": "feito",
+  "gi_produzidos": "feito",
+  "gi_opcoes_site": "feito"
+ }
+}

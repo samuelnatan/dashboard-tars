@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.cinematic/assets/cine.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.cinematic/assets/cine.js"></script>
+<style>
+  /* crédito sobre a filmagem: sombra suave de cinema à esquerda, nome em Cormorant revelado por uma varredura de luz,
+     fio de ouro que corre embaixo com um flare pequeno e o complemento em mono espaçado */
+  #sombra { position: absolute; left: 0; width: 70%; background: radial-gradient(ellipse 60% 55% at 22% 55%, rgba(0,0,0,.62), rgba(0,0,0,.28) 55%, transparent 80%); }
+  html.vertical #sombra { width: 100%; background: radial-gradient(ellipse 80% 55% at 40% 55%, rgba(0,0,0,.62), rgba(0,0,0,.25) 60%, transparent 85%); }
+  #r { position: absolute; left: 6%; bottom: 25%; }
+  html.vertical #r { bottom: 39%; }
+  #t { text-transform: uppercase; white-space: nowrap; }
+  #fio { width: 100%; margin: calc(var(--u) * 22) 0 calc(var(--u) * 20); transform-origin: 0 50%; }
+  #s { font-size: calc(var(--u) * 47); white-space: nowrap; color: #b9b9b9; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="cam">
+  <div id="sombra"></div>
+  <div id="r"><div class="serifa brilha" id="t"></div><div class="fio" id="fio"></div><div class="credito" id="s"></div></div>
+</div></div>
+<script>
+CN.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const t = $("t"), s = $("s"), r = $("r");
+  t.textContent = PX.t("titulo", "");
+  s.textContent = PX.t("subtitulo", "");
+  t.style.letterSpacing = ".12em";
+  t.style.fontSize = PX.u(V ? 84 : 80) + "px";
+  PX.caber(t, W * (V ? 0.84 : 0.6), PX.u(V ? 130 : 120));
+  PX.caber(s, W * (V ? 0.84 : 0.6), PX.u(80), PX.u(14));
+  const sb = $("sombra"), box = r.getBoundingClientRect();
+  Object.assign(sb.style, { top: (box.top - H * 0.16) + "px", height: (box.height + H * 0.32) + "px" });
+
+  const tl = gsap.timeline({ paused: true });
+  CN.atmosfera(tl, { halo: false });
+  tl.fromTo(sb, { opacity: 0 }, { opacity: 1, duration: 1.0, ease: "power2.out" }, 0);
+  CN.revelar(tl, t, 0.15, 1.4);
+  tl.fromTo(t, { scale: 1.04, transformOrigin: "0% 50%" }, { scale: 1, duration: 1.6, ease: "power4.out" }, 0.15);
+  CN.respirar(tl, t, 0.08, 0.12, 0.15);
+  tl.fromTo("#fio", { scaleX: 0 }, { scaleX: 1, duration: 1.2, ease: "expo.out" }, 0.55);
+  const f = CN.flare(tl, 0.5, 0, { dur: 1.3, de: -0.45, ate: 0.1, forca: 0.75 });
+  f.style.top = ($("fio").getBoundingClientRect().top + 0.5) + "px";
+  tl.fromTo(s, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power3.out" }, 0.95);
+  CN.fim(tl, "#cam");
+});
+</script></body></html>

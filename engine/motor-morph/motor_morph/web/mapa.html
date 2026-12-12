@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Conferir mapa da obra · MOTOR MORPH</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fundo: #141018; --cartao: #1e1824; --linha: #3a2f45; --texto: #ece6f2; --texto2: #b7aec2; --ouro: #ffd65a; --erro: #ff8a8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { padding: 16px 22px; border-bottom: 1px solid var(--linha); }
+  header h1 { font-size: 19px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--texto2); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; padding: 18px 22px; }
+  #palco { position: relative; align-self: start; user-select: none; }
+  #palco img.obra { display: block; width: 100%; height: auto; border-radius: 6px; }
+  #palco.desenhando { cursor: crosshair; }
+  .caixa { position: absolute; border: 2px solid var(--ouro); border-radius: 3px; cursor: pointer; }
+  .caixa b { position: absolute; left: 0; top: 0; background: #140f0a; color: var(--ouro); font-size: 13px; padding: 1px 6px; }
+  .caixa.sel { border-width: 3px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); z-index: 2; }
+  img.mascara { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; opacity: .45; pointer-events: none; z-index: 3; }
+  #nova { position: absolute; border: 2px dashed #7fd0ff; background: rgba(127, 208, 255, .12); pointer-events: none; }
+  aside { display: flex; flex-direction: column; gap: 10px; }
+  .reg { background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: 44px 1fr; gap: 6px 8px; align-items: center; }
+  .reg.sel { border-color: var(--ouro); }
+  .reg .id { font-weight: 700; color: var(--ouro); }
+  .reg small { grid-column: 2; color: var(--texto2); }
+  .reg .acoes { grid-column: 2; display: flex; gap: 6px; }
+  input { width: 100%; background: #0f0c12; color: var(--texto); border: 1px solid var(--linha); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  button { background: #2c2336; color: var(--texto); border: 1px solid var(--linha); border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button.p { background: #5b3f7a; border-color: #7a58a0; }
+  button:disabled { opacity: .5; cursor: default; }
+  .painel { background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  #msg { min-height: 20px; color: var(--texto2); }
+  #msg.erro { color: var(--erro); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Conferir mapa da obra</h1>
+  <p>Opcional: o mapa automático já serve. Aqui você corrige um nome, apaga uma região ou desenha uma caixa à mão
+    (a placa recorta a figura dentro dela). O roteiro só fala das regiões desta lista.</p>
+</header>
+<main>
+  <div id="palco"></div>
+  <aside>
+    <div class="painel">
+      <button id="desenhar" class="p">✎ Desenhar uma caixa</button>
+      <input id="novo-rotulo" placeholder="Nome da região nova (ex.: Notre-Dame ao fundo)" maxlength="60">
+      <button id="recortar" disabled>Recortar esta caixa na placa</button>
+      <div id="msg" role="status"></div>
+    </div>
+    <div id="lista"></div>
+  </aside>
+</main>
+<script>
+const P = new URLSearchParams(location.search).get("p") || "";
+const api = `/api/projetos/${encodeURIComponent(P)}/mapa`;
+const arq = c => `/arquivo/${encodeURIComponent(P)}/${c.split("/").map(encodeURIComponent).join("/")}`;
+const $ = s => document.querySelector(s), palco = $("#palco"), img = new Image();
+img.className = "obra"; img.alt = "A obra"; img.src = arq("obra/obra.jpg"); palco.appendChild(img);
+let mapa = { regioes: [] }, sel = null, desenho = null, inicio = null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const aviso = (t, erro) => { $("#msg").textContent = t; $("#msg").className = erro ? "erro" : ""; };
+
+async function pedir(corpo) {
+  const r = await fetch(api, corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erro || `erro ${r.status}`);
+  return d;
+}
+
+function desenhar() {
+  palco.querySelectorAll(".caixa, img.mascara").forEach(e => e.remove());
+  for (const r of mapa.regioes) {
+    const [x0, y0, x1, y1] = r.caixa, d = document.createElement("div");
+    d.className = "caixa" + (r.id === sel ? " sel" : "");
+    Object.assign(d.style, { left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%` });
+    d.innerHTML = `<b>${esc(r.id)}</b>`;
+    d.title = r.rotulo;
+    d.onclick = () => escolher(r.id);
+    palco.appendChild(d);
+  }
+  const r = mapa.regioes.find(x => x.id === sel);
+  if (r) {
+    const m = document.createElement("img");
+    m.className = "mascara"; m.alt = ""; m.src = `${arq(r.mascara)}?t=${Date.now()}`;
+    palco.appendChild(m);
+  }
+  $("#lista").innerHTML = mapa.regioes.length ? mapa.regioes.map(r => `
+    <div class="reg ${r.id === sel ? "sel" : ""}" data-id="${esc(r.id)}">
+      <span class="id">${esc(r.id)}</span><input value="${esc(r.rotulo)}" maxlength="60" aria-label="Nome da região ${esc(r.id)}">
+      <small>${esc(r.lugar || "")} · ${Math.round((r.area || 0) * 100)}% do quadro${r.origem === "manual" ? " · desenhada à mão" : ""}</small>
+      <div class="acoes"><button data-acao="salvar">Salvar nome</button><button data-acao="apagar">Apagar</button></div>
+    </div>`).join("") : "<p>Nenhuma região ainda. Desenhe uma caixa ou rode a produção (a etapa do mapa vem antes do roteiro).</p>";
+}
+
+function escolher(id) { sel = sel === id ? null : id; desenhar(); }
+
+$("#lista").addEventListener("click", async ev => {
+  const reg = ev.target.closest(".reg"); if (!reg) return;
+  const id = reg.dataset.id, acao = ev.target.dataset.acao;
+  if (!acao) return escolher(id);
+  try {
+    if (acao === "apagar" && !confirm(`Apagar ${id}? O roteiro deixa de poder falar dela.`)) return;
+    mapa = await pedir(acao === "apagar" ? { acao, regiao: id } : { acao: "rotulo", regiao: id, rotulo: reg.querySelector("input").value });
+    if (acao === "apagar" && sel === id) sel = null;
+    aviso(acao === "apagar" ? `${id} apagada.` : `Nome de ${id} salvo.`);
+    desenhar();
+  } catch (e) { aviso(e.message, true); }
+});
+
+const ponto = ev => { const b = img.getBoundingClientRect(); return [Math.min(1, Math.max(0, (ev.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (ev.clientY - b.top) / b.height))]; };
+$("#desenhar").onclick = () => { palco.classList.toggle("desenhando"); aviso(palco.classList.contains("desenhando") ? "Arraste sobre a figura para marcar a caixa." : ""); };
+palco.addEventListener("pointerdown", ev => {
+  if (!palco.classList.contains("desenhando")) return;
+  inicio = ponto(ev); palco.setPointerCapture(ev.pointerId);
+  let n = $("#nova"); if (!n) { n = document.createElement("div"); n.id = "nova"; palco.appendChild(n); }
+});
+palco.addEventListener("pointermove", ev => {
+  if (!inicio) return;
+  const [x, y] = ponto(ev), n = $("#nova");
+  desenho = [Math.min(x, inicio[0]), Math.min(y, inicio[1]), Math.max(x, inicio[0]), Math.max(y, inicio[1])];
+  Object.assign(n.style, { left: `${desenho[0] * 100}%`, top: `${desenho[1] * 100}%`, width: `${(desenho[2] - desenho[0]) * 100}%`, height: `${(desenho[3] - desenho[1]) * 100}%` });
+});
+palco.addEventListener("pointerup", () => {
+  if (!inicio) return;
+  inicio = null;
+  const ok = desenho && desenho[2] - desenho[0] > 0.01 && desenho[3] - desenho[1] > 0.01;
+  $("#recortar").disabled = !ok;
+  aviso(ok ? "Dê um nome e clique em Recortar." : "Caixa pequena demais.", !ok);
+});
+$("#recortar").onclick = async () => {
+  $("#recortar").disabled = true;
+  aviso("Recortando na placa de vídeo (cerca de 1 minuto)…");
+  try {
+    mapa = await pedir({ acao: "caixa", caixa: desenho, rotulo: $("#novo-rotulo").value });
+    sel = mapa.regioes[mapa.regioes.length - 1].id;
+    $("#nova")?.remove(); desenho = null; $("#novo-rotulo").value = ""; palco.classList.remove("desenhando");
+    aviso(`Região ${sel} criada.`);
+    desenhar();
+  } catch (e) { aviso(e.message, true); $("#recortar").disabled = false; }
+};
+
+(async () => {
+  try {
+    mapa = await pedir();
+    img.onload = desenhar;
+    desenhar();
+  } catch (e) { aviso(`Não deu para abrir o mapa: ${e.message}`, true); }
+})();
+</script>
+</body>
+</html>

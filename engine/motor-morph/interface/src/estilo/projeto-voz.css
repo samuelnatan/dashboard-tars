@@ -1,0 +1,78 @@
+/* ---- Vídeo longo · Voz (etapa 7), no visual do protótipo "Áudio e legenda" ---- */
+.voz-tela { container-type: inline-size; min-width: 0; }
+.voz-carga { margin: var(--e3) 0; display: flex; align-items: center; gap: var(--e1); flex-wrap: wrap; }
+.voz-selos { margin-bottom: var(--e2); }
+.topo-selos { display: flex; align-items: center; gap: var(--e1); flex-wrap: wrap; min-width: 0; }
+
+.audio-grade { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr); gap: var(--e3); align-items: start; min-width: 0; }
+@container (max-width: 860px) { .audio-grade { grid-template-columns: minmax(0, 1fr); } }
+.cartao-cab.quebra { flex-wrap: wrap; }
+.cab-grupo { display: flex; align-items: center; gap: var(--e1); flex-wrap: wrap; min-width: 0; }
+.cartao-pe { display: flex; align-items: center; gap: var(--e1); flex-wrap: wrap; min-width: 0; margin-top: var(--e1); padding-top: var(--e2); border-top: 1px solid var(--borda); }
+.cartao-pe .empurra { margin-left: auto; }
+.link-p { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; min-width: 0; }
+.linhas.encaixe { margin: 0 calc(var(--e2) * -1); }
+.busca { position: relative; display: flex; gap: var(--e1); min-width: 0; margin-bottom: var(--e1); }
+.busca .campo { flex: 1 1 auto; min-width: 0; padding-left: 36px; }
+.voz-lupa { position: absolute; left: 12px; top: 12px; color: var(--texto-3); }
+.selo .ico { width: 12px; height: 12px; }
+
+/* seletor do motor com pílula deslizante */
+.voz-rot { display: block; margin: var(--e2) 0 var(--e1); }
+.voz-motores { flex-wrap: wrap; }
+.voz-motores > button { position: relative; white-space: normal; height: auto; min-height: 32px; }
+.voz-motores > .voz-seg-on { color: var(--texto); }
+.voz-pilula { position: absolute; inset: -1px; border-radius: 9px; background: linear-gradient(180deg, rgba(124, 62, 200, .75), rgba(92, 42, 153, .75)); border: 1px solid var(--borda-ativa); box-shadow: 0 0 14px rgba(124, 77, 189, .35), var(--brilho-topo); }
+.voz-seg-txt { position: relative; z-index: 1; }
+
+/* listas de vozes */
+.voz-lista { margin-top: var(--e1); }
+.voz-linha { border: 1px solid transparent; }
+.voz-linha.on { background: var(--roxo-ativo); border-color: var(--borda-ativa); }
+.voz-bola { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 13px; font-weight: 700; color: var(--lilas); background: rgba(203, 163, 255, .10); border: 1px solid var(--borda); }
+.voz-livre > * { white-space: normal; overflow: visible; }
+.voz-motivo { color: var(--coral); }
+.voz-nota { margin: var(--e1) 0; font-size: 13px; color: var(--texto-2); }
+.voz-nota.erro { display: flex; align-items: center; gap: var(--e1); flex-wrap: wrap; color: var(--coral); }
+
+/* narração */
+.voz-ico-mic { --c: var(--lilas); }
+.voz-pronta { display: flex; align-items: center; justify-content: space-between; gap: var(--e1); flex-wrap: wrap; margin-bottom: var(--e2); padding: var(--e1) 12px; border-radius: 12px; border: 1px solid rgba(111, 220, 155, .30); background: rgba(111, 220, 155, .08); font-size: 13px; }
+.voz-status { font-size: 13px; color: var(--texto-2); }
+.voz-status strong { color: var(--texto); font-weight: 600; }
+.voz-aviso { margin: var(--e2) 0 0; padding: 12px var(--e2); border-radius: var(--r-medio); border: 1px solid var(--borda); background: var(--vidro-escuro); font-size: 13px; color: var(--texto-2); }
+.voz-aviso strong { color: var(--texto); font-weight: 600; }
+.voz-campo { display: flex; flex-direction: column; gap: 6px; margin: var(--e2) 0 var(--e1); }
+.voz-campo .campo { padding-top: 8px; }
+
+/* faixas (protótipo) */
+.faixa { display: grid; grid-template-columns: minmax(0, 148px) minmax(0, 1fr) 156px; gap: var(--e2); align-items: center; min-width: 0; padding: 12px 0; border-top: 1px solid rgba(160, 120, 220, .10); }
+.faixa-nome { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.faixa-ico { width: 32px; height: 32px; flex: none; border-radius: var(--r-pequeno); display: grid; place-items: center; color: var(--c); background: rgba(255, 255, 255, .04); border: 1px solid var(--borda); }
+.faixa-txt { min-width: 0; }
+.faixa-txt strong, .faixa-txt span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.faixa-txt strong { font-size: 13px; font-weight: 600; }
+.faixa-txt span { font-size: 12px; color: var(--texto-2); }
+.onda { position: relative; height: 48px; min-width: 0; border-radius: var(--r-pequeno); background: var(--vidro-escuro); border: 1px solid rgba(160, 120, 220, .12); overflow: hidden; transition: opacity .2s; }
+.onda-forma { position: absolute; inset: 4px 0; background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 5px); opacity: .85; clip-path: var(--forma); }
+.voz-onda-vazia { border-style: dashed; }
+.faixa-vol { display: flex; align-items: center; gap: var(--e1); min-width: 0; }
+.faixa.calada .onda { opacity: .35; }
+.faixa-narracao { --c: #cba3ff; --forma: polygon(0% 50%, 4% 30%, 9% 20%, 14% 38%, 18% 14%, 24% 28%, 28% 46%, 32% 22%, 38% 10%, 44% 32%, 48% 46%, 53% 18%, 60% 26%, 66% 12%, 72% 36%, 76% 46%, 81% 20%, 88% 30%, 94% 16%, 100% 50%, 94% 84%, 88% 70%, 81% 80%, 76% 54%, 72% 64%, 66% 88%, 60% 74%, 53% 82%, 48% 54%, 44% 68%, 38% 90%, 32% 78%, 28% 54%, 24% 72%, 18% 86%, 14% 62%, 9% 80%, 4% 70%); }
+.faixa-musica { --c: #efaa45; }
+.faixa-efeitos { --c: #ff8f6b; }
+.faixa-ambiente { --c: #8fb0ff; }
+.faixas-pe { display: flex; align-items: center; gap: var(--e1); flex-wrap: wrap; margin-top: var(--e1); padding-top: var(--e2); border-top: 1px solid var(--borda); }
+.bt .selo-breve { height: 20px; }
+.voz-dobra { overflow: hidden; }
+.voz-mix-fila { margin-top: var(--e2); }
+.voz-seta { transition: transform .2s; }
+.voz-seta.aberta { transform: rotate(180deg); }
+
+/* legenda (protótipo) */
+.leg-liga { display: flex; align-items: center; justify-content: space-between; gap: var(--e1); min-width: 0; margin: var(--e2) 0; padding: var(--e1) 12px; border-radius: 12px; background: var(--vidro-escuro); border: 1px solid var(--borda); }
+.leg-liga > span { min-width: 0; font-size: 13px; font-weight: 600; }
+.leg-nota { margin-top: var(--e1); font-size: 12px; color: var(--texto-3); }
+
+.rodape-tela { display: flex; align-items: center; justify-content: center; gap: var(--e1); flex-wrap: wrap; margin-top: var(--e4); text-align: center; }
+.rodape-tela a { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }

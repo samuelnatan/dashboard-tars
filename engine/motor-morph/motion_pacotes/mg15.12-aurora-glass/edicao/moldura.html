@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura da Aurora e vidro: a imagem é o cartão de vidro do demo 12-aurora-glass. Fora dele (sobre o fundo
+// desfocado da GPU) respiram manchas de aurora em cores vizinhas (violeta, azul, ciano, magenta); no cartão, o traço de
+// 1 px branco a 30% aceso do lado da luz, o brilho diagonal do vidro e a luz que corre pelo chanfro de cima.
+// Retângulo e raio iguais ao cartão da GPU (escala 0,8, borda 0,003, raio 30 px a 1080p).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const bw = Math.floor(W * 0.003), cw = Math.floor(W * 0.8 / 2) * 2, ch = Math.floor(H * 0.8 / 2) * 2;
+const x0 = Math.floor((W - cw) / 2) - bw, y0 = Math.floor((H - ch) / 2) - bw, cW = cw + 2 * bw, cH = ch + 2 * bw;
+const raio = 30 * H / 1080;
+const MANCHAS = [["124,92,255", 0.18, 0.2], ["61,123,255", 0.85, 0.15], ["63,224,232", 0.9, 0.85], ["192,76,245", 0.1, 0.9], ["124,92,255", 0.5, 1.02]];
+const cartao = () => { g.beginPath(); g.roundRect(x0 + 0.5, y0 + 0.5, cW - 1, cH - 1, raio); };
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const k = t / D, ang = k * Math.PI * 2;
+  // aurora fora do cartão: manchas largas e suaves que respiram num laço
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.roundRect(x0, y0, cW, cH, raio); g.clip("evenodd");
+  g.globalCompositeOperation = "lighter";
+  MANCHAS.forEach(([c, mx, my], i) => {
+    const x = W * (mx + 0.03 * Math.cos(ang + i * 1.3)), y = H * (my + 0.03 * Math.sin(ang + i * 0.9)), r = M * (0.55 + 0.06 * Math.sin(ang + i));
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${c},0.42)`); gr.addColorStop(0.5, `rgba(${c},0.14)`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  });
+  g.restore();
+  // brilho diagonal do vidro (fixo, do canto da luz) e traço de 1 px
+  g.save(); cartao(); g.clip();
+  const br = g.createLinearGradient(x0, y0, x0 + cW * 0.55, y0 + cH * 0.55);
+  br.addColorStop(0, "rgba(255,255,255,0.13)"); br.addColorStop(0.45, "rgba(255,255,255,0.03)"); br.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = br; g.fillRect(x0, y0, cW, cH); g.restore();
+  const tr = g.createLinearGradient(x0, y0, x0 + cW, y0 + cH);
+  tr.addColorStop(0, "rgba(255,255,255,0.55)"); tr.addColorStop(0.5, "rgba(255,255,255,0.18)"); tr.addColorStop(1, "rgba(255,255,255,0.32)");
+  g.strokeStyle = tr; g.lineWidth = Math.max(1, M / 900) * 1.5; cartao(); g.stroke();
+  // luz que corre pelo chanfro de cima (entra e sai apagando: o laço emenda)
+  const lx = x0 + raio + (cW - 2 * raio) * k, luz = Math.sin(Math.PI * k);
+  const lg = g.createRadialGradient(lx, y0, 0, lx, y0, M * 0.12);
+  lg.addColorStop(0, `rgba(235,245,255,${0.9 * luz})`); lg.addColorStop(0.2, `rgba(170,210,255,${0.35 * luz})`); lg.addColorStop(1, "rgba(170,210,255,0)");
+  g.save(); g.beginPath(); g.rect(x0, y0 - M * 0.004, cW, M * 0.006); g.clip(); g.fillStyle = lg; g.fillRect(lx - M * 0.12, y0 - M * 0.01, M * 0.24, M * 0.02); g.restore();
+  g.fillStyle = lg; g.globalAlpha = 0.35; g.fillRect(lx - M * 0.12, y0 - M * 0.12, M * 0.24, M * 0.24); g.globalAlpha = 1;
+};
+window.__ready = true;
+</script></body></html>

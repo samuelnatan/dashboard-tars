@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Transição da edição: a varredura vermelha do demo — uma faixa vermelha a 72° (perpendicular ao eixo) entra pela direita;
+// aqui ela engorda até ser a tela inteira no meio (o corte acontece escondido atrás do vermelho, no tempo forte) e sai pela
+// esquerda revelando a cena seguinte, com uma faixa de tinta fina colada na borda. Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, k, RED, INK, DUR, eio, seg, lerp, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+const A72 = 72 * Math.PI / 180, dx = Math.cos(A72) / Math.sin(A72) * H / 2, meio = DUR / 2;
+const faixa = (xa, xb, cor) => { cx.fillStyle = cor; cx.beginPath(); cx.moveTo(xa + dx, 0); cx.lineTo(xb + dx, 0); cx.lineTo(xb - dx, H); cx.lineTo(xa - dx, H); cx.closePath(); cx.fill(); };
+await cena(t => {
+  if (t < meio) {   // borda esquerda corre da direita até cobrir; a direita fica fora da tela
+    const xa = lerp(W + dx + 40, -dx - 300 * k, eio(seg(t, 0, meio * .92)));
+    faixa(xa, W + dx + 400, RED); faixa(xa - 26 * k, xa - 6 * k, INK);
+  } else {          // borda direita corre para a esquerda e revela
+    const xb = lerp(W + dx + 300 * k, -dx - 40, eio(seg(t, meio * 1.08, DUR)));
+    faixa(-dx - 400, xb, RED); faixa(xb + 6 * k, xb + 26 * k, INK);
+  }
+});
+</script></body></html>

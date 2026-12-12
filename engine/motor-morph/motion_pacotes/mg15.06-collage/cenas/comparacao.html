@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Comparação: duas colunas de tiras de papel rasgado (jornal, creme, kraft, vermelho) empilhadas em stop-motion,
+// uma tira por passo de 12 qps até a altura proporcional ao valor; no topo, o valor num recorte vermelho em Anton
+// e o nome numa etiqueta presa com fita; título em bilhete de resgate; chão de faixa preta rasgada.
+import * as C from '/mg15.06-collage/assets/colagem.js';
+const { W, H, V, S } = C;
+const X = await C.iniciar();
+const titulo = PX.t('titulo', ''), A = PX.t('a', ''), B = PX.t('b', ''), vA = PX.t('valor_a', ''), vB = PX.t('valor_b', '');
+const nA = PX.numero(vA), nB = PX.numero(vB), mx = Math.max(nA ? nA.n : 1, nB ? nB.n : 1, 1e-9);
+const RS = C.ransom(titulo.toUpperCase(), V ? { x: W * 0.5, y: H * 0.1, w: W * 0.88, h: H * 0.11 } : { x: W * 0.5, y: H * 0.11, w: W * 0.8, h: H * 0.13 }, { max: 130, maxLinhas: 2, semente: 19 });
+RS.chips.forEach((q) => (q.t0 = 0.15 + q.i / 24));
+const chao = V ? H * 0.6 : H * 0.74, topo = V ? H * 0.3 : H * 0.36, colW = V ? W * 0.34 : W * 0.2, SLIP = 34 * S;
+const cols = [[A, vA, nA, V ? 0.27 : 0.33], [B, vB, nB, V ? 0.73 : 0.67]].map(([nome, vt, num, fx], k) => {
+  const h = (chao - topo) * (num ? num.n : 1) / mx, n = Math.max(2, Math.round(h / SLIP));
+  return { nome, vt, num, x: fx * W, n, t0: C.q12(0.7 + k * 0.25), k };
+});
+const bgs = ['news', 'cream', 'kraft', 'news', 'red', 'cream'];
+C.rodar((c, t) => {
+  c.save(); C.rostrum(c, t, { socos: [], zoom: 0.03 });
+  C.pagina(c);
+  const sn = C.slap(t, 0.1, 2); if (sn) C.piece(c, C.I.earth, V ? W * 0.85 : W * 0.9, V ? H * 0.82 : H * 0.3, { s: sn.s * S * (V ? 0.9 : 0.55), rot: Math.floor(t * 6) % 2 ? 0.04 : -0.04, lift: sn.lift, id: 9, t, ...C.boil(sn.k < 2) });
+  for (const q of RS.chips) { const s = C.slap(t, q.t0, 2); if (s) C.chip(c, q, t, s); }
+  // chão: faixa preta rasgada
+  const sg = C.slap(t, 0.45, 2); if (sg) { c.save(); c.translate(W / 2, chao + 22 * S); c.rotate(-1 * C.DEG); c.scale(sg.s, sg.s); C.tornStrip(c, W * 1.1, 44 * S, 7, 10); C.shadow(c, sg.lift); c.fillStyle = '#16130F'; c.fill(); c.restore(); C.noShadow(c); }
+  for (const col of cols) {
+    const kk = C.ks(t, col.t0), m = Math.max(0, Math.min(col.n, kk + 1));   // uma tira por passo
+    for (let i = 0; i < m; i++) {
+      const novo = i === m - 1 && m < col.n, [jx, jy, jr] = C.jit(500 + col.k * 50 + i, t, novo ? 2 : 1, novo ? 12 : 6);
+      const y = chao - (i + 0.5) * SLIP, drop = novo ? -12 * S : 0, bg = bgs[(i + col.k * 2) % bgs.length];
+      c.save(); c.translate(col.x + jx + (C.hash(col.k, i) - 0.5) * 16 * S, y + jy + drop); c.rotate((C.hash(col.k + 3, i) - 0.5) * 5 * C.DEG + jr);
+      C.tornStrip(c, colW * (0.9 + C.hash(col.k + 7, i) * 0.14), SLIP * 1.08, 600 + col.k * 40 + i, 8); C.shadow(c, 0.05, 0.3); c.fillStyle = C.bgOf(bg); c.fill(); C.noShadow(c);
+      if (bg === 'news') { c.fillStyle = 'rgba(236,229,214,.4)'; c.fill(); }
+      c.restore();
+    }
+    // topo: valor (conta junto com a pilha) + nome (bate quando a coluna termina)
+    if (m > 0) {
+      const yt = chao - m * SLIP, done = kk + 1 >= col.n, sv = C.slap(t, col.t0 + col.n / 12, 2);
+      const txt = col.num ? PX.formatar(col.num.n * m / col.n, col.num) : col.vt;
+      const vfs = C.caberFonte(col.vt, 'Anton', 400, (V ? 74 : 84) * S, colW * 1.25, 2);
+      c.save(); c.translate(col.x, yt - vfs * 0.75); c.rotate((col.k ? 3 : -3) * C.DEG);
+      const w = C.medir(txt, `400 ${vfs}px "Anton"`, 2 * S) + 40 * S;
+      C.cutQuad(c, w + 12 * S, vfs * 1.25, 700 + col.k, 4); c.fillStyle = '#F2ECDF'; C.shadow(c, 0.1); c.fill(); C.noShadow(c);
+      C.cutQuad(c, w, vfs * 1.12, 710 + col.k, 3); c.fillStyle = C.PAT.red; c.fill();
+      c.fillStyle = '#F2ECDF'; c.font = `400 ${vfs}px "Anton"`; c.letterSpacing = 2 * S + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 0, vfs * 0.05);
+      c.restore();
+      if (sv && done) {
+        const nm = col.nome.toUpperCase(), alvoN = (V ? 48 : 46) * S, wN = colW * 1.3, FN = (x) => C.caberFonte(x, 'Plex Mono', 600, alvoN, wN, 2);
+        let ln = [nm], nfs = FN(nm);   // nome longo quebra em 2 linhas (balanceadas) para manter o corpo >= 40 px
+        if (nfs < alvoN * 0.98 && nm.includes(' ')) { const ws = nm.split(' '); let b = 1, bd = 1e9; for (let q = 1; q < ws.length; q++) { const d = Math.abs(ws.slice(0, q).join(' ').length - ws.slice(q).join(' ').length); if (d < bd) { bd = d; b = q; } } ln = [ws.slice(0, b).join(' '), ws.slice(b).join(' ')]; nfs = Math.min(...ln.map(FN)); }
+        const [jx, jy, jr] = C.jit(800 + col.k, t, sv.k < 2 ? 2 : 1, sv.k < 2 ? 12 : 6);
+        c.save(); c.translate(col.x + jx, chao + 80 * S + jy); c.rotate((col.k ? -2 : 2) * C.DEG + jr); c.scale(sv.s, sv.s);
+        const w2 = Math.max(...ln.map((x) => C.medir(x, `600 ${nfs}px "Plex Mono"`, 2 * S))) + 70 * S;
+        C.cutQuad(c, w2, nfs * (ln.length * 1.25 + 0.75), 820 + col.k, 3); C.shadow(c, sv.lift); c.fillStyle = '#EFE8DA'; c.fill(); C.noShadow(c);
+        c.fillStyle = '#16130F'; c.font = `600 ${nfs}px "Plex Mono"`; c.letterSpacing = 2 * S + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; ln.forEach((x, li) => c.fillText(x, 0, (li - (ln.length - 1) / 2) * nfs * 1.25));
+        c.restore();
+        if (sv.k >= 1) C.tape(c, C.I.tapeK, col.x - w2 / 2 - 22 * S, chao + 52 * S, 90 * S, -0.5, 830 + col.k, t);
+      }
+    }
+  }
+  c.restore();
+});
+</script></body></html>

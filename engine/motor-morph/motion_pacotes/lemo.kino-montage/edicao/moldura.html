@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Moldura da edição: a folha impressa em volta da janela — uma cunha vermelha no eixo de −18° no canto de cima, uma faixa de
+// tinta fina no canto oposto, a etiqueta de material em Space Mono sobre tinta e um rebite vermelho que pisca no tempo do
+// compasso (120 BPM; laço de 2 s = 1 compasso, emenda). O meio fica vazio. Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, V, MX, k, TH, RED, INK, PAPER, DUR, band, etiqueta, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+await cena(t => {
+  band(V ? W * .95 : W * .9, V ? H * .02 : H * .03, (V ? 900 : 1100) * k, (V ? 70 : 90) * k, TH, RED);
+  band(V ? W * .05 : W * .06, V ? H * .985 : H * .99, (V ? 700 : 900) * k, 26 * k, TH, INK);
+  etiqueta('MATERIAL DO PROJETO', MX, (V ? H * .05 : H * .07), { size: V ? 20 : 18 });
+  if (Math.floor(t / .5) % 2 === 0) { cx.fillStyle = RED; cx.beginPath(); cx.arc(W - MX, V ? H * .1 : H * .14, 9 * k, 0, Math.PI * 2); cx.fill(); }
+});
+</script></body></html>

@@ -1,0 +1,85 @@
+{
+  "fora": [
+    "shorts",
+    "cortes",
+    "mimico",
+    "conta",
+    "fechar_em_3_dias",
+    "turbo",
+    "voz_nuvem"
+  ],
+  "estilos": [
+    [
+      "motor_morph.arquivo",
+      "Documentário e investigação"
+    ],
+    [
+      "motor_morph.webdoc",
+      "Documentário e investigação"
+    ],
+    [
+      "lemo.archive-lighttable",
+      "Documentário e investigação"
+    ],
+    [
+      "lemo.kino-montage",
+      "Documentário e investigação"
+    ],
+    [
+      "lemo.satellite-briefing",
+      "Documentário e investigação"
+    ],
+    [
+      "code2mp4.cinematic",
+      "Documentário e investigação"
+    ],
+    [
+      "herk.vox-explainer",
+      "Dados e explicação"
+    ],
+    [
+      "code2mp4.tech",
+      "Dados e explicação"
+    ],
+    [
+      "code2mp4.orbital",
+      "Dados e explicação"
+    ],
+    [
+      "hyperframes.vignelli",
+      "Dados e explicação"
+    ],
+    [
+      "mg15.02-line-art",
+      "Dados e explicação"
+    ],
+    [
+      "code2mp4.editorial",
+      "Editorial e textura"
+    ],
+    [
+      "code2mp4.brutalist",
+      "Editorial e textura"
+    ],
+    [
+      "code2mp4.organic",
+      "Editorial e textura"
+    ],
+    [
+      "code2mp4.warm-soft",
+      "Editorial e textura"
+    ],
+    [
+      "hyperframes.warm-grain",
+      "Editorial e textura"
+    ],
+    [
+      "mg15.06-collage",
+      "Editorial e textura"
+    ],
+    [
+      "mg15.12-aurora-glass",
+      "Editorial e textura"
+    ]
+  ]
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/motor_morph.webdoc/assets/webdoc.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/motor_morph.webdoc/assets/webdoc.js"></script>
+<style>
+  /* sobre a filmagem: ficha datilografada no terço inferior, cantos de mira em âmbar; acima da faixa da legenda */
+  #c { position: absolute; left: 7%; bottom: 26%; max-width: 64%; padding: calc(var(--u) * 26) calc(var(--u) * 38);
+       background: #0c0f13d9; }
+  html.vertical #c { left: 7%; bottom: 39%; max-width: 86%; }
+  #t { font-size: calc(var(--u) * 62); white-space: nowrap; text-transform: uppercase; }
+  #s { font-size: calc(var(--u) * 48); color: var(--extra1); margin-top: calc(var(--u) * 12); white-space: nowrap; }
+  .canto { position: absolute; width: calc(var(--u) * 34); height: calc(var(--u) * 34); border: 0 solid var(--acento); }
+  .c1 { left: -8px; top: -8px; border-left-width: 4px; border-top-width: 4px; }
+  .c2 { right: -8px; bottom: -8px; border-right-width: 4px; border-bottom-width: 4px; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="c"><i class="canto c1"></i><i class="canto c2"></i><div class="forte" id="t"></div><div class="cond" id="s"></div></div>
+</div>
+<script>
+  PX.cores();
+  const titulo = PX.t("titulo", ""), sub = PX.t("subtitulo", ""), t = document.getElementById("t"), s = document.getElementById("s");
+  t.textContent = titulo; s.textContent = sub;
+  const larg = PX.W * (PX.vertical ? 0.86 : 0.64) - PX.u(76);
+  PX.caber(t, larg, PX.H * 0.12);
+  PX.caber(s, larg, PX.H * 0.05);
+  t.style.minWidth = t.getBoundingClientRect().width + "px";      // a caixa já nasce do tamanho final
+
+  const tl = gsap.timeline({ paused: true });
+  tl.from("#c", { clipPath: "inset(0 100% 0 0)", duration: 0.35, ease: "power3.out" }, 0.05);
+  tl.from(".canto", { scale: 1.8, opacity: 0, duration: 0.4, stagger: 0.08, ease: "power3.out" }, 0.1);
+  const fim = WD.datilografar(tl, t, titulo, 0.3, 26);
+  if (sub) tl.from(s, { opacity: 0, x: -PX.u(14), duration: 0.35, ease: "power3.out" }, fim + 0.05);
+  tl.fromTo("#c", { x: 0 }, { x: PX.u(16), duration: PX.dur, ease: "none" }, 0);
+  tl.to("#c", { opacity: 0, duration: 0.3, ease: "power2.in" }, PX.dur - 0.33);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  PX.registrar(tl);
+</script></body></html>

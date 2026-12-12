@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Desenho em linha: fio dourado de largura constante e pontas redondas (#E9D7A5) emoldurando a imagem,
+// com marcas de canto que passam do fio e grade de pontos nos cantos (como o papel do demo 02-line-art).
+// Uma ponta acesa percorre o fio de cima, da esquerda para a direita, e some nas pontas (laço sem emenda).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const OURO = "233,215,165", m = M * 0.045, lw = Math.max(1.5, M / 540);
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  g.lineCap = "round"; g.lineJoin = "round";
+  // brilho quente sob o traço (duas passadas)
+  for (const [larg, a] of [[lw * 6, 0.10], [lw, 0.62]]) {
+    g.strokeStyle = `rgba(${OURO},${a})`; g.lineWidth = larg;
+    g.strokeRect(m, m, W - 2 * m, H - 2 * m);
+  }
+  // marcas de canto: o fio passa do canto como régua de arquiteto
+  g.strokeStyle = `rgba(${OURO},0.85)`; g.lineWidth = lw;
+  const e = m * 0.55;
+  for (const [x, y, sx, sy] of [[m, m, -1, -1], [W - m, m, 1, -1], [m, H - m, -1, 1], [W - m, H - m, 1, 1]]) {
+    g.beginPath(); g.moveTo(x + sx * e, y); g.lineTo(x - sx * e * 0.6, y); g.moveTo(x, y + sy * e); g.lineTo(x, y - sy * e * 0.6); g.stroke();
+    // grade de pontos que some a partir do canto
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+      const a = 0.45 * (1 - (i + j) / 8);
+      if (a <= 0) continue;
+      g.fillStyle = `rgba(${OURO},${a})`;
+      g.beginPath(); g.arc(x + sx * (i + 1) * m * 0.17, y + sy * (j + 1) * m * 0.17, lw * 0.9, 0, Math.PI * 2);  // para fora do fio
+      g.fill();
+    }
+  }
+  // ponta acesa com rastro, correndo pelo fio de cima (entra e sai apagando: o laço emenda)
+  const k = t / D, x = m + (W - 2 * m) * k, luz = Math.sin(Math.PI * k);
+  const rastro = g.createLinearGradient(x - W * 0.18, 0, x, 0);
+  rastro.addColorStop(0, `rgba(${OURO},0)`); rastro.addColorStop(1, `rgba(255,244,214,${0.9 * luz})`);
+  g.strokeStyle = rastro; g.lineWidth = lw * 1.6;
+  g.beginPath(); g.moveTo(Math.max(m, x - W * 0.18), m); g.lineTo(x, m); g.stroke();
+  const brilho = g.createRadialGradient(x, m, 0, x, m, M * 0.03);
+  brilho.addColorStop(0, `rgba(255,248,226,${luz})`); brilho.addColorStop(0.25, `rgba(${OURO},${0.5 * luz})`); brilho.addColorStop(1, `rgba(${OURO},0)`);
+  g.fillStyle = brilho; g.beginPath(); g.arc(x, m, M * 0.03, 0, Math.PI * 2); g.fill();
+};
+window.__ready = true;
+</script></body></html>

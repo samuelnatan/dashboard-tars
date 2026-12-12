@@ -1,0 +1,9 @@
+{"tela": "vozes_gerar",
+ "rotas": {"/voz": "src/telas/vozes/Gerar.jsx", "/voz/historico": "src/telas/vozes/Historico.jsx", "/voz/guia": "src/telas/vozes/Guia.jsx"},
+ "arquivos": ["src/telas/vozes/comum.js", "src/telas/vozes/dados.js", "src/telas/vozes/Abas.jsx", "src/telas/vozes/Cabeca.jsx", "src/telas/vozes/Motor.jsx",
+  "src/telas/vozes/Escolha.jsx", "src/telas/vozes/Texto.jsx", "src/telas/vozes/TrocarVoz.jsx", "src/telas/vozes/VozCartao.jsx", "src/telas/vozes/Progresso.jsx",
+  "src/telas/vozes/Player.jsx", "src/telas/vozes/Blocos.jsx", "src/telas/vozes/UsarProjeto.jsx", "src/telas/vozes/Ultimo.jsx", "src/telas/vozes/Sessao.jsx",
+  "src/telas/vozes/Gerar.jsx", "src/telas/vozes/Historico.jsx", "src/telas/vozes/Guia.jsx", "src/estilo/vozes.css", "src/telas/vozes/VozApi.jsx"],
+ "funcoes": {"vz_texto": "feito", "vz_voz_escolhida": "feito", "vz_como": "feito", "vz_idioma_texto": "feito", "vz_pausas": "feito", "vz_revisao_whisper": "feito",
+  "vz_gerar": "feito", "vz_progresso": "feito", "vz_baixar": "feito", "vz_motor": "feito", "vz_sessao": "feito", "vz_qualidade": "feito", "vz_historico": "feito",
+  "vz_blocos": "feito", "vz_usar_narracao": "feito", "vz_guia": "feito", "vz_texto_exemplo": "feito", "vz_tres_escolhas_do_motor": "feito", "vozes_modo_api": "feito"}}

@@ -1,0 +1,264 @@
+{
+  "id": "hyperframes.warm-grain",
+  "nome": "Warm Grain",
+  "origem": "heygen-com/hyperframes · registry/examples/warm-grain",
+  "licenca": "Apache-2.0",
+  "tecnica": "papel creme #f5f0e0 com grão de papel natural (textura com semente, fibras e pontos) que treme em degraus de 0,05 s por 10 posições, como o grain-noise steps(1) do original; formas orgânicas de cantos muito redondos (círculo, pílula, retângulo de raio 40 e a gota de curvas quadráticas) em verde-floresta #3b5e3a, ocre #cc8832, terracota #c45d3e e marrom #7a6248, com sombra macia; cada forma 'deriva até o lugar e assenta' (desloca 40/15 px, escala 0,8 → 1, back.out(1.7) em 1,2 s) e sai encolhendo em 0,3 s (power2.in); cartão verde de título que entra pela esquerda (xPercent -120, power2.out 0,8 s); moldura da filmagem de cantos arredondados que se reenquadra em power2.inOut; Outfit 700 nos números, Inter 600 nos cartões",
+  "relogio": "gsap",
+  "vitrine": "numero",
+  "cenas": [
+    {
+      "nome": "titulo",
+      "arquivo": "cenas/titulo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "titulo"
+      ],
+      "quando": "abertura de bloco ou palavra-chave forte, 1 a 4 palavras, em cartão verde sobre papel",
+      "campos": {
+        "titulo": "1 a 4 palavras (até 24 letras)",
+        "subtitulo": "complemento curto (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "O fundo do mar",
+        "subtitulo": "o ponto mais fundo do planeta"
+      }
+    },
+    {
+      "nome": "numero",
+      "arquivo": "cenas/numero.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "um número, porcentagem ou estatística é o centro da fala (círculo verde com o número dentro)",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 40 letras)"
+      },
+      "exemplo": {
+        "valor": "11.034 m",
+        "rotulo": "profundidade da Fossa das Marianas"
+      }
+    },
+    {
+      "nome": "lista",
+      "arquivo": "cenas/lista.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "lista"
+      ],
+      "quando": "a fala enumera 3 ou 4 coisas: pílulas de cores da terra que chegam uma a uma",
+      "campos": {
+        "titulo": "título da lista (até 28 letras)",
+        "itens": "lista de 3 a 4 itens curtos (até 24 letras cada)"
+      },
+      "exemplo": {
+        "titulo": "Quem vive lá embaixo",
+        "itens": [
+          "Peixes-caracol",
+          "Anfípodes gigantes",
+          "Pepinos-do-mar",
+          "Bactérias"
+        ]
+      }
+    },
+    {
+      "nome": "citacao",
+      "arquivo": "cenas/citacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "citacao"
+      ],
+      "quando": "a fala cita uma frase dita por alguém (cartão terracota com a gota e o autor numa pílula ocre)",
+      "campos": {
+        "texto": "a frase citada (até 90 letras)",
+        "autor": "quem disse e quando (até 36 letras)"
+      },
+      "exemplo": {
+        "texto": "É como pousar na Lua, só que mais escuro.",
+        "autor": "James Cameron, 2012"
+      }
+    },
+    {
+      "nome": "comparacao",
+      "arquivo": "cenas/comparacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "comparacao"
+      ],
+      "quando": "a fala compara duas coisas com números (A × B): dois círculos com área proporcional ao valor",
+      "campos": {
+        "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+        "a": "nome de A (até 20 letras)",
+        "valor_a": "número de A com unidade (até 9 letras)",
+        "b": "nome de B (até 20 letras)",
+        "valor_b": "número de B com unidade (até 9 letras)"
+      },
+      "exemplo": {
+        "titulo": "Altura × profundidade",
+        "a": "Monte Everest",
+        "valor_a": "8.849 m",
+        "b": "Fossa das Marianas",
+        "valor_b": "11.034 m"
+      }
+    },
+    {
+      "nome": "linha_do_tempo",
+      "arquivo": "cenas/linha_do_tempo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "data",
+        "lista"
+      ],
+      "quando": "a fala percorre datas ou etapas em ordem (3 a 4 marcos) num caminho tracejado que se desenha",
+      "campos": {
+        "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+        "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 30 letras)}]"
+      },
+      "exemplo": {
+        "titulo": "Descendo ao fundo",
+        "itens": [
+          {
+            "data": "1875",
+            "texto": "HMS Challenger mede a fossa"
+          },
+          {
+            "data": "1960",
+            "texto": "Trieste chega ao fundo"
+          },
+          {
+            "data": "2012",
+            "texto": "Cameron mergulha sozinho"
+          },
+          {
+            "data": "2019",
+            "texto": "Vescovo desce 5 vezes"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "rotulo",
+      "arquivo": "cenas/rotulo.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "local",
+        "titulo"
+      ],
+      "quando": "nome de lugar, pessoa ou conceito sobre a filmagem: o cartão verde de apresentação que entra pela esquerda",
+      "campos": {
+        "titulo": "nome (até 24 letras)",
+        "subtitulo": "complemento (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "Fossa das Marianas",
+        "subtitulo": "Oceano Pacífico"
+      }
+    },
+    {
+      "nome": "destaque",
+      "arquivo": "cenas/destaque.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "número ou dado sobre a filmagem: pílula ocre com o número e etiqueta terracota com a gota",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 40 letras)"
+      },
+      "exemplo": {
+        "valor": "1.086 bar",
+        "rotulo": "de pressão no fundo"
+      }
+    },
+    {
+      "nome": "moldura",
+      "arquivo": "cenas/moldura.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "palavra_chave"
+      ],
+      "quando": "a filmagem encolhe para uma janela de cantos redondos sobre o papel creme e um círculo com o dado chega ao lado (o reenquadramento do original)",
+      "campos": {
+        "valor": "número ou palavra curta (até 9 letras)",
+        "rotulo": "o que o número mede (até 34 letras)"
+      },
+      "exemplo": {
+        "valor": "11 km",
+        "rotulo": "de água sobre o fundo"
+      }
+    }
+  ],
+  "edicao": {
+    "movimento": {
+      "tipos": [
+        "deriva",
+        "lateral"
+      ],
+      "intensidade": 0.06,
+      "mao": 0,
+      "tremor": 0,
+      "quadros_por_s": 30,
+      "giro": 0
+    },
+    "cartao": {
+      "escala": 0.78,
+      "borda": 0.0,
+      "cor_borda": "#f5f0e0",
+      "sombra": 0.32,
+      "giro": 0,
+      "entrada": "nenhuma",
+      "fundo": "#f5f0e0",
+      "raio": 16
+    },
+    "cor": {
+      "contraste": 0.98,
+      "saturacao": 0.9,
+      "brilho": 0.02,
+      "balanco": [
+        0.03,
+        0.012,
+        -0.025
+      ],
+      "grao": 0.03,
+      "vinheta": 0.12,
+      "sepia": false
+    },
+    "moldura": "edicao/moldura.html",
+    "moldura_s": 0.5,
+    "transicao": {
+      "tipo": [
+        "fusao",
+        "fusao",
+        "fusao",
+        "corte"
+      ],
+      "dur_s": 0.8,
+      "cor": "#f5f0e0"
+    },
+    "legenda": {
+      "estilo": "karaoke",
+      "cor": "#f5f0e0",
+      "destaque": "#e0a043",
+      "caixa": "#4a3b2c",
+      "fonte": "assets/Outfit-700.ttf"
+    },
+    "ritmo": "suave"
+  }
+}

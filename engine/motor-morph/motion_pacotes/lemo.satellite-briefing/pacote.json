@@ -1,0 +1,229 @@
+{
+  "id": "lemo.satellite-briefing",
+  "nome": "Briefing de satélite",
+  "origem": "lemomo-ai/lemo-opuscar · styles/satellite-briefing",
+  "licenca": "MIT",
+  "tecnica": "o chão visto de cima em cinza de analista (luminância com contraste local, ombro que segura sal e nuvem abaixo do branco, tom azul-preto → prata fria, um quinto do croma; cor verdadeira só na órbita e onde a história vira) sob uma camada de analista: linhas brancas finas com halo escuro, colchetes de mira que estalam com sobra e viram a moldura do título, anéis que se desenham, linhas de distância com marcas que perseguem a leitura, contornos que imprimem atrás de uma varredura suave de satélite, rótulos presos ao chão por linha-guia e UMA leitura âmbar em Barlow Condensed leve que rola e pousa; mapa impresso (a promessa) arrancado por uma varredura; instrumentos em mono (altitude, barra de escala) da mesma câmera, que nunca para (zoom em escala log, deriva de 2–5 %)",
+  "relogio": "render",
+  "vitrine": "titulo",
+  "cenas": [
+    {
+      "nome": "titulo",
+      "arquivo": "cenas/titulo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "titulo"
+      ],
+      "quando": "abertura de bloco ou palavra-chave forte, 1 a 4 palavras",
+      "campos": {
+        "titulo": "1 a 4 palavras (até 22 letras)",
+        "subtitulo": "complemento curto (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "O FUNDO DO MAR",
+        "subtitulo": "o ponto mais fundo do planeta"
+      }
+    },
+    {
+      "nome": "numero",
+      "arquivo": "cenas/numero.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "um número, porcentagem ou estatística é o centro da fala",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 45 letras)"
+      },
+      "exemplo": {
+        "valor": "11.034 m",
+        "rotulo": "profundidade da Fossa das Marianas"
+      }
+    },
+    {
+      "nome": "lista",
+      "arquivo": "cenas/lista.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "lista"
+      ],
+      "quando": "a fala enumera 3 ou 4 coisas (tipos, causas, passos)",
+      "campos": {
+        "titulo": "título da lista (até 28 letras)",
+        "itens": "lista de 3 a 4 itens curtos (até 28 letras cada)"
+      },
+      "exemplo": {
+        "titulo": "Quem vive lá embaixo",
+        "itens": [
+          "Peixes-caracol",
+          "Anfípodes gigantes",
+          "Pepinos-do-mar",
+          "Bactérias"
+        ]
+      }
+    },
+    {
+      "nome": "citacao",
+      "arquivo": "cenas/citacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "citacao"
+      ],
+      "quando": "a fala cita uma frase dita por alguém",
+      "campos": {
+        "texto": "a frase citada (até 90 letras)",
+        "autor": "quem disse e quando (até 36 letras)"
+      },
+      "exemplo": {
+        "texto": "É como pousar na Lua, só que mais escuro.",
+        "autor": "James Cameron, 2012"
+      }
+    },
+    {
+      "nome": "comparacao",
+      "arquivo": "cenas/comparacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "comparacao"
+      ],
+      "quando": "a fala compara duas coisas com números (A × B)",
+      "campos": {
+        "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+        "a": "nome de A (até 22 letras)",
+        "valor_a": "número de A com unidade (até 9 letras)",
+        "b": "nome de B (até 22 letras)",
+        "valor_b": "número de B com unidade (até 9 letras)"
+      },
+      "exemplo": {
+        "titulo": "Altura × profundidade",
+        "a": "Monte Everest",
+        "valor_a": "8.849 m",
+        "b": "Fossa das Marianas",
+        "valor_b": "11.034 m"
+      }
+    },
+    {
+      "nome": "linha_do_tempo",
+      "arquivo": "cenas/linha_do_tempo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "data",
+        "lista"
+      ],
+      "quando": "a fala percorre datas ou etapas em ordem (3 a 4 marcos)",
+      "campos": {
+        "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+        "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 34 letras)}]"
+      },
+      "exemplo": {
+        "titulo": "Descendo ao fundo",
+        "itens": [
+          {
+            "data": "1875",
+            "texto": "HMS Challenger mede a fossa"
+          },
+          {
+            "data": "1960",
+            "texto": "Trieste chega ao fundo"
+          },
+          {
+            "data": "2012",
+            "texto": "Cameron mergulha sozinho"
+          },
+          {
+            "data": "2019",
+            "texto": "Vescovo desce 5 vezes"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "rotulo",
+      "arquivo": "cenas/rotulo.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "local",
+        "titulo"
+      ],
+      "quando": "nome de lugar, pessoa ou conceito sobre a filmagem (terço inferior)",
+      "campos": {
+        "titulo": "nome (até 24 letras)",
+        "subtitulo": "complemento (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "Fossa das Marianas",
+        "subtitulo": "Oceano Pacífico"
+      }
+    },
+    {
+      "nome": "destaque",
+      "arquivo": "cenas/destaque.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "número ou dado que salta por cima da filmagem",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 40 letras)"
+      },
+      "exemplo": {
+        "valor": "1.086 bar",
+        "rotulo": "de pressão no fundo"
+      }
+    }
+  ],
+  "edicao": {
+    "movimento": {
+      "tipos": [
+        "foco",
+        "deriva"
+      ],
+      "intensidade": 0.07
+    },
+    "cor": {
+      "contraste": 1.1,
+      "saturacao": 0.22,
+      "brilho": -0.02,
+      "balanco": [
+        -0.012,
+        0.0,
+        0.014
+      ],
+      "grao": 0.02,
+      "vinheta": 0.35
+    },
+    "moldura": "edicao/moldura.html",
+    "moldura_s": 2.0,
+    "transicao": {
+      "tipo": [
+        "html",
+        "corte"
+      ],
+      "dur_s": 0.6,
+      "cor": "#070B0E",
+      "html": "edicao/transicao.html"
+    },
+    "legenda": {
+      "estilo": "classica",
+      "cor": "#F2F5F6",
+      "destaque": "#FFBE55",
+      "caixa": "#05080B",
+      "fonte": "assets/Barlow-500.ttf"
+    },
+    "ritmo": "padrao"
+  }
+}

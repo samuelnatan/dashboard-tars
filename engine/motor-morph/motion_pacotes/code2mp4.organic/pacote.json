@@ -1,0 +1,235 @@
+{
+ "id": "code2mp4.organic",
+ "nome": "Orgânico",
+ "origem": "code2mp4/code2mp4 · motion-systems/organic (Nature / Organic)",
+ "licenca": "Apache-2.0",
+ "tecnica": "papel casca-de-ovo com grão a 5% e vazamento de luz dourada que deriva; formas que respiram com contorno por ruído simplex de semente (manchas verdes, curvas de nível, anéis de crescimento); caules desenhados por DrawSVG com folhas e flores que se abrem (power3.out); serifa Lora com uma palavra em itálico verde e um sublinhado de ouro que corre; tudo devagar: entradas de 0,7–0,8 s power2.out com desfoque 4 px → nítido, saída por desfoque suave (power1.in), sem escala em texto",
+ "relogio": "gsap",
+ "vitrine": "linha_do_tempo",
+ "cenas": [
+  {
+   "nome": "titulo",
+   "arquivo": "cenas/titulo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "titulo"
+   ],
+   "quando": "abertura de bloco ou palavra-chave forte, 1 a 5 palavras (a última vira itálico com sublinhado de ouro)",
+   "campos": {
+    "titulo": "1 a 5 palavras (até 28 letras)",
+    "subtitulo": "complemento curto (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "O FUNDO DO MAR",
+    "subtitulo": "o ponto mais fundo do planeta"
+   }
+  },
+  {
+   "nome": "numero",
+   "arquivo": "cenas/numero.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "um número ou estatística é o centro da fala (anéis de crescimento em volta)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 45 letras)"
+   },
+   "exemplo": {
+    "valor": "11.034 m",
+    "rotulo": "profundidade da Fossa das Marianas"
+   }
+  },
+  {
+   "nome": "lista",
+   "arquivo": "cenas/lista.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "lista"
+   ],
+   "quando": "a fala enumera 3 ou 4 coisas: um caule cresce e cada item abre numa folha",
+   "campos": {
+    "titulo": "tema da lista (até 28 letras)",
+    "itens": "3 a 4 itens curtos (até 26 letras cada)"
+   },
+   "exemplo": {
+    "titulo": "Quem vive lá embaixo",
+    "itens": [
+     "Peixes-caracol",
+     "Anfípodes gigantes",
+     "Pepinos-do-mar",
+     "Bactérias"
+    ]
+   }
+  },
+  {
+   "nome": "citacao",
+   "arquivo": "cenas/citacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "citacao"
+   ],
+   "quando": "a fala cita uma frase dita por alguém",
+   "campos": {
+    "texto": "a frase citada (até 90 letras)",
+    "autor": "quem disse e quando (até 36 letras)"
+   },
+   "exemplo": {
+    "texto": "É como pousar na Lua, só que mais escuro.",
+    "autor": "James Cameron, 2012"
+   }
+  },
+  {
+   "nome": "comparacao",
+   "arquivo": "cenas/comparacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "comparacao"
+   ],
+   "quando": "a fala compara duas coisas com números (A × B): duas células que crescem na proporção dos valores",
+   "campos": {
+    "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+    "a": "nome de A (até 22 letras)",
+    "valor_a": "número de A com unidade (até 9 letras)",
+    "b": "nome de B (até 22 letras)",
+    "valor_b": "número de B com unidade (até 9 letras)"
+   },
+   "exemplo": {
+    "titulo": "Altura × profundidade",
+    "a": "Monte Everest",
+    "valor_a": "8.849 m",
+    "b": "Fossa das Marianas",
+    "valor_b": "11.034 m"
+   }
+  },
+  {
+   "nome": "linha_do_tempo",
+   "arquivo": "cenas/linha_do_tempo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "data",
+    "lista"
+   ],
+   "quando": "a fala percorre datas ou etapas em ordem (3 a 4 marcos): uma trepadeira cresce e floresce em cada data",
+   "campos": {
+    "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+    "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 30 letras)}]"
+   },
+   "exemplo": {
+    "titulo": "Descendo ao fundo",
+    "itens": [
+     {
+      "data": "1875",
+      "texto": "HMS Challenger mede a fossa"
+     },
+     {
+      "data": "1960",
+      "texto": "Trieste chega ao fundo"
+     },
+     {
+      "data": "2012",
+      "texto": "Cameron mergulha sozinho"
+     },
+     {
+      "data": "2019",
+      "texto": "Vescovo desce 5 vezes"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "rotulo",
+   "arquivo": "cenas/rotulo.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "local",
+    "titulo"
+   ],
+   "quando": "nome de lugar, pessoa ou conceito sobre a filmagem (cartão branco que abre em diagonal com borda de ouro)",
+   "campos": {
+    "titulo": "nome (até 26 letras)",
+    "subtitulo": "complemento (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "Fossa das Marianas",
+    "subtitulo": "Oceano Pacífico"
+   }
+  },
+  {
+   "nome": "destaque",
+   "arquivo": "cenas/destaque.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "número ou dado que salta por cima da filmagem (dentro de uma célula clara que respira)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 40 letras)"
+   },
+   "exemplo": {
+    "valor": "1.086 bar",
+    "rotulo": "de pressão no fundo"
+   }
+  }
+ ],
+ "edicao": {
+  "movimento": {
+   "tipos": [
+    "deriva",
+    "lateral",
+    "giro",
+    "deriva"
+   ],
+   "intensidade": 0.055,
+   "mao": 0.5,
+   "tremor": 0
+  },
+  "cor": {
+   "contraste": 0.97,
+   "saturacao": 0.94,
+   "brilho": 0.015,
+   "balanco": [
+    0.022,
+    0.026,
+    -0.012
+   ],
+   "grao": 0.035,
+   "vinheta": 0.18
+  },
+  "moldura": "edicao/moldura.html",
+  "moldura_s": 2.0,
+  "transicao": {
+   "tipo": [
+    "html",
+    "fusao",
+    "fusao",
+    "html"
+   ],
+   "dur_s": 0.8,
+   "cor": "#F4F1EA",
+   "html": "edicao/transicao.html"
+  },
+  "legenda": {
+   "estilo": "karaoke",
+   "cor": "#2E4A2B",
+   "destaque": "#3F7A34",
+   "caixa": "#F4F1EA",
+   "fonte": "assets/Lora-600.ttf"
+  },
+  "ritmo": "lento"
+ }
+}

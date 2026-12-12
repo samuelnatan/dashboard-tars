@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.warm-grain/assets/grain.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.warm-grain/assets/grain.js"></script>
+<style>
+  /* o retângulo terracota do "momento 3" do original, ampliado em cartão de citação, com a gota como aspas */
+  #card { position: absolute; left: 0; top: 0; background: var(--extra1); border-radius: calc(var(--u) * 40); color: #fff; z-index: 4;
+    padding: calc(var(--u) * 64) calc(var(--u) * 76) calc(var(--u) * 70); box-shadow: 0 calc(var(--u) * 15) calc(var(--u) * 40) rgba(0, 0, 0, 0.18); }
+  #q { font-weight: 400; font-size: calc(var(--u) * 84); line-height: 1.16; letter-spacing: calc(var(--u) * -1.5); margin-top: calc(var(--u) * 26); }
+  #q .w { display: inline-block; white-space: pre; }
+  html.vertical #a { font-size: calc(var(--u) * 52) !important; }
+  #a { position: absolute; left: 0; top: 0; z-index: 6; font-weight: 700; font-size: calc(var(--u) * 46); padding: calc(var(--u) * 18) calc(var(--u) * 44); white-space: nowrap; color: #fff; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="papel" id="papel"></div>
+  <div id="card"><div id="q"></div></div>
+  <div class="forma pilula ocre sombra inter" id="a"></div>
+</div>
+<script>
+  PX.cores();
+  WG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical;
+    const cor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const card = document.getElementById("card"), q = document.getElementById("q"), a = document.getElementById("a");
+    const cw = V ? W * 0.88 : W * 0.68;
+    card.style.width = cw + "px";
+    const aspas = WG.icone(card, u(V ? 80 : 90), "rgba(255,255,255,0.9)");
+    card.insertBefore(aspas, q);
+    q.textContent = PX.t("texto", "");
+    PX.caber(q, cw - u(152), H * (V ? 0.3 : 0.4), 18);
+    // palavras em caixas próprias: entram em onda suave depois do cartão
+    const palavras = q.textContent.split(/(\s+)/);
+    q.textContent = "";
+    const ws = palavras.filter(p => p.trim()).map((p, i, arr) => WG.el("span", "w", q, p + (i < arr.length - 1 ? " " : "")));
+    a.textContent = PX.t("autor", "");
+    PX.caber(a, W * 0.7, u(80), 14);
+    const ch = card.getBoundingClientRect().height;
+    const x0 = (W - cw) / 2 - (V ? 0 : W * 0.04), y0 = Math.max(H * 0.06, (V ? H * 0.32 : H * 0.4) - ch / 2);
+    gsap.set(card, { left: x0, top: y0 });
+    const ar = a.getBoundingClientRect();
+    gsap.set(a, { left: Math.min(W * 0.95 - ar.width, x0 + cw - ar.width + (V ? -u(20) : u(70))), top: y0 + ch - ar.height * 0.45 });
+    if (!a.textContent) a.style.display = "none";
+    const papel = document.getElementById("papel");
+    if (!V) WG.pos(papel, W * 0.56, H * 0.06, W * 0.38, H * 0.5); else WG.pos(papel, W * 0.3, H * 0.04, W * 0.64, H * 0.2);
+    const D = V ? W * 0.26 : H * 0.26;
+    const verde = WG.pos(WG.el("div", "forma circulo verde sombra"), V ? W * 0.04 : W * 0.06, V ? H * 0.52 : H * 0.6, D, D);
+    document.getElementById("root").insertBefore(verde, card);
+    const grao = WG.grao();
+
+    const tl = gsap.timeline({ paused: true });
+    WG.tremer(tl, grao);
+    tl.fromTo(papel, { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 0.9, duration: 0.8, ease: "power2.inOut" }, 0);
+    tl.to(papel, { scale: 1, x: V ? 0 : u(20), duration: 0.5, ease: "power2.inOut" }, 2.4);
+    WG.chegar(tl, card, -u(40), u(15), 0.08);
+    tl.from(aspas, { scale: 0, rotation: -30, duration: 0.8, ease: "back.out(1.7)", transformOrigin: "50% 50%" }, 0.45);
+    tl.from(ws, { opacity: 0, y: u(14), duration: 0.6, ease: "power2.out", stagger: Math.min(0.06, 1.2 / Math.max(1, ws.length)) }, 0.55);
+    WG.chegar(tl, a, u(40), u(10), 0.9 + Math.min(1.2, ws.length * 0.06) * 0.6);
+    WG.chegar(tl, verde, -u(10), u(40), 0.4);
+    WG.boiar(tl, card, u(8), -u(6), 1.4);
+    WG.boiar(tl, verde, u(16), -u(12), 1.6);
+    tl.to(aspas, { rotation: 10, duration: PX.dur - 2, ease: "sine.inOut" }, 1.3);
+    WG.sair(tl, [a, card, verde, papel]);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

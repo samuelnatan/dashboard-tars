@@ -1,0 +1,240 @@
+{
+  "versao": 1,
+  "como_ler": "Cada problema: sintoma (o que a pessoa vê), causa, correção (para a pessoa) e acao_da_ia (o que a IA pode fazer). Casa pela medida ('quando': todas as condições valem; campo = caminho nos fatos do diagnóstico; operações igual, diferente, menor, maior, regex, nao_vazio) ou pelo registro da instalação ('log': expressão regular no fim de runtime/instalar.log). Gravidade: bloqueia (não instalar/continuar), atrapalha (consertar antes), aviso (contar à pessoa). Este arquivo é atualizado a cada versão, a partir do retorno de quem usa: a IA nunca o reescreve no PC da pessoa.",
+  "problemas": [
+    {
+      "id": "sem_placa_compativel",
+      "gravidade": "aviso",
+      "sintoma": "Nenhuma placa de vídeo da lista (só placa integrada, Intel, ou nenhuma).",
+      "causa": "O MOTOR MORPH foi feito para gravar na placa de vídeo: uma NVIDIA GeForce GTX 1050 Ti com 4 GB ou melhor, ou uma AMD Radeon RX 7000/9000. Sem ela, só o modo PC fraco grava, no processador e bem mais devagar.",
+      "correcao": "O MOTOR MORPH instala no modo PC fraco: grava vídeo sem a placa (monta no processador, sempre preso a 2 núcleos, e grava o arquivo no chip de vídeo do PC ou, sem ele, no processador), bem mais devagar: um vídeo de 10 minutos leva de 1 a 3 horas. A voz local fica de fora: a narração vem da voz grátis do Google (Gemini, chave em aistudio.google.com/apikey, que também faz os tempos da legenda), de outra voz por chave ou de um áudio da pessoa. Se a placa existe e não aparece, instale o driver dela pelo site do fabricante e rode o diagnóstico de novo.",
+      "acao_da_ia": "Explique os requisitos em palavras simples (placa, memória da placa, driver) e mostre as placas que o Windows vê (fatos.gpus). Explique o modo PC fraco (grava, mas bem mais devagar, e a voz precisa de uma chave ou de um áudio dela). Pergunte se a pessoa quer instalar assim e, com o sim, rode o instalador normal, sem -Placa: ele liga o modo PC fraco sozinho. Nunca use -Placa nesta placa, a não ser que a pessoa queira testar sabendo que a placa não vai gravar.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "gpu.familia", "regex": "^(integrada|nenhuma)$"}]
+    },
+    {
+      "id": "placa_fora_do_minimo",
+      "gravidade": "aviso",
+      "sintoma": "A placa é AMD RX 6000, RX 5000 ou outra AMD fora da lista, ou outra placa não reconhecida: abaixo do mínimo. (GeForce antiga com 4 GB ou mais e driver novo entra: o instalador usa o PyTorch CUDA 12.6.)",
+      "causa": "O mínimo é a GTX 1050 Ti de 4 GB na NVIDIA ou a RX 7000/9000 na AMD. O ROCm do Windows que o instalador baixa só traz código para a RX 7000/9000 (e Ryzen AI): nas placas AMD mais antigas o PyTorch da placa não roda.",
+      "correcao": "O MOTOR MORPH instala no modo PC fraco: grava vídeo sem a placa (monta no processador, sempre preso a 2 núcleos, e grava o arquivo no chip de vídeo do PC ou, sem ele, no processador), bem mais devagar: um vídeo de 10 minutos leva de 1 a 3 horas. A voz local fica de fora: a narração vem da voz grátis do Google (Gemini, chave em aistudio.google.com/apikey, que também faz os tempos da legenda), de outra voz por chave ou de um áudio da pessoa. Depois de trocar a placa, rode o instalador de novo para a instalação completa.",
+      "acao_da_ia": "Explique os requisitos e o modo PC fraco (grava, mas bem mais devagar, e a voz precisa de uma chave ou de um áudio dela). Pergunte se a pessoa quer instalar assim e, com o sim, rode o instalador normal, sem -Placa (modo PC fraco). Só use -Placa nvidia ou -Placa amd se ela quiser testar a instalação completa sabendo que a placa provavelmente não vai rodar.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "gpu.familia", "regex": "^(rx6000|outra)$"}]
+    },
+    {
+      "id": "placa_com_menos_de_4gb",
+      "gravidade": "aviso",
+      "sintoma": "A placa de vídeo tem menos de 4 GB de memória.",
+      "causa": "A voz, a legenda e a montagem do vídeo na placa não cabem em menos de 4 GB.",
+      "correcao": "O MOTOR MORPH instala no modo PC fraco: grava vídeo sem a placa (monta no processador, sempre preso a 2 núcleos, e grava o arquivo no chip de vídeo do PC ou, sem ele, no processador), bem mais devagar: um vídeo de 10 minutos leva de 1 a 3 horas. A voz local fica de fora: a narração vem da voz grátis do Google (Gemini, chave em aistudio.google.com/apikey, que também faz os tempos da legenda), de outra voz por chave ou de um áudio da pessoa. Para a instalação completa é preciso uma placa de 4 GB ou mais (GTX 1050 Ti para cima).",
+      "acao_da_ia": "Diga a memória medida (fatos.gpu.vram_gb) e explique em palavras simples, com o modo PC fraco (grava, mas bem mais devagar, e a voz precisa de uma chave ou de um áudio dela). Pergunte se a pessoa quer instalar assim; com o sim, rode o instalador normal, sem -Placa.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "gpu.familia", "regex": "^(rtx|gtx16|gtx10|nvidia_antiga|rx7000|rx9000|rx6000)$"}, {"campo": "gpu.vram_gb", "menor": 3.9}]
+    },
+    {
+      "id": "placa_de_4gb",
+      "gravidade": "aviso",
+      "sintoma": "A placa tem 4 GB (GTX 10 ou GTX 16 de entrada): é o mínimo aceito.",
+      "causa": "Com 4 GB voz, legenda e gravação andam mais devagar. Na GTX 10 o instalador usa o PyTorch CUDA 12.6.",
+      "correcao": "Instala e funciona (as imagens geradas vêm do navegador). Feche jogos e outros programas que usam a placa durante a produção.",
+      "acao_da_ia": "Só conte à pessoa e siga a instalação. Depois de instalar, rode o perfil da máquina (instalador/GUIA-DA-IA.md).",
+      "precisa_permissao": false,
+      "quando": [{"campo": "gpu.compativel", "igual": true}, {"campo": "gpu.vram_gb", "menor": 6}]
+    },
+    {
+      "id": "driver_nvidia_antigo",
+      "gravidade": "aviso",
+      "sintoma": "Driver da NVIDIA mais velho que o 551.76.",
+      "causa": "O codificador de vídeo da placa (NVENC) e o PyTorch CUDA 12.8 precisam do driver 551.76 ou mais novo.",
+      "correcao": "Atualize o driver pela NVIDIA App (Game Ready ou Studio), reinicie se ela pedir e rode o diagnóstico de novo. Sem atualizar, o MOTOR MORPH instala no modo PC fraco: grava, mas no processador e bem mais devagar.",
+      "acao_da_ia": "Explique que com este driver a placa fica fora dos requisitos (o vídeo só grava no modo PC fraco, bem mais devagar) e peça para a pessoa atualizar o driver ela mesma, de preferência antes de instalar. Se ela não quiser atualizar agora, pergunte e rode o instalador normal (modo PC fraco, bem mais devagar); depois de atualizar, rodar o instalador de novo faz a instalação completa. Não baixe nem instale driver.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "gpu.fabricante", "igual": "nvidia"}, {"campo": "gpu.driver_nvidia", "menor": 551.76}]
+    },
+    {
+      "id": "programa_ia_quebrado",
+      "gravidade": "atrapalha",
+      "sintoma": "Um programa de IA está quebrado (o Windows mostra o aviso de programa de 16 bits ou 'não é um aplicativo válido' ao abrir).",
+      "causa": "A instalação dele pelo npm não terminou e deixou um .exe reserva vazio no lugar do programa de verdade (caso visto com o opencode).",
+      "correcao": "Reinstale esse programa pelo jeito oficial dele (ou desinstale, se não usa). O MOTOR MORPH não abre programa quebrado.",
+      "acao_da_ia": "Mostre o caminho do arquivo (fatos.programas_invalidos). Não rode o arquivo. Pergunte antes de reinstalar ou desinstalar o programa.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "programas_invalidos", "nao_vazio": true}]
+    },
+    {
+      "id": "venv_quebrado",
+      "gravidade": "bloqueia",
+      "sintoma": "Um ambiente do MOTOR MORPH (venv_gpu, venv_omnivoice ou .venv) aponta para um Python que não existe mais neste lugar (pasta movida ou copiada para outro disco).",
+      "causa": "O ambiente guarda o caminho do Python de quando foi criado; depois de mover ou copiar a pasta, esse caminho some e o ambiente não abre.",
+      "correcao": "Rodar o instalador de novo (ele recria os ambientes).",
+      "acao_da_ia": "Mostre fatos.instalacao.venv_quebrados. Rode o instalador de novo (sem -SoConferir). Não edite o pyvenv.cfg à mão.",
+      "precisa_permissao": false,
+      "quando": [{"campo": "instalacao.venv_quebrados", "nao_vazio": true}]
+    },
+    {
+      "id": "hsa_override_global",
+      "gravidade": "atrapalha",
+      "sintoma": "Placa AMD com a variável HSA_OVERRIDE_GFX_VERSION ligada no Windows com um valor que não é o desta placa: a voz trava ou não acha a placa.",
+      "causa": "Outro programa gravou a variável para todo o Windows. Ela vale mais que o ajuste do MOTOR MORPH e faz o ROCm tratar a placa como outro modelo (só a RX 7600 usa 11.0.0).",
+      "correcao": "Apague a variável HSA_OVERRIDE_GFX_VERSION das variáveis de ambiente do seu usuário (se outro programa seu precisa dela, ele vai deixar de funcionar: decida você).",
+      "acao_da_ia": "Mostre o valor (fatos.ambiente). Pergunte antes. Com o sim, só na conta do usuário: [Environment]::SetEnvironmentVariable('HSA_OVERRIDE_GFX_VERSION', $null, 'User'). Se ela estiver no sistema (Machine), peça à pessoa: não rode nada como administrador.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "ambiente.hsa_errado", "igual": true}]
+    },
+    {
+      "id": "torch_desencontrado",
+      "gravidade": "bloqueia",
+      "sintoma": "PyTorch e torchvision não combinam (erro 'operator torchvision::nms does not exist'), o PyTorch é o de processador ou é de outra placa.",
+      "causa": "Um pacote puxou outra versão do PyTorch por cima da que o instalador pôs, ou uma instalação anterior deixou o par errado.",
+      "correcao": "Tirar o PyTorch errado e rodar o instalador de novo (ele baixa o par certo).",
+      "acao_da_ia": "ANTES DE TUDO: se fatos.gpu.compativel for falso ou a config tiver placa_compativel falso, a placa está fora da lista e isto NÃO é um PyTorch desencontrado: não desinstale nem reinstale nada, explique os requisitos à pessoa (problemas sem_placa_compativel ou placa_fora_do_minimo). Só então: veja fatos.torch.problema. Se o PyTorch está dentro de runtime\\venv_gpu ou runtime\\venv_omnivoice: runtime\\<ambiente>\\Scripts\\python.exe -m pip uninstall -y torch torchvision torchaudio. Se é o da base: runtime\\python312\\python.exe -m pip uninstall -y torch torchvision torchaudio. Depois rode o instalador de novo (sem -SoConferir).",
+      "precisa_permissao": false,
+      "quando": [{"campo": "torch.problema", "nao_vazio": true}],
+      "log": "torchvision::nms does not exist|Couldn't load custom C\\+\\+ ops|has requirement torch==|requires torch==|PyTorch [^\\r\\n]*SEM PLACA"
+    },
+    {
+      "id": "disco_pouco_instalar",
+      "gravidade": "bloqueia",
+      "sintoma": "Pouco espaço no disco para instalar (menos de 25 GB livres).",
+      "causa": "A instalação completa baixa ~10 GB e ocupa ~15 GB (pede 25 GB livres), mais o espaço dos vídeos. A instalação do modo PC fraco (placa fora do mínimo) pede uns 10 GB.",
+      "correcao": "Libere espaço nesse disco ou descompacte o MOTOR MORPH numa pasta de outro disco com mais espaço.",
+      "acao_da_ia": "Mostre o espaço livre de cada disco (Get-PSDrive -PSProvider FileSystem). Não apague nada da pessoa.",
+      "precisa_permissao": false,
+      "quando": [{"campo": "gpu.compativel", "igual": true}, {"campo": "disco.livre_gb", "menor": 25}, {"campo": "instalacao.estado", "diferente": "instalado"}],
+      "log": "No space left on device|not enough space on the disk|There is not enough space|\\[Errno 28\\]|espaço insuficiente"
+    },
+    {
+      "id": "disco_pouco_instalar_leve",
+      "gravidade": "bloqueia",
+      "sintoma": "Pouco espaço no disco para a instalação do modo PC fraco (menos de 10 GB livres).",
+      "causa": "A placa está fora do mínimo, então o instalador faz a instalação do modo PC fraco, que pede uns 10 GB livres (mais o espaço dos vídeos).",
+      "correcao": "Libere espaço nesse disco ou descompacte o MOTOR MORPH numa pasta de outro disco com mais espaço.",
+      "acao_da_ia": "Mostre o espaço livre de cada disco (Get-PSDrive -PSProvider FileSystem). Não apague nada da pessoa.",
+      "precisa_permissao": false,
+      "quando": [{"campo": "gpu.compativel", "igual": false}, {"campo": "disco.livre_gb", "menor": 10}, {"campo": "instalacao.estado", "diferente": "instalado"}]
+    },
+    {
+      "id": "disco_pouco_videos",
+      "gravidade": "aviso",
+      "sintoma": "Menos de 10 GB livres: um vídeo longo pode não caber.",
+      "causa": "Cada vídeo longo usa alguns GB entre mídia, voz e quadros.",
+      "correcao": "Libere espaço no disco do MOTOR MORPH ou mova a pasta do MOTOR MORPH para outro disco com espaço.",
+      "acao_da_ia": "Só conte à pessoa.",
+      "precisa_permissao": false,
+      "quando": [{"campo": "disco.livre_gb", "menor": 10}, {"campo": "instalacao.estado", "igual": "instalado"}]
+    },
+    {
+      "id": "versao_misturada",
+      "gravidade": "bloqueia",
+      "sintoma": "A pasta mistura duas versões do MOTOR MORPH (uma versão foi descompactada por cima da outra).",
+      "causa": "Arquivos de programa não batem com o MANIFESTO.json desta versão, ou sobraram arquivos de outra versão.",
+      "correcao": "Descompacte a versão nova numa pasta NOVA e vazia. Da pasta velha, traga só config.json, projetos\\ e as suas vozes (vozes\\), se quiser.",
+      "acao_da_ia": "Mostre fatos.pacote.diferentes e fatos.pacote.sobrando. Não apague a pasta velha: pergunte antes de copiar qualquer coisa.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "pacote.misturado", "igual": true}]
+    },
+    {
+      "id": "pacote_sem_rotas",
+      "gravidade": "bloqueia",
+      "sintoma": "O programa está instalado, mas a pasta não tem nenhuma rota das gavetas: o estúdio abriria vazio.",
+      "causa": "A pasta do MOTOR MORPH está incompleta ou foi descompactada pela metade.",
+      "correcao": "Reinstalar o pacote: descompacte a versão de novo numa pasta nova e vazia e rode o instalador.",
+      "acao_da_ia": "Mostre fatos.pacote.rotas. Não apague a pasta velha: pergunte antes de copiar qualquer coisa.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "pacote.rotas", "menor": 1}, {"campo": "instalacao.estado", "igual": "instalado"}]
+    },
+    {
+      "id": "python_global",
+      "gravidade": "atrapalha",
+      "sintoma": "PYTHONPATH ligado no Windows: os ambientes do MOTOR MORPH carregam pacotes de outro Python.",
+      "causa": "Outro programa ou uma instalação antiga do Python gravou a variável para todo o Windows.",
+      "correcao": "Apague PYTHONPATH das variáveis de ambiente do seu usuário (outro programa seu pode depender delas: decida você).",
+      "acao_da_ia": "Pergunte antes. Com o sim, só na conta do usuário: [Environment]::SetEnvironmentVariable('PYTHONPATH', $null, 'User'). Abra um terminal novo depois.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "ambiente.pythonpath", "nao_vazio": true}],
+      "log": "Fatal Python error: init_fs_encoding|ModuleNotFoundError: No module named 'encodings'"
+    },
+    {
+      "id": "pythonhome_global",
+      "gravidade": "atrapalha",
+      "sintoma": "PYTHONHOME ligado no Windows: o Python do MOTOR MORPH procura a biblioteca dele em outra pasta.",
+      "causa": "Outro programa ou uma instalação antiga do Python gravou a variável para todo o Windows.",
+      "correcao": "Apague PYTHONHOME das variáveis de ambiente do seu usuário.",
+      "acao_da_ia": "Pergunte antes. Com o sim: [Environment]::SetEnvironmentVariable('PYTHONHOME', $null, 'User'). Abra um terminal novo depois.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "ambiente.pythonhome", "nao_vazio": true}]
+    },
+    {
+      "id": "pasta_onedrive",
+      "gravidade": "atrapalha",
+      "sintoma": "O MOTOR MORPH está numa pasta do OneDrive: arquivos somem, ficam 'só na nuvem' ou travam durante a instalação.",
+      "causa": "O OneDrive sincroniza milhares de arquivos dos ambientes e dos modelos enquanto eles são escritos.",
+      "correcao": "Mova a pasta do MOTOR MORPH para fora do OneDrive (ex.: C:\\MOTOR MORPH ou D:\\MOTOR MORPH) e rode de novo.",
+      "acao_da_ia": "Sugira uma pasta curta fora do OneDrive e pergunte antes de mover.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "pasta.onedrive", "igual": true}]
+    },
+    {
+      "id": "caminho_longo",
+      "gravidade": "atrapalha",
+      "sintoma": "A pasta do MOTOR MORPH tem o caminho muito comprido: a instalação do navegador ou dos pacotes falha com 'caminho não encontrado'.",
+      "causa": "Sem caminhos longos ligados, o Windows não abre arquivos com mais de 260 letras no caminho, e os pacotes têm pastas fundas.",
+      "correcao": "Mova a pasta para um caminho curto, como C:\\MOTOR MORPH.",
+      "acao_da_ia": "Sugira C:\\MOTOR MORPH e pergunte antes de mover. Não mude configuração do Windows (registro) para ligar caminhos longos.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "pasta.tamanho", "maior": 80}, {"campo": "windows.caminhos_longos", "igual": false}],
+      "log": "path too long|Filename too long|PathTooLongException|ENAMETOOLONG"
+    },
+    {
+      "id": "windows_sem_ferramentas",
+      "gravidade": "bloqueia",
+      "sintoma": "Falta o curl.exe ou o tar.exe do Windows (Windows 10 antigo).",
+      "causa": "O instalador baixa e descompacta com as ferramentas que vêm no Windows 10 1803 ou mais novo.",
+      "correcao": "Atualize o Windows pelo Windows Update e rode de novo.",
+      "acao_da_ia": "Peça para a pessoa atualizar o Windows. Não instale nada no sistema.",
+      "precisa_permissao": true,
+      "quando": [{"campo": "windows.build", "menor": 17134}]
+    },
+    {
+      "id": "windows_32_bits",
+      "gravidade": "bloqueia",
+      "sintoma": "Windows de 32 bits.",
+      "causa": "Python, PyTorch e os modelos da placa só existem para 64 bits.",
+      "correcao": "Precisa de Windows 10 ou 11 de 64 bits.",
+      "acao_da_ia": "Pare: não instale.",
+      "precisa_permissao": false,
+      "quando": [{"campo": "windows.bits64", "igual": false}]
+    },
+    {
+      "id": "pouca_memoria",
+      "gravidade": "aviso",
+      "sintoma": "Menos de 16 GB de memória RAM.",
+      "causa": "Voz, legenda e montagem usam bastante memória ao mesmo tempo.",
+      "correcao": "Funciona, mas feche outros programas pesados (jogos, navegador com muitas abas) durante a produção.",
+      "acao_da_ia": "Só conte à pessoa.",
+      "precisa_permissao": false,
+      "quando": [{"campo": "ram_gb", "menor": 15}]
+    },
+    {
+      "id": "internet_caiu",
+      "gravidade": "atrapalha",
+      "sintoma": "Um download parou no meio.",
+      "causa": "A internet caiu ou a fonte oficial demorou a responder.",
+      "correcao": "Rode o instalador de novo: ele continua de onde parou.",
+      "acao_da_ia": "Rode o instalador de novo (sem apagar runtime\\_downloads).",
+      "precisa_permissao": false,
+      "log": "download falhou|Could not resolve host|curl: \\((6|7|18|28|35|56)\\)|ConnectionResetError|ReadTimeoutError"
+    },
+    {
+      "id": "download_corrompido",
+      "gravidade": "atrapalha",
+      "sintoma": "Um arquivo baixado não bateu com o resumo oficial.",
+      "causa": "O download veio estragado (internet instável, antivírus ou proxy mexendo no arquivo). O instalador já apagou o arquivo ruim.",
+      "correcao": "Rode o instalador de novo. Se repetir sempre no mesmo arquivo, exporte o diagnóstico e use-o ao pedir ajuda.",
+      "acao_da_ia": "Rode o instalador de novo uma vez. Não desligue o antivírus.",
+      "precisa_permissao": false,
+      "log": "não é o original"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura da Colagem: o acabamento do demo 06-collage por cima da página inteira — grão de filme 35 mm e poeira
+// que fervem a 6 qps (como as peças paradas), vinheta de impressão e dois pedaços de fita washi nos cantos da tela
+// segurando a página. O meio fica livre.
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H);
+const RAIZ = "/mg15.06-collage/assets/";
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const carregar = src => new Promise((ok, erro) => { const im = new Image(); im.onload = () => ok(im); im.onerror = erro; im.src = src; });
+let GRAO, POEIRA = [], WASHI = [];
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const f = Math.floor(t * 6 + 1e-6), r = PX.aleatorio(f * 7 + 1);
+  // grão: ladrilho de 2048 com deslocamento novo a cada 1/6 s
+  const ox = Math.floor(r() * 1024), oy = Math.floor(r() * 1024);
+  g.globalAlpha = 1;
+  for (let x = -ox; x < W; x += 2048) for (let y = -oy; y < H; y += 2048) g.drawImage(GRAO, x, y);
+  // poeira
+  g.save(); g.globalAlpha = 0.5; g.translate(W / 2, H / 2); g.scale(f % 2 ? -1 : 1, f % 3 ? 1 : -1);
+  const pz = POEIRA[f % 2], esc = Math.max(W / pz.width, H / pz.height) * 1.02;
+  g.drawImage(pz, -pz.width * esc / 2, -pz.height * esc / 2, pz.width * esc, pz.height * esc); g.restore();
+  // vinheta de impressão
+  const v = g.createRadialGradient(W / 2, H / 2, M * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+  v.addColorStop(0, "rgba(40,22,10,0)"); v.addColorStop(1, "rgba(40,22,10,0.38)");
+  g.globalAlpha = 1; g.fillStyle = v; g.fillRect(0, 0, W, H);
+  // fita washi nos cantos (posta à mão, treme ±1 px a 6 qps)
+  const tw = M * 0.3, th = M * 0.075;
+  for (const [x, y, a, k] of [[W * 0.06, H * 0.07, -0.7, 0], [W * 0.94, H * 0.08, 0.65, 1]]) {
+    g.save(); g.translate(x + (r() - 0.5) * 2, y + (r() - 0.5) * 2); g.rotate(a); g.globalAlpha = 0.9;
+    g.drawImage(WASHI[k], -tw / 2, -th / 2, tw, th); g.restore();
+  }
+};
+(async () => {
+  const gr = await carregar(RAIZ + "grain_film35_2048.png");
+  // grão cinza (128 = neutro) vira claro/escuro transparente
+  const c2 = document.createElement("canvas"); c2.width = gr.width; c2.height = gr.height;
+  const x2 = c2.getContext("2d"); x2.drawImage(gr, 0, 0);
+  const im = x2.getImageData(0, 0, c2.width, c2.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const v = d[i] - 128, c = v > 0 ? 255 : 0; d[i] = d[i + 1] = d[i + 2] = c; d[i + 3] = Math.min(255, Math.abs(v) * 0.9); }
+  x2.putImageData(im, 0, 0); GRAO = c2;
+  POEIRA = [await carregar(RAIZ + "dust_01_3840x2160.png"), await carregar(RAIZ + "dust_03_3840x2160.png")];
+  WASHI = [await carregar(RAIZ + "washi_solid_12.png"), await carregar(RAIZ + "washi_solid_14.png")];
+  window.__ready = true;
+})();
+</script></body></html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/motor_morph.arquivo/assets/dossie.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/motor_morph.webdoc/assets/webdoc.js"></script><script src="/motor_morph.arquivo/assets/dossie.js"></script>
+<style>
+  /* etiquetas de papel rasgado coladas na mesa, uma a uma, cada uma datilografada, com o número em ouro */
+  #t { position: absolute; left: 12%; top: 10%; font-size: calc(var(--u) * 58); color: var(--extra1); }
+  html.vertical #t { left: 8%; }
+  .et { position: absolute; left: 14%; display: flex; align-items: center; gap: calc(var(--u) * 26); background: var(--extra1);
+        padding: calc(var(--u) * 18) calc(var(--u) * 40); box-shadow: 0 calc(var(--u) * 10) calc(var(--u) * 24) #00000066; }
+  html.vertical .et { left: 8%; }
+  .et .n { font-size: calc(var(--u) * 54); }
+  .et .tx { font-size: calc(var(--u) * 48); white-space: nowrap; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div class="serif" id="t"></div><div id="ets"></div></div>
+<script>
+  PX.cores(); DS.mesa();
+  const itens = PX.lista("itens", ["um", "dois", "três"]).slice(0, 4), ets = document.getElementById("ets"), r = PX.aleatorio(9);
+  document.getElementById("t").textContent = PX.t("titulo", "");
+  PX.caber(document.getElementById("t"), PX.W * 0.8, PX.H * 0.1);
+  const topo = PX.H * (PX.vertical ? 0.2 : 0.27), passoY = PX.H * (PX.vertical ? 0.1 : 0.13);
+  itens.forEach((x, i) => {
+    ets.insertAdjacentHTML("beforeend", `<div class="et" style="top:${topo + i * passoY}px"><div class="serif ouro n">${String(i + 1).padStart(2, "0")}</div><div class="maq tx"></div></div>`);
+    const et = ets.lastElementChild, tx = et.querySelector(".tx");
+    tx.textContent = x; PX.caber(tx, PX.W * (PX.vertical ? 0.62 : 0.6), PX.H * 0.08);
+    TN_rasgo(et, 20 + i);
+  });
+  function TN_rasgo(el, s) {   // bordas laterais rasgadas
+    const a = PX.aleatorio(s), p = [];
+    for (let k = 0; k <= 10; k++) p.push(`${(a() * 2.5).toFixed(1)}% ${k * 10}%`);
+    for (let k = 10; k >= 0; k--) p.push(`${(100 - a() * 2.5).toFixed(1)}% ${k * 10}%`);
+    el.style.clipPath = `polygon(${p.join(",")})`;
+  }
+  const tl = gsap.timeline({ paused: true });
+  tl.from("#t", { opacity: 0, x: -PX.u(20), duration: 0.35, ease: "power3.out" }, 0.05);
+  const passo = Math.min(0.75, (PX.dur - 1.6) / Math.max(1, itens.length));
+  document.querySelectorAll(".et").forEach((et, i) => {
+    DS.pousar(tl, et, 0.3 + i * passo, (r() - 0.5) * 3, 0.4);
+    WD.datilografar(tl, et.querySelector(".tx"), itens[i], 0.55 + i * passo, 30, false);
+  });
+  DS.fechar(tl, ["#t", "#ets"]);
+</script></body></html>

@@ -1,0 +1,247 @@
+{
+ "id": "code2mp4.tech",
+ "nome": "Tecnológico",
+ "origem": "code2mp4/code2mp4 · motion-systems/tech (Tech / Terminal)",
+ "licenca": "Apache-2.0",
+ "tecnica": "interface de desenvolvedor no escuro GitHub (#0D1117) com grade de pontos que desliza e varredura CRT a 3%; cada cena abre por dissolução em grade 4×3 e fecha recompondo os ladrilhos; JetBrains Mono com brilho nos títulos, texto que se decodifica (scramble com semente), digitação com cursor de bloco piscando em degraus, glitch cromático azul/verde uma vez (steps(4)); terminais, painéis de 1 px e cantos de 4 px, linhas reveladas por clip-path (0,1 s entre linhas), log de commits, barras de benchmark em blocos, contagem power2.out e back.out(1.4) nos destaques; ritmo rápido e confiante",
+ "relogio": "gsap",
+ "vitrine": "titulo",
+ "cenas": [
+  {
+   "nome": "titulo",
+   "arquivo": "cenas/titulo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "titulo"
+   ],
+   "quando": "abertura de bloco ou palavra-chave forte, 1 a 4 palavras (decodifica, pisca o cursor e dá um glitch)",
+   "campos": {
+    "titulo": "1 a 4 palavras (até 22 letras)",
+    "subtitulo": "complemento curto, aparece digitado como comentário (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "O FUNDO DO MAR",
+    "subtitulo": "o ponto mais fundo do planeta"
+   }
+  },
+  {
+   "nome": "numero",
+   "arquivo": "cenas/numero.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "um número ou estatística é o centro da fala (painel de métrica com série desenhando)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 45 letras)"
+   },
+   "exemplo": {
+    "valor": "11.034 m",
+    "rotulo": "profundidade da Fossa das Marianas"
+   }
+  },
+  {
+   "nome": "lista",
+   "arquivo": "cenas/lista.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "lista"
+   ],
+   "quando": "a fala enumera 3 ou 4 coisas: um terminal digita cada item e marca ✓",
+   "campos": {
+    "titulo": "tema da lista (até 28 letras)",
+    "itens": "3 a 4 itens curtos (até 26 letras cada)"
+   },
+   "exemplo": {
+    "titulo": "Quem vive lá embaixo",
+    "itens": [
+     "Peixes-caracol",
+     "Anfípodes gigantes",
+     "Pepinos-do-mar",
+     "Bactérias"
+    ]
+   }
+  },
+  {
+   "nome": "citacao",
+   "arquivo": "cenas/citacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "citacao"
+   ],
+   "quando": "a fala cita uma frase dita por alguém (a frase é digitada; o autor se decodifica)",
+   "campos": {
+    "texto": "a frase citada (até 90 letras)",
+    "autor": "quem disse e quando (até 36 letras)"
+   },
+   "exemplo": {
+    "texto": "É como pousar na Lua, só que mais escuro.",
+    "autor": "James Cameron, 2012"
+   }
+  },
+  {
+   "nome": "comparacao",
+   "arquivo": "cenas/comparacao.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "comparacao"
+   ],
+   "quando": "a fala compara duas coisas com números (A × B): barras de benchmark em blocos, o maior em verde",
+   "campos": {
+    "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+    "a": "nome de A (até 22 letras)",
+    "valor_a": "número de A com unidade (até 9 letras)",
+    "b": "nome de B (até 22 letras)",
+    "valor_b": "número de B com unidade (até 9 letras)"
+   },
+   "exemplo": {
+    "titulo": "Altura × profundidade",
+    "a": "Monte Everest",
+    "valor_a": "8.849 m",
+    "b": "Fossa das Marianas",
+    "valor_b": "11.034 m"
+   }
+  },
+  {
+   "nome": "linha_do_tempo",
+   "arquivo": "cenas/linha_do_tempo.html",
+   "cobre": true,
+   "dur_s": 5,
+   "modelos": [
+    "data",
+    "lista"
+   ],
+   "quando": "a fala percorre datas ou etapas em ordem (3 a 4 marcos), como um log de commits",
+   "campos": {
+    "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+    "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 30 letras)}]"
+   },
+   "exemplo": {
+    "titulo": "Descendo ao fundo",
+    "itens": [
+     {
+      "data": "1875",
+      "texto": "HMS Challenger mede a fossa"
+     },
+     {
+      "data": "1960",
+      "texto": "Trieste chega ao fundo"
+     },
+     {
+      "data": "2012",
+      "texto": "Cameron mergulha sozinho"
+     },
+     {
+      "data": "2019",
+      "texto": "Vescovo desce 5 vezes"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "rotulo",
+   "arquivo": "cenas/rotulo.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "palavra_chave",
+    "local",
+    "titulo"
+   ],
+   "quando": "nome de lugar, pessoa ou conceito sobre a filmagem (painel que abre com linha de varredura)",
+   "campos": {
+    "titulo": "nome (até 24 letras)",
+    "subtitulo": "complemento, digitado (até 40 letras, opcional)"
+   },
+   "exemplo": {
+    "titulo": "Fossa das Marianas",
+    "subtitulo": "Oceano Pacífico"
+   }
+  },
+  {
+   "nome": "destaque",
+   "arquivo": "cenas/destaque.html",
+   "cobre": false,
+   "dur_s": 5,
+   "modelos": [
+    "numero",
+    "data"
+   ],
+   "quando": "número ou dado que salta por cima da filmagem (contador de HUD com blocos e glitch)",
+   "campos": {
+    "valor": "número com unidade ou % (até 9 letras)",
+    "rotulo": "o que o número mede (até 40 letras)"
+   },
+   "exemplo": {
+    "valor": "1.086 bar",
+    "rotulo": "de pressão no fundo"
+   }
+  }
+ ],
+ "edicao": {
+  "movimento": {
+   "tipos": [
+    "foco",
+    "lateral",
+    "foco",
+    "deriva"
+   ],
+   "intensidade": 0.1,
+   "mao": 0,
+   "tremor": 0,
+   "foco_s": 1.4
+  },
+  "cartao": {
+   "escala": 0.8,
+   "borda": 0.0016,
+   "cor_borda": "#30363D",
+   "sombra": 0.0,
+   "giro": 0,
+   "entrada": "nenhuma",
+   "fundo": "#0D1117",
+   "raio": 5
+  },
+  "cor": {
+   "contraste": 1.12,
+   "saturacao": 0.82,
+   "brilho": 0.0,
+   "balanco": [
+    -0.012,
+    0.0,
+    0.03
+   ],
+   "grao": 0.02,
+   "vinheta": 0.2,
+   "linhas": 0.1
+  },
+  "moldura": "edicao/moldura.html",
+  "moldura_s": 2.0,
+  "transicao": {
+   "tipo": [
+    "html",
+    "glitch",
+    "html",
+    "corte"
+   ],
+   "dur_s": 0.33,
+   "cor": "#0D1117",
+   "html": "edicao/transicao.html"
+  },
+  "legenda": {
+   "estilo": "classica",
+   "cor": "#E6EDF3",
+   "destaque": "#58A6FF",
+   "caixa": "#0D1117",
+   "fonte": "assets/JetBrainsMono-700.ttf"
+  },
+  "ritmo": "rapido"
+ }
+}

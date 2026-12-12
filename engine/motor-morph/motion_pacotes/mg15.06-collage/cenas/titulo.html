@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Título: colagem montada à mão em 12 qps — disco vermelho construtivista, jornais rasgados com fita, a "foto do
+// abismo" reticulada, o peixe-lanterna e a água-viva recortados com borda de tesoura; o título bate letra por letra
+// como bilhete de resgate (cada letra um recorte com fonte e papel próprios), a faixa preta diagonal traz o
+// subtítulo, a mão-indicador entra e aponta; tudo ferve a 6 qps com tremor de mão semeado.
+import * as C from '/mg15.06-collage/assets/colagem.js';
+const { W, H, V, S } = C;
+const X = await C.iniciar();
+const titulo = PX.t('titulo', ''), sub = PX.t('subtitulo', '');
+const peixe = C.peixeLanterna(), agua = C.aguaViva(), foto = C.fotoAbismo(Math.round(760 * S), Math.round(520 * S));
+const L = V ? { disco: [0.52, 0.27, 0.2], foto: [0.5, 0.25], peixe: [0.56, 0.3, 0.9], agua: [0.84, 0.13, 0.55], newsA: [0.86, 0.06], newsB: [0.1, 0.4], tit: [0.5, 0.48, 0.9, 0.18], faixa: [0.5, 0.6, -5], mao: [0.12, 0.47], terra: [0.24, 0.8, 1.15], news2: [0.82, 0.86] }
+              : { disco: [0.64, 0.44, 0.34], foto: [0.64, 0.42], peixe: [0.68, 0.5, 1.0], agua: [0.88, 0.6, 0.6], newsA: [0.84, 0.17], newsB: [0.08, 0.56], tit: [0.31, 0.42, 0.5, 0.46], faixa: [0.42, 0.72, -7], mao: [0.04, 0.5], terra: [0.09, 0.14, 0.5] };
+const T = { disco: 0.25, newsA: 0.33, newsB: 0.42, foto: 0.58, peixe: 0.83, agua: 1.0, tit0: 1.25 };
+const RS = C.ransom(titulo.toUpperCase(), { x: L.tit[0] * W, y: L.tit[1] * H, w: L.tit[2] * W, h: L.tit[3] * H }, { max: 240, maxLinhas: V ? 3 : 3, semente: 7 });
+RS.chips.forEach((q) => (q.t0 = T.tit0 + q.i / 12));
+const tFaixa = C.q12(Math.min(T.tit0 + RS.chips.length / 12 + 0.3, 3.0)), tMao = tFaixa + 0.5;
+const fw = V ? W * 1.3 : W * 1.1, ffs = C.caberFonte(sub.toUpperCase(), 'Anton', 400, (V ? 74 : 96) * S, (V ? W * 0.84 : W * 0.66), 2.5);
+
+C.rodar((c, t) => {
+  c.save();
+  C.rostrum(c, t, { socos: [T.peixe, T.tit0], zoom: 0.035, px: W * 0.5, py: H * 0.45 });
+  C.pagina(c);
+  // disco vermelho por trás de tudo
+  const sd = C.slap(t, T.disco);
+  if (sd) { const [jx, jy] = C.jit(5, t, sd.lift ? 2 : 1, sd.lift ? 12 : 6), r = L.disco[2] * H;
+    c.save(); c.translate(L.disco[0] * W + jx - 40 * S * sd.lift, L.disco[1] * H + jy - 20 * S * sd.lift); c.scale(sd.s, sd.s);
+    c.beginPath(); for (let i = 0; i < 44; i++) { const a = i / 44 * 2 * C.PI, rr = r + (C.hash(9, i) - 0.5) * 5 * S; i ? c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : c.moveTo(rr, 0); }
+    c.closePath(); C.shadow(c, sd.lift, 0.3); c.fillStyle = C.PAT.red; c.fill(); c.restore(); C.noShadow(c); }
+  // jornais rasgados + fita
+  const sa = C.slap(t, T.newsA); if (sa) { C.piece(c, C.I.news_a, L.newsA[0] * W, L.newsA[1] * H, { rot: 3.2 * C.DEG, s: sa.s * S * 0.9, lift: sa.lift, id: 6, t, ...C.boil(sa.k < 2) }); if (sa.k >= 1) C.tape(c, C.I.tapeW, L.newsA[0] * W - 130 * S, L.newsA[1] * H - 170 * S, 170 * S, 0.55, 8, t); }
+  const sb = C.slap(t, T.newsB, 2); if (sb) { C.piece(c, C.I.news_b, L.newsB[0] * W, L.newsB[1] * H, { rot: -5.5 * C.DEG, s: sb.s * S * 0.85, lift: sb.lift, id: 2, t, ...C.boil(sb.k < 2) }); if (sb.k >= 1) C.tape(c, C.I.tapeK, L.newsB[0] * W + 20 * S, L.newsB[1] * H - 230 * S, 200 * S, -0.14, 3, t); }
+  // a Terra (planeta-oceano) e mais jornal no rodapé do 9:16
+  const se = C.slap(t, 0.5, 2); if (se) C.piece(c, C.I.earth, L.terra[0] * W, L.terra[1] * H, { rot: -0.2 + (Math.floor(t * 6) % 2 ? 0.05 : -0.05), s: se.s * L.terra[2] * S, lift: se.lift, id: 33, t, ...C.boil(se.k < 2) });
+  if (L.news2) { const s2 = C.slap(t, 0.66, 2); if (s2) { C.piece(c, C.I.news_b, L.news2[0] * W, L.news2[1] * H, { rot: 7 * C.DEG, s: s2.s * S * 0.8, lift: s2.lift, id: 34, t, ...C.boil(s2.k < 2) }); if (s2.k >= 1) C.tape(c, C.I.tapeW, L.news2[0] * W, L.news2[1] * H - 210 * S, 180 * S, 0.2, 35, t); } }
+  // foto do abismo
+  const sf = C.slap(t, T.foto); if (sf) C.piece(c, foto, L.foto[0] * W, L.foto[1] * H, { rot: -2 * C.DEG, s: sf.s, lift: sf.lift, id: 11, t, ...C.boil(sf.k < 2) });
+  // peixe-lanterna: entra nadando em 4 passos (stop-motion) e bate; depois boceja a 6 qps
+  const kp = C.ks(t, T.peixe);
+  if (kp >= -4) {
+    const U = [0.0, 0.35, 0.68, 0.9][Math.max(0, Math.min(3, kp + 4))], fx = L.peixe[0] * W, fy = L.peixe[1] * H;
+    const x = kp < 0 ? C.lerp(W * 1.2, fx, U) : fx, y = kp < 0 ? fy - Math.sin(U * C.PI) * 60 * S : fy;
+    const sw = kp >= 0 ? (Math.floor(t * 6) % 2 ? 0.035 : -0.035) : 0.12 * (kp % 2 ? 1 : -1);
+    C.piece(c, peixe, x, y, { rot: sw, s: L.peixe[2] * S * (kp === 0 ? 1.03 : 1), sy: kp === 0 ? 0.95 : 1, lift: kp < 0 ? 0.9 : 0.12, id: 31, t, ...C.boil(kp <= 0) });
+    C.flecks(c, [[x - 200 * S, y, -1, 0.2], [x + 180 * S, y - 60 * S, 1, -0.5]], kp, 90, 6);
+  }
+  // água-viva: sobe em degraus e pulsa (substituição de 2 poses a 6 qps)
+  const kj = C.ks(t, T.agua);
+  if (kj >= -3) { const st = Math.floor(t * 6) % 2; C.piece(c, agua, L.agua[0] * W, L.agua[1] * H - Math.max(0, kj) * 0.6 * S, { s: L.agua[2] * S, sx: st ? 1.05 : 0.96, sy: st ? 0.94 : 1.04, lift: kj < 0 ? (-kj) / 3 : 0.15, id: 32, t, ...C.boil(kj < 2), alpha: kj < -2 ? 0 : 1 }); }
+  // título: bilhete de resgate
+  for (const q of RS.chips) { const s = C.slap(t, q.t0, 2); if (s) C.chip(c, q, t, s); }
+  const kt = C.ks(t, T.tit0 + RS.chips.length / 12 - 1 / 12);
+  if (RS.chips.length) { const a = RS.chips[0], b = RS.chips.at(-1); C.flecks(c, [[a.x, a.y, -1, -0.5], [b.x, b.y, 1, 0.4]], kt, 70, 8); }
+  if (C.ks(t, T.tit0 + RS.chips.length / 12) >= 2 && RS.chips.length) { const a = RS.chips[0]; C.tape(c, C.I.tapeW, a.x + 20 * S, a.y - RS.size * 0.62, 160 * S, -0.25, 25, t); }
+  // faixa construtivista com o subtítulo
+  if (sub) C.faixa(c, t, tFaixa, { x: L.faixa[0] * W, y: L.faixa[1] * H, rot: L.faixa[2], w: fw, h: ffs * 1.45, fs: ffs, texto: sub.toUpperCase(), tx: -(V ? W * 0.42 : W * 0.33), seed: 15 });
+  if (sub) { const sr = C.slap(t, tFaixa + 1 / 12, 2); if (sr) { c.save(); c.translate(L.faixa[0] * W - 120 * S, L.faixa[1] * H + ffs * 1.05); c.rotate(L.faixa[2] * C.DEG); c.scale(sr.s, sr.s); C.tornStrip(c, fw * 0.9, 26 * S, 18, 10); C.shadow(c, sr.lift); c.fillStyle = C.PAT.red; c.fill(); c.restore(); C.noShadow(c); } }
+  // a mão-indicador entra pela esquerda em 3 passos, aponta e dá dois toques
+  const km = C.ks(t, tMao);
+  if (km >= -2) {
+    const PATH = [[-520, 30], [-170, 10], [-30, 0], [0, 0]], p = PATH[Math.max(0, Math.min(3, km + 2))], poke = km === 3 || km === 7 ? 18 : 0;
+    const MT = [(654 + C.I.maniR.pad) / C.I.maniR.width, (71 + C.I.maniR.pad) / C.I.maniR.height];
+    C.piece(c, C.I.maniR, L.mao[0] * W + (p[0] + poke) * S + (V ? 0 : 180 * S), (RS.chips[0] ? RS.chips[0].y : L.mao[1] * H) + p[1] * S + RS.size * 0.7, { ax: MT[0], ay: MT[1], rot: -0.04, s: (V ? 0.55 : 0.62) * S, lift: km < 1 ? 0.5 : 0, id: 14, t, ...C.boil(km < 1) });
+  }
+  c.restore();
+});
+</script></body></html>

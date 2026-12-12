@@ -1,0 +1,6 @@
+{"tela": "projeto_audio",
+ "rotas": {"/p/:id/audio": "src/telas/audio/Audio.jsx"},
+ "arquivos": ["src/telas/audio/Audio.jsx", "src/telas/audio/Miolo.jsx", "src/telas/audio/Topo.jsx", "src/telas/audio/Chave.jsx",
+   "src/telas/audio/Faixas.jsx", "src/telas/audio/Efeitos.jsx", "src/telas/audio/Musica.jsx", "src/telas/audio/EstiloLegenda.jsx",
+   "src/telas/audio/Legenda.jsx", "src/telas/audio/dados.js", "src/estilo/audio.css"],
+ "funcoes": {"pr_legendas": "feito", "pr_legendas_tela": "em_breve", "so_mixagem_video": "feito", "so_musica_video": "feito", "so_efeitos_video": "feito"}}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.warm-grain/assets/grain.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.warm-grain/assets/grain.js"></script>
+<style>
+  /* o cartão de apresentação do original sobre a filmagem: verde-floresta, raio 30, título creme, subtítulo ocre, com grão próprio */
+  #card { position: absolute; left: 0; top: 0; background: var(--fundo2); border-radius: calc(var(--u) * 30); padding: calc(var(--u) * 38) calc(var(--u) * 58);
+    box-shadow: 0 calc(var(--u) * 15) calc(var(--u) * 40) rgba(0, 0, 0, 0.2); overflow: hidden; }
+  #t { font-weight: 600; color: var(--fundo1); font-size: calc(var(--u) * 84); line-height: 1.1; letter-spacing: calc(var(--u) * -2); white-space: nowrap; position: relative; z-index: 3; }
+  html.vertical #s { font-size: calc(var(--u) * 48) !important; }
+  #s { font-weight: 400; color: var(--acento); font-size: calc(var(--u) * 42); line-height: 1.2; margin-top: calc(var(--u) * 8); white-space: nowrap; position: relative; z-index: 3; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="card"><div class="inter" id="t"></div><div class="inter" id="s"></div></div>
+</div>
+<script>
+  PX.cores();
+  WG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical;
+    const card = document.getElementById("card"), t = document.getElementById("t"), s = document.getElementById("s");
+    t.textContent = PX.t("titulo", "");
+    s.textContent = PX.t("subtitulo", "");
+    if (!s.textContent) s.style.display = "none";
+    const larg = W * (V ? 0.86 : 0.6) - u(116);
+    PX.caber(t, larg, H * 0.12);
+    PX.caber(s, larg, H * 0.06);
+    const gl = WG.grao(card, true);
+    const ch = card.getBoundingClientRect().height;
+    gsap.set(card, { x: W * 0.05, y: (V ? H * 0.6 : H * 0.74) - ch });
+    const bola = WG.el("div", "forma circulo ocre sombra");
+    const D = ch * 0.62, cw = card.getBoundingClientRect().width;
+    WG.pos(bola, W * 0.05 + cw - D * 0.35, (V ? H * 0.6 : H * 0.74) - ch - D * 0.55, D, D);
+    WG.icone(bola, D * 0.46);
+
+    const tl = gsap.timeline({ paused: true });
+    WG.tremer(tl, gl);
+    // entra pela esquerda (xPercent -120 → 0, power2.out 0,8 s) e sai igual (power2.in)
+    tl.fromTo(card, { opacity: 0, xPercent: -120 }, { opacity: 1, xPercent: 0, duration: 0.8, ease: "power2.out" }, 0.1);
+    tl.from(s, { opacity: 0, y: u(12), duration: 0.6, ease: "power2.out" }, 0.55);
+    WG.chegar(tl, bola, u(40), u(15), 0.6);
+    WG.boiar(tl, bola, u(10), -u(8), 1.8);
+    tl.to(card, { y: "-=" + u(8), duration: PX.dur - 1.5, ease: "sine.inOut" }, 1.0);
+    tl.to(bola, { opacity: 0, scale: 0.8, duration: 0.3, ease: "power2.in" }, PX.dur - 0.55);
+    tl.to(card, { xPercent: -120, opacity: 0, duration: 0.45, ease: "power2.in" }, PX.dur - 0.48);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

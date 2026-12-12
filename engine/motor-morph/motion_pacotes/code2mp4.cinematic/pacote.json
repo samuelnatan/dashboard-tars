@@ -1,0 +1,237 @@
+{
+  "id": "code2mp4.cinematic",
+  "nome": "Cinematográfico",
+  "origem": "code2mp4/code2mp4 · motion-systems/cinematic/MOTION.md",
+  "licenca": "Apache-2.0",
+  "tecnica": "quase-preto (#0A0A0A) com vinheta, tarja de cinema 2.39:1 que abre como pálpebra, grão de filme trocado a 24 q/s, poeira no facho de luz e halo dourado que respira; Cormorant Garamond com respiro e brilho de ouro, Inter 300 espaçada, créditos em mono; o herói chega pela lente (escala 1.05→1 + desfoque→nítido, power4.out, nunca deslizando em y), as letras se afastam devagar, flare anamórfico (ouro ou azul frio) cruza a tela em power2.inOut, varredura de luz revela e um brilho especular passa uma vez; câmera em deriva 1→1.035 (power3.inOut), puxada de foco entre marcos, pilares de luz para comparar e fade para o preto no fim",
+  "relogio": "gsap",
+  "vitrine": "titulo",
+  "cenas": [
+    {
+      "nome": "titulo",
+      "arquivo": "cenas/titulo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "titulo"
+      ],
+      "quando": "abertura de bloco ou palavra-chave forte, 1 a 4 palavras",
+      "campos": {
+        "titulo": "1 a 4 palavras (até 24 letras)",
+        "subtitulo": "complemento curto (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "O FUNDO DO MAR",
+        "subtitulo": "o ponto mais fundo do planeta"
+      }
+    },
+    {
+      "nome": "numero",
+      "arquivo": "cenas/numero.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "um número, porcentagem ou estatística é o centro da fala",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 45 letras)"
+      },
+      "exemplo": {
+        "valor": "11.034 m",
+        "rotulo": "profundidade da Fossa das Marianas"
+      }
+    },
+    {
+      "nome": "lista",
+      "arquivo": "cenas/lista.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "lista"
+      ],
+      "quando": "a fala enumera 3 ou 4 coisas (tipos, causas, passos)",
+      "campos": {
+        "titulo": "título da lista (até 28 letras)",
+        "itens": "lista de 3 a 4 itens curtos (até 24 letras cada)"
+      },
+      "exemplo": {
+        "titulo": "Quem vive lá embaixo",
+        "itens": [
+          "Peixes-caracol",
+          "Anfípodes gigantes",
+          "Pepinos-do-mar",
+          "Bactérias"
+        ]
+      }
+    },
+    {
+      "nome": "citacao",
+      "arquivo": "cenas/citacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "citacao"
+      ],
+      "quando": "a fala cita uma frase dita por alguém",
+      "campos": {
+        "texto": "a frase citada (até 90 letras)",
+        "autor": "quem disse e quando (até 36 letras)"
+      },
+      "exemplo": {
+        "texto": "É como pousar na Lua, só que mais escuro.",
+        "autor": "James Cameron, 2012"
+      }
+    },
+    {
+      "nome": "comparacao",
+      "arquivo": "cenas/comparacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "comparacao"
+      ],
+      "quando": "a fala compara duas coisas com números (A × B)",
+      "campos": {
+        "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+        "a": "nome de A (até 22 letras)",
+        "valor_a": "número de A com unidade (até 9 letras)",
+        "b": "nome de B (até 22 letras)",
+        "valor_b": "número de B com unidade (até 9 letras)"
+      },
+      "exemplo": {
+        "titulo": "Altura × profundidade",
+        "a": "Monte Everest",
+        "valor_a": "8.849 m",
+        "b": "Fossa das Marianas",
+        "valor_b": "11.034 m"
+      }
+    },
+    {
+      "nome": "linha_do_tempo",
+      "arquivo": "cenas/linha_do_tempo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "data",
+        "lista"
+      ],
+      "quando": "a fala percorre datas ou etapas em ordem (3 a 4 marcos)",
+      "campos": {
+        "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+        "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 34 letras)}]"
+      },
+      "exemplo": {
+        "titulo": "Descendo ao fundo",
+        "itens": [
+          {
+            "data": "1875",
+            "texto": "HMS Challenger mede a fossa"
+          },
+          {
+            "data": "1960",
+            "texto": "Trieste chega ao fundo"
+          },
+          {
+            "data": "2012",
+            "texto": "Cameron mergulha sozinho"
+          },
+          {
+            "data": "2019",
+            "texto": "Vescovo desce 5 vezes"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "rotulo",
+      "arquivo": "cenas/rotulo.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "local",
+        "titulo"
+      ],
+      "quando": "nome de lugar, pessoa ou conceito sobre a filmagem (terço inferior)",
+      "campos": {
+        "titulo": "nome (até 24 letras)",
+        "subtitulo": "complemento (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "Fossa das Marianas",
+        "subtitulo": "Oceano Pacífico"
+      }
+    },
+    {
+      "nome": "destaque",
+      "arquivo": "cenas/destaque.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "número ou dado que salta por cima da filmagem",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 40 letras)"
+      },
+      "exemplo": {
+        "valor": "1.086 bar",
+        "rotulo": "de pressão no fundo"
+      }
+    }
+  ],
+  "edicao": {
+    "movimento": {
+      "tipos": [
+        "foco",
+        "deriva",
+        "lateral",
+        "deriva"
+      ],
+      "intensidade": 0.075,
+      "mao": 0.22,
+      "tremor": 0,
+      "foco_s": 6
+    },
+    "cor": {
+      "contraste": 1.18,
+      "saturacao": 0.88,
+      "brilho": -0.015,
+      "balanco": [
+        0.028,
+        0.008,
+        -0.03
+      ],
+      "grao": 0.05,
+      "vinheta": 0.55,
+      "poeira": 0.5
+    },
+    "moldura": "edicao/moldura.html",
+    "moldura_s": 2.0,
+    "transicao": {
+      "tipo": [
+        "html",
+        "luz",
+        "html",
+        "luz"
+      ],
+      "dur_s": 0.7,
+      "cor": "#000000",
+      "luz_cor": "#D4A853",
+      "html": "edicao/transicao.html"
+    },
+    "legenda": {
+      "estilo": "unica",
+      "cor": "#F2EEE6",
+      "destaque": "#D4A853",
+      "fonte": "assets/Cormorant-600.ttf"
+    },
+    "ritmo": "lento"
+  }
+}

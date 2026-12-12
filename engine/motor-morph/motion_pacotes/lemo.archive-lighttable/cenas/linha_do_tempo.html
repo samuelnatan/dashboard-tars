@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.archive-lighttable/assets/fonts.css">
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#0d0e10}html.alpha,html.alpha body{background:transparent}</style>
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Linha do tempo: "deslizar sobre a mesa". Os documentos estão dispostos em ordem de data; a câmera desliza de um para o
+// outro (rolando levemente, desacelerando em cada um), e cada objeto recebe sua etiqueta de catálogo: data em mono laranja,
+// o que aconteceu em sans, identificador. No fim a câmera recua até ver todas as etiquetas, unidas por um fio de data.
+// Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
+import { ov, W, H, V, K, LIM, DUR, t, ORANGE, INK, objeto, camera, cena, w2s, etiqueta, linha, ponto, F, seg, eio, eo } from '/lemo.archive-lighttable/assets/mesa.js';
+
+const itens = (Array.isArray(MOTOR MORPH.campos?.itens) ? MOTOR MORPH.campos.itens : []).slice(0, 4).map(o => typeof o === 'string' ? { data: o, texto: '' } : { data: String(o.data ?? ''), texto: String(o.texto ?? '') });
+const n = Math.max(1, itens.length);
+const POS = V ? [[1580, 620], [1980, 1080], [1580, 1540], [1980, 2000]] : [[650, 1350], [1400, 950], [2200, 1400], [2950, 1000]];
+const TIPOS = ['ficha', 'placa', 'folha', 'ficha'], ROT = [-4, 3, -2, 5];
+const tc = i => .2 + i * .7;
+// câmera fechada de documento em documento; no fim recua só até caber os quatro (sem sobrar mesa escura)
+const keys = itens.map((_, i) => [tc(i) + .45, [POS[i][0] + (V ? 0 : 60), POS[i][1] - (V ? 40 : 60)], V ? 1.1 : 1.0, (i % 2 ? 1.2 : -1.2)]);
+const cam = camera([[0, [POS[0][0] - (V ? 0 : 250), POS[0][1] - (V ? 250 : 0)], V ? 1.1 : 1.0, -2], ...keys, [tc(n - 1) + 1.0, [1800, V ? 1180 : 1105], V ? .84 : .6, 0], [DUR, [1800, V ? 1180 : 1105], V ? .83 : .59, 0]]);
+await cena({
+  cam,
+  mesa: () => itens.forEach((o, i) => {
+    const tp = TIPOS[i % 4];
+    if (tp === 'placa') objeto({ tipo: 'placa', c: POS[i], r: ROT[i], w: 820, h: 600, id: 'AR-06' + (10 + i), sem: 80 + i });
+    else objeto({ tipo: tp, c: POS[i], r: ROT[i], w: tp === 'folha' ? 760 : 720, h: tp === 'folha' ? 900 : 430, tam: 32, linhas: [o.data, o.texto.toUpperCase().slice(0, 30)], id: 'AR-06' + (10 + i), sem: 80 + i, cabecalho: 'REGISTRO' });
+  }),
+  marcas: (q, st) => {
+    const ancoras = itens.map((_, i) => w2s([POS[i][0] - 230, POS[i][1] - 150], st.cam));
+    // fio de data unindo as âncoras na volta para a mesa inteira
+    const fk = eo(seg(q, tc(n - 1) + .7, tc(n - 1) + 1.4));
+    if (fk > 0) for (let i = 0; i < n - 1; i++) linha(ancoras[i], ancoras[i + 1], Math.min(1, fk * (n - 1) - i), 'rgba(255,90,31,.55)', 1.5);
+    itens.forEach((o, i) => {
+      const s = Math.max(.96, Math.min(1, st.cam.z / (V ? 1.1 : 1.0)));   // texto do roteiro nunca abaixo de 40 px
+      etiqueta(q, tc(i) + .25, ancoras[i], (i % 2 && !V ? 150 : 60) * K * s, !V && i === n - 1 ? -1 : 1, [[F.mono(56 * K * s), ORANGE, o.data], [F.sans(42 * K * s), INK, o.texto], [F.mono4(20 * K * s), 'rgba(21,23,26,.6)', 'AR-06' + (10 + i)]], { fundo: 'rgba(240,240,236,.9)' });
+    });
+  },
+});
+</script></body></html>

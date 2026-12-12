@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/motor_morph.arquivo/assets/dossie.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/motor_morph.webdoc/assets/webdoc.js"></script><script src="/motor_morph.arquivo/assets/dossie.js"></script>
+<style>
+  /* a folha do caso pousa na mesa, o título é datilografado e o carimbo bate no canto */
+  .folha { left: 15%; right: 15%; top: 16%; bottom: 28%; padding: calc(var(--u) * 80) calc(var(--u) * 90); }
+  html.vertical .folha { left: 7%; right: 7%; top: 16%; bottom: 40%; padding: calc(var(--u) * 60); }
+  #ref { font-size: calc(var(--u) * 26); color: #3d382f; letter-spacing: .1em; }
+  #t { font-size: calc(var(--u) * 110); line-height: 1.08; margin-top: calc(var(--u) * 40); text-transform: uppercase; }
+  #s { font-size: calc(var(--u) * 50); margin-top: calc(var(--u) * 40); color: #1c1a17cc; }
+  .carimbo { right: calc(var(--u) * 50); top: calc(var(--u) * 40); font-size: calc(var(--u) * 40); transform: rotate(-12deg); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="folha" id="f"><div class="maq" id="ref">CASO Nº 001 · ARQUIVO</div><div class="maq" id="t"></div><div class="ita" id="s"></div>
+    <div class="carimbo" id="cb">ARQUIVO</div></div>
+</div>
+<script>
+  PX.cores(); DS.mesa();
+  const titulo = PX.t("titulo", "TÍTULO"), sub = PX.t("subtitulo", ""), t = document.getElementById("t"), s = document.getElementById("s"), f = document.getElementById("f");
+  t.textContent = titulo; s.textContent = sub;
+  PX.caber(t, f.clientWidth - PX.u(180), f.clientHeight * 0.45);
+  PX.caber(s, f.clientWidth - PX.u(180), f.clientHeight * 0.18);
+  const tl = gsap.timeline({ paused: true });
+  DS.pousar(tl, f, 0.05, -1.5);
+  const fim = WD.datilografar(tl, t, titulo, 0.55, Math.max(14, titulo.length / 1.0));
+  if (sub) tl.from(s, { opacity: 0, y: PX.u(14), duration: 0.4, ease: "power3.out" }, fim + 0.1);
+  DS.carimbar(tl, "#cb", fim + 0.35);
+  DS.fechar(tl, "#f");
+</script></body></html>

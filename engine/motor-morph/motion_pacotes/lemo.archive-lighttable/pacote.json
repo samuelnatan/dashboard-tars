@@ -1,0 +1,233 @@
+{
+  "id": "lemo.archive-lighttable",
+  "nome": "Mesa de luz de arquivo",
+  "origem": "lemomo-ai/lemo-opuscar · styles/archive-lighttable",
+  "licenca": "MIT",
+  "tecnica": "objetos de acervo (fichas de catálogo, folhas datilografadas, chapas de vidro em negativo) sobre uma mesa de luz fria iluminada por baixo, uma câmera só deslizando sobre a mesa; shader WebGL2 do demo: papel retroiluminado, negativo T=0,035+0,9·(1−pos)^1,25 com máscara de emulsão, lupa 2,5× com almofada e franja de cor por canal, aro preto com bisel, saia de acrílico, sombra ao pousar e frente de revelação negativo→positivo; a linha lida acende enquanto o resto do papel escurece; marcas numa só cor-sinal laranja (anéis, linhas de chamada, marcas de corte), placas de leitura escuras com rótulo em sans, número em mono e fonte do acervo; títulos em serifa; poeira presa à mesa e grão fino, sem filtro de época",
+  "relogio": "render",
+  "vitrine": "numero",
+  "cenas": [
+    {
+      "nome": "titulo",
+      "arquivo": "cenas/titulo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "titulo"
+      ],
+      "quando": "abertura de bloco ou palavra-chave forte, 1 a 4 palavras",
+      "campos": {
+        "titulo": "1 a 4 palavras (até 22 letras)",
+        "subtitulo": "complemento curto (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "O FUNDO DO MAR",
+        "subtitulo": "o ponto mais fundo do planeta"
+      }
+    },
+    {
+      "nome": "numero",
+      "arquivo": "cenas/numero.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "um número ou estatística é o centro da fala (a linha do documento acende e o número sai numa placa)",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 45 letras)"
+      },
+      "exemplo": {
+        "valor": "11.034 m",
+        "rotulo": "profundidade da Fossa das Marianas"
+      }
+    },
+    {
+      "nome": "lista",
+      "arquivo": "cenas/lista.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "lista"
+      ],
+      "quando": "a fala enumera 3 ou 4 coisas (as etiquetas das fichas voam para um índice)",
+      "campos": {
+        "titulo": "título da lista (até 28 letras)",
+        "itens": "lista de 3 a 4 itens curtos (até 28 letras cada)"
+      },
+      "exemplo": {
+        "titulo": "Quem vive lá embaixo",
+        "itens": [
+          "Peixes-caracol",
+          "Anfípodes gigantes",
+          "Pepinos-do-mar",
+          "Bactérias"
+        ]
+      }
+    },
+    {
+      "nome": "citacao",
+      "arquivo": "cenas/citacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "citacao"
+      ],
+      "quando": "a fala cita uma frase dita por alguém",
+      "campos": {
+        "texto": "a frase citada (até 90 letras)",
+        "autor": "quem disse e quando (até 36 letras)"
+      },
+      "exemplo": {
+        "texto": "É como pousar na Lua, só que mais escuro.",
+        "autor": "James Cameron, 2012"
+      }
+    },
+    {
+      "nome": "comparacao",
+      "arquivo": "cenas/comparacao.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "comparacao"
+      ],
+      "quando": "a fala compara duas coisas com números (A × B)",
+      "campos": {
+        "titulo": "o que está sendo comparado (até 30 letras, opcional)",
+        "a": "nome de A (até 22 letras)",
+        "valor_a": "número de A com unidade (até 9 letras)",
+        "b": "nome de B (até 22 letras)",
+        "valor_b": "número de B com unidade (até 9 letras)"
+      },
+      "exemplo": {
+        "titulo": "Altura × profundidade",
+        "a": "Monte Everest",
+        "valor_a": "8.849 m",
+        "b": "Fossa das Marianas",
+        "valor_b": "11.034 m"
+      }
+    },
+    {
+      "nome": "linha_do_tempo",
+      "arquivo": "cenas/linha_do_tempo.html",
+      "cobre": true,
+      "dur_s": 5,
+      "modelos": [
+        "data",
+        "lista"
+      ],
+      "quando": "a fala percorre datas em ordem, 3 a 4 marcos (deslize sobre documentos em ordem de data)",
+      "campos": {
+        "titulo": "tema da linha do tempo (até 30 letras, opcional)",
+        "itens": "3 a 4 marcos [{data: ano ou data curta, texto: o que aconteceu (até 34 letras)}]"
+      },
+      "exemplo": {
+        "titulo": "Descendo ao fundo",
+        "itens": [
+          {
+            "data": "1875",
+            "texto": "HMS Challenger mede a fossa"
+          },
+          {
+            "data": "1960",
+            "texto": "Trieste chega ao fundo"
+          },
+          {
+            "data": "2012",
+            "texto": "Cameron mergulha sozinho"
+          },
+          {
+            "data": "2019",
+            "texto": "Vescovo desce 5 vezes"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "rotulo",
+      "arquivo": "cenas/rotulo.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "palavra_chave",
+        "local",
+        "titulo"
+      ],
+      "quando": "nome de lugar, pessoa ou conceito sobre a filmagem (terço inferior)",
+      "campos": {
+        "titulo": "nome (até 24 letras)",
+        "subtitulo": "complemento (até 40 letras, opcional)"
+      },
+      "exemplo": {
+        "titulo": "Fossa das Marianas",
+        "subtitulo": "Oceano Pacífico"
+      }
+    },
+    {
+      "nome": "destaque",
+      "arquivo": "cenas/destaque.html",
+      "cobre": false,
+      "dur_s": 5,
+      "modelos": [
+        "numero",
+        "data"
+      ],
+      "quando": "número ou dado que salta por cima da filmagem",
+      "campos": {
+        "valor": "número com unidade ou % (até 9 letras)",
+        "rotulo": "o que o número mede (até 40 letras)"
+      },
+      "exemplo": {
+        "valor": "1.086 bar",
+        "rotulo": "de pressão no fundo"
+      }
+    }
+  ],
+  "edicao": {
+    "movimento": {
+      "tipos": [
+        "foco",
+        "lateral"
+      ],
+      "intensidade": 0.1,
+      "foco_s": 1.1
+    },
+    "cartao": {
+      "escala": 0.78,
+      "borda": 0.012,
+      "cor_borda": "#F6F6F2",
+      "sombra": 0.22,
+      "giro": 1.5,
+      "entrada": "deslize",
+      "fundo": "#EEF1F4"
+    },
+    "cor": {
+      "contraste": 1.04,
+      "saturacao": 0.85,
+      "grao": 0.018,
+      "vinheta": 0.1
+    },
+    "moldura": "edicao/moldura.html",
+    "moldura_s": 2.0,
+    "transicao": {
+      "tipo": [
+        "deslize",
+        "html"
+      ],
+      "dur_s": 0.7,
+      "cor": "#EEF1F4",
+      "html": "edicao/transicao.html"
+    },
+    "legenda": {
+      "estilo": "karaoke",
+      "caixa": "#0E0F11",
+      "cor": "#FAFAF7",
+      "destaque": "#FF5A1F",
+      "fonte": "assets/IBMPlexSans-500.ttf"
+    },
+    "ritmo": "suave"
+  }
+}

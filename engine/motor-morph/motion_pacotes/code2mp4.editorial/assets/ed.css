@@ -1,0 +1,33 @@
+/* code2mp4 · Editorial Monocle (motion-systems/editorial/MOTION.md): papel quente #F5F0EB, um único acento ferrugem
+   (no máximo 2 vezes por cena), ardósia no texto, Playfair Display nos títulos, Source Serif no corpo, mono nas datas e
+   assinaturas; fios de 1 px, margens generosas, nada de degradê nem sombra dura: uma página de revista de domingo. */
+@font-face { font-family: "Playfair"; font-weight: 700; src: url(Playfair-700.ttf); }
+@font-face { font-family: "Playfair"; font-weight: 400; src: url(Playfair-400.ttf); }
+@font-face { font-family: "Playfair"; font-weight: 400; font-style: italic; src: url(Playfair-400i.ttf); }
+@font-face { font-family: "Source Serif"; font-weight: 400; src: url(SourceSerif4-400.ttf); }
+@font-face { font-family: "Source Serif"; font-weight: 400; font-style: italic; src: url(SourceSerif4-400i.ttf); }
+@font-face { font-family: "JB Mono"; font-weight: 400; src: url(JetBrainsMono-400.ttf); }
+:root { --fundo1: #F5F0EB; --fundo2: #FFFFFF; --acento: #C44F34; --texto: #2C3A42; --extra1: #D4CFC8; --extra2: #C4BFB8; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); color: var(--texto); font-family: "Source Serif", Georgia, serif; }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; overflow: hidden; }
+#pagina { position: absolute; inset: 0; transform-origin: 30% 40%; }
+.titulo { font-family: "Playfair", Georgia, serif; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+.titulo.leve { font-weight: 400; }
+.italico { font-family: "Playfair", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; line-height: 1.18; }
+.corpo { font-family: "Source Serif", Georgia, serif; font-weight: 400; letter-spacing: -0.01em; line-height: 1.45; }
+.dek { font-family: "Source Serif", Georgia, serif; font-style: italic; font-weight: 400; line-height: 1.4; }
+.meta { font-family: "JB Mono", monospace; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; font-size: calc(var(--u) * 20); }
+.ferrugem { color: var(--acento); }
+.fio { height: 1px; background: var(--extra2); transform-origin: 0 50%; }
+.fio.acento { background: var(--acento); }
+.fio.escuro { background: var(--texto); }
+.vfio { width: 1px; background: var(--extra2); transform-origin: 50% 0; }
+/* cabeçalho corrido da página: fio duplo + meta em mono */
+.cabeca { position: absolute; left: 7%; right: 7%; top: 6.5%; display: flex; justify-content: space-between; align-items: center;
+  padding: calc(var(--u) * 12) 0; border-top: 1px solid var(--texto); border-bottom: 1px solid var(--extra2); color: var(--texto); }
+html.vertical .cabeca { top: 5%; }
+html.alpha .cabeca { display: none; }
+.cartao { background: var(--fundo2); border: 1px solid var(--extra2); }
+html.alpha .cartao { text-shadow: none; }

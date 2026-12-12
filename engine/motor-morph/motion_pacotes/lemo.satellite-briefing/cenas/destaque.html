@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Destaque sobre a filmagem: a leitura única. Colchetes de mira estalam num ponto, a linha-guia vai ao terço direito
+// e a leitura âmbar (Barlow Condensed leve) rola e pousa com pop, rótulo em cima, filete embaixo.
+// Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { W, H, V, DUR, C, F, g } = S;
+
+const valor = S.t('valor', '0'), rotulo = S.t('rotulo');
+const LX = V ? 90 : W * .55, LY = V ? H * .50 : H * .56;
+const zv = S.caber(valor, F.leitura, V ? W - 180 : W - LX - 80, S.zL(140), S.zL(122));
+const zr = S.bloco(rotulo, F.sans, V ? W - 180 : W - LX - 80, S.zS(44), S.zS(40), 2);
+const capV = S.capR('BC', 300) * zv;
+const P0 = V ? [W * .5, LY - capV - zr.L.length * zr.z * 1.15 - 230] : [W * .38, H * .40];
+const T1 = 1.6;
+
+await S.cena(tt => {
+  const sai = 1 - S.ss(S.seg(tt, DUR - .4, DUR - .05));
+  const tr = S.back(S.seg(tt, .05, .35), 2.4), r = S.lerp(100, 40, tr) * (1 + .03 * Math.sin(tt * 2.2));
+  // anel tracejado que gira devagar: a marca nunca fica parada
+  S.fio(() => { g.arc(P0[0], P0[1], r * 1.6, 0, Math.PI * 2); }, { w: 1.2, a: .55 * S.seg(tt, .3, .6) * sai, tr: [6, 10], off: -tt * 14, halo: 2 });
+  S.mira(P0[0], P0[1], r, r, { a: S.seg(tt, .05, .12) * sai, len: 16 });
+  S.cruz(P0[0], P0[1], 14, S.seg(tt, .2, .35) * sai);
+  const u = S.eo(S.seg(tt, .35, .65));
+  const fim = V ? [P0[0], LY - capV - zr.L.length * zr.z * 1.15 - 60] : [LX - 24, LY - capV * .6];
+  S.fio(() => { g.moveTo(P0[0] + (V ? 0 : 44), P0[1] + (V ? 44 : 0)); g.lineTo(S.lerp(P0[0] + (V ? 0 : 44), fim[0], u), S.lerp(P0[1] + (V ? 44 : 0), fim[1], u)); }, { w: 1.4, a: sai });
+  const a = S.ss(S.seg(tt, .45, .75)) * sai;
+  const rola = tt >= T1 ? valor : S.contando(valor, S.eo(S.seg(tt, .5, T1))), pop = tt >= T1 ? .05 * Math.exp(-(tt - T1) * 9) : 0;
+  S.leitura(LX, LY, { rotulo: zr.L, valor: rola, z: zv, zr: zr.z, a, pop });
+});
+</script></body></html>

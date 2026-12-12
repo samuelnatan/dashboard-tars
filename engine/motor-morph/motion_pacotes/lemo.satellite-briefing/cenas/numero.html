@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Número: quadro travado em nadir com deriva lenta. A mira estala sobre um ponto do chão, o anel do medido se desenha,
+// a linha-guia cresce até o terço direito e a leitura âmbar rola e pousa com um pequeno pop; no pouso, a cor verdadeira
+// volta só dentro do anel ("a cor volta onde a história vira"). Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { W, H, V, DUR, C, F, g } = S;
+
+const valor = S.t('valor', '0'), rotulo = S.t('rotulo');
+const zv = S.caber(valor, F.leitura, V ? W - 160 : W * .4, S.zL(V ? 150 : 150), S.zL(124));
+const larg = V ? W - 160 : W * .38;
+const zr = S.bloco(rotulo, F.sans, larg, S.zS(44), S.zS(40), 3);
+const P0 = V ? [W * .58, H * .27] : [W * .30, H * .44], R0 = V ? 110 : 96;
+const LX = V ? 80 : W * .54, LY = V ? H * .56 : H * .54;
+const cam0 = { x: V ? 22 : 40, y: V ? 26 : 10, span: V ? 46 : 70, rot: .02 };
+const alvo = S.mundo(cam0, ...P0);
+const T1 = 1.9;
+
+await S.cena(tt => {
+  const cam = { ...cam0, span: cam0.span * (1 - .045 * tt / DUR), rot: cam0.rot - tt * .008 };
+  const p = S.tela(cam, ...alvo), corR = R0 * .92 * S.eo(S.seg(tt, T1, T1 + .5));
+  S.chao(tt, { ...cam, cor: corR > 1 ? [p[0], p[1], corR] : null });
+  S.instrumentos(cam);
+  const tr = S.back(S.seg(tt, .25, .55), 2.4);
+  if (tt > .25) S.mira(p[0], p[1], S.lerp(R0 * 2.2, R0 * 1.25, tr), S.lerp(R0 * 2.2, R0 * 1.25, tr), { a: S.seg(tt, .25, .35) });
+  S.anel(p[0], p[1], R0, S.eo(S.seg(tt, .5, 1.0)), { w: 2.2 });
+  S.cruz(p[0], p[1], 22, S.seg(tt, .4, .6));
+  // linha-guia do anel até a leitura (cresce), com cotovelo
+  const u = S.eo(S.seg(tt, .8, 1.15));
+  if (u > 0) {
+    const a0 = V ? [p[0] - R0 * .7, p[1] + R0 * .7] : [p[0] + R0, p[1]], cot = V ? [LX + 40, p[1] + R0 * .7 + 120] : [LX - 60, LY - 60], fim = V ? [LX + 40, LY - S.capR('BC', 300) * zv - zr.L.length * zr.z * 1.15 - 70] : [LX - 20, LY - 60];
+    const pts = [a0, cot, fim], L = [0, Math.hypot(cot[0] - a0[0], cot[1] - a0[1]), Math.hypot(fim[0] - cot[0], fim[1] - cot[1])], tot = L[1] + L[2];
+    S.fio(() => { g.moveTo(...a0); const d = u * tot; if (d <= L[1]) g.lineTo(a0[0] + (cot[0] - a0[0]) * d / L[1], a0[1] + (cot[1] - a0[1]) * d / L[1]); else { g.lineTo(...cot); const e = (d - L[1]) / L[2]; g.lineTo(cot[0] + (fim[0] - cot[0]) * e, cot[1] + (fim[1] - cot[1]) * e); } }, { w: 1.6 });
+  }
+  const a = S.ss(S.seg(tt, .95, 1.25));
+  if (a > 0) {
+    if (!V) S.veu(LX - 40, LY - S.capR('BC', 300) * zv - zr.L.length * zr.z * 1.2 - 80, W, LY + 80, .4 * a);
+    else S.veu(0, LY - S.capR('BC', 300) * zv - zr.L.length * zr.z * 1.2 - 80, W, LY + 80, .4 * a);
+    const rola = tt >= T1 ? valor : S.contando(valor, S.eo(S.seg(tt, 1.0, T1)));
+    const pop = tt >= T1 ? .05 * Math.exp(-(tt - T1) * 9) : 0;
+    S.leitura(LX, LY, { rotulo: zr.L, valor: rola, z: zv, zr: zr.z, a, pop });
+  }
+});
+</script></body></html>

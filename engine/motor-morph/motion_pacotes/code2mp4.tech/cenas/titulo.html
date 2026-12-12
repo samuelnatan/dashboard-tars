@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.tech/assets/tech.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.tech/assets/tech.js"></script>
+<style>
+  #bloco { position: absolute; left: 0; right: 0; margin: 0 auto; text-align: center; }
+  #t { font-size: calc(var(--u) * 156); text-wrap: balance; }
+  #s { font-size: calc(var(--u) * 47); margin-top: calc(var(--u) * 30); white-space: nowrap; }
+  #topo { position: absolute; left: 6%; right: 6%; top: 7%; display: flex; justify-content: space-between; font-size: calc(var(--u) * 20); }
+  #topo .verde::before { content: "● "; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="topo" class="mono cinza"><span class="verde" id="rel"></span><span id="res"></span></div>
+  <div class="cantos" id="cantos"><b></b><b></b><b></b><b></b></div>
+  <div id="bloco"><div class="titulo" id="t"><span id="tt"></span><span class="cursor" id="cur"></span></div><div class="mono cinza" id="s"><span class="azul">//</span> <span id="st"></span></div></div>
+</div>
+<script>
+  PX.cores();
+  T.pronto().then(() => {
+    T.base();
+    const V = PX.vertical, W = PX.W, H = PX.H, cy = H * (V ? 0.36 : 0.47);
+    const t = document.getElementById("t"), tt = document.getElementById("tt"), cur = document.getElementById("cur"), st = document.getElementById("st"), bloco = document.getElementById("bloco");
+    const titulo = String(PX.t("titulo", "")), sub = String(PX.t("subtitulo", ""));
+    const larg = W * (V ? 0.86 : 0.8);
+    bloco.style.width = larg + "px";
+    tt.textContent = titulo;
+    st.textContent = sub;
+    if (!sub) document.getElementById("s").style.display = "none";
+    PX.caber(t, larg, H * (V ? 0.24 : 0.34), 24);
+    PX.caber(document.getElementById("s"), larg, H * 0.08, 12);
+    bloco.style.top = cy - bloco.offsetHeight / 2 + "px";
+    document.getElementById("res").textContent = `${W}×${H} · ${PX.dur.toFixed(1)}s`;
+    // seleção de interface em volta do título
+    const rt = t.getBoundingClientRect(), pad = PX.u(36), cantos = document.getElementById("cantos");
+    Object.assign(cantos.style, { left: rt.left - pad + "px", top: rt.top - pad + "px", width: rt.width + pad * 2 + "px", height: rt.height + pad * 2 + "px" });
+
+    const tl = gsap.timeline({ paused: true });
+    T.deriva(tl);
+    T.dissolver(tl, 0);
+    T.relogio(tl, document.getElementById("rel"));
+    T.entrar(tl, ["#topo"], 0.1);
+    tl.fromTo(cantos, { scale: 1.25, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(1.4)" }, 0.25);
+    T.entrar(tl, [t], 0.2);
+    T.decodificar(tl, tt, titulo, 0.2, 1.0);
+    T.glitch(tl, t, 1.45);
+    T.entrar(tl, ["#s"], 0.9);
+    T.digitar(tl, st, sub, 0.95, 40);
+    T.piscar(tl, cur, 0, PX.dur);
+    tl.to(cantos, { scale: 1.02, duration: PX.dur - 1.5, ease: "sine.inOut" }, 1.0);
+    tl.to("#bloco, #cantos, #topo", { opacity: 0, y: -PX.u(20), duration: 0.25, ease: "power2.in" }, PX.dur - 0.38);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.tech/assets/tech.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.tech/assets/tech.js"></script>
+<style>
+  #win { display: flex; flex-direction: column; }
+  #corpo { position: relative; flex: 1; display: flex; padding: calc(var(--u) * 34) calc(var(--u) * 40) 0 0; }
+  #gut { width: calc(var(--u) * 86); text-align: right; padding-right: calc(var(--u) * 26); color: var(--borda); font-size: calc(var(--u) * 26); }
+  #gut div, .ln { height: calc(var(--u) * 92); display: flex; align-items: center; }
+  #gut div { justify-content: flex-end; }
+  #linhas { flex: 1; min-width: 0; }
+  .ln { white-space: nowrap; font-size: calc(var(--u) * 54); gap: 0.5em; }
+  .ln.cab { font-weight: 700; }
+  .chk { display: inline-block; color: var(--extra1); }
+  .caixa { color: var(--extra2); }
+  .sel { position: absolute; left: 0; right: 0; height: calc(var(--u) * 78); background: color-mix(in srgb, var(--acento) 10%, transparent); border-left: 3px solid var(--acento); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="painel" id="win">
+    <div class="barra"><i></i><i></i><i></i><span class="mono" id="res"></span></div>
+    <div id="corpo"><div class="sel" id="sel"></div><div id="gut" class="mono"></div><div id="linhas" class="mono"></div></div>
+  </div>
+</div>
+<script>
+  PX.cores();
+  T.pronto().then(() => {
+    T.base();
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const win = document.getElementById("win");
+    Object.assign(win.style, V ? { left: W * 0.06 + "px", top: H * 0.1 + "px", width: W * 0.88 + "px", height: H * 0.5 + "px" }
+                               : { left: W * 0.1 + "px", top: H * 0.13 + "px", width: W * 0.8 + "px", height: H * 0.62 + "px" });
+    document.getElementById("res").textContent = `${W}×${H}`;
+    const itens = PX.lista("itens").slice(0, 4), titulo = String(PX.t("titulo", ""));
+    const gut = document.getElementById("gut"), cont = document.getElementById("linhas");
+    const linhas = [{ cab: true, txt: titulo }, ...itens.map(t => ({ txt: String(t) })), { prompt: true }];
+    const els = linhas.map((l, i) => {
+      const n = document.createElement("div"); n.textContent = i + 1; gut.appendChild(n);
+      const d = document.createElement("div"); d.className = "ln" + (l.cab ? " cab" : "");
+      if (l.cab) d.innerHTML = '<span class="verde">##</span><span class="t"></span>';
+      else if (l.prompt) d.innerHTML = '<span class="azul">$</span><span class="cursor" id="cur"></span>';
+      else d.innerHTML = '<span class="caixa">[<span class="chk">✓</span>]</span><span class="t"></span>';
+      const t = d.querySelector(".t");
+      if (t) t.textContent = l.txt;
+      cont.appendChild(d);
+      return { d, t, l };
+    });
+    // altura de linha cabe na janela; cada linha encolhe para caber na largura
+    const alturaLinha = Math.min(PX.u(92), (win.clientHeight - PX.u(44) - PX.u(50)) / linhas.length);
+    document.querySelectorAll("#gut div, .ln, .sel").forEach(e => e.style.height = alturaLinha + "px");
+    els.forEach(e => { if (e.t) PX.caber(e.d, cont.clientWidth - PX.u(10), alturaLinha, 12); });
+    // digitação: o texto final mediu o espaço; agora começa vazio
+    const textos = els.map(e => e.t ? e.t.textContent : "");
+    els.forEach(e => { if (e.t) e.t.textContent = ""; });
+    const sel = document.getElementById("sel");
+
+    const tl = gsap.timeline({ paused: true });
+    T.deriva(tl);
+    T.dissolver(tl, 0);
+    tl.fromTo(win, { clipPath: "inset(0% 0% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.35, ease: "power2.inOut" }, 0.15);   // abertura de terminal, de cima para baixo
+    T.linhas(tl, gut.children, 0.35, 0.06);
+    let p = 0.45;
+    els.forEach((e, i) => {
+      tl.fromTo(e.d, { opacity: 0 }, { opacity: 1, duration: 0.05 }, p);
+      tl.to(sel, { y: i * alturaLinha, duration: 0.18, ease: "power3.out" }, p);
+      if (e.t) p += T.digitar(tl, e.t, textos[i], p, e.l.cab ? 55 : 48) + 0.04;
+      const chk = e.d.querySelector(".chk");
+      if (chk) tl.fromTo(chk, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.4)" }, p - 0.05);
+      p += 0.06;
+    });
+    const cur = document.getElementById("cur");
+    T.piscar(tl, cur, p, PX.dur);
+    tl.to(win, { y: -PX.u(6), duration: PX.dur - 1.0, ease: "sine.inOut" }, 0.6);
+    tl.to(win, { opacity: 0, duration: 0.2, ease: "power2.in" }, PX.dur - 0.36);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

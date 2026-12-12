@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.warm-soft/assets/quente.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.warm-soft/assets/quente.js"></script>
+<style>
+  #balao { border-radius: calc(var(--u) * 44); padding: calc(var(--u) * 64) calc(var(--u) * 72) calc(var(--u) * 60); }
+  #rabo { position: absolute; left: calc(var(--u) * 90); bottom: calc(var(--u) * -22); width: calc(var(--u) * 48); height: calc(var(--u) * 48); background: #FFFFFF;
+    border-right: 1px solid var(--fundo2); border-bottom: 1px solid var(--fundo2); transform: rotate(45deg); border-bottom-right-radius: calc(var(--u) * 10); }
+  #q { font-size: calc(var(--u) * 70); font-weight: 600; line-height: 1.28; position: relative; }
+  #aspas { position: absolute; width: calc(var(--u) * 104); height: calc(var(--u) * 104); background: var(--acento); font-size: calc(var(--u) * 92); line-height: 1; padding-top: calc(var(--u) * 34); }
+  #autor { position: absolute; display: flex; align-items: center; gap: calc(var(--u) * 20); }
+  #av { width: calc(var(--u) * 76); height: calc(var(--u) * 76); background: var(--extra1); font-size: calc(var(--u) * 30); }
+  #an { font-size: calc(var(--u) * 47); font-weight: 500; white-space: nowrap; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="cena">
+    <div class="cartao" id="balao"><div id="rabo"></div><div class="titulo" id="q"></div></div>
+    <div class="bolha" id="aspas">“</div>
+    <div id="autor"><span class="bolha" id="av"></span><span class="corpo" id="an"></span></div>
+  </div>
+</div>
+<script>
+  PX.cores();
+  Q.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const balao = document.getElementById("balao"), q = document.getElementById("q"), an = document.getElementById("an"), av = document.getElementById("av"), aspas = document.getElementById("aspas");
+    const larg = W * (V ? 0.86 : 0.64), autor = String(PX.t("autor", ""));
+    balao.style.width = larg + "px";
+    q.textContent = PX.t("texto", "");
+    an.textContent = autor;
+    // avatar com as iniciais de quem disse (até duas letras, ignorando números)
+    av.textContent = autor.replace(/[\d,.;:—–-]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join("");
+    if (!autor) document.getElementById("autor").style.display = "none";
+    PX.caber(q, larg - PX.u(144), H * (V ? 0.3 : 0.4), 20);
+    PX.caber(an, W * 0.7, H * 0.08, 12);
+    const palavras = Q.palavras(q, q.textContent);
+    const cy = H * (V ? 0.32 : 0.41);
+    balao.style.left = W / 2 - larg / 2 + "px";
+    balao.style.top = cy - balao.offsetHeight / 2 + "px";
+    aspas.style.left = W / 2 - larg / 2 - PX.u(V ? 10 : 40) + "px";
+    aspas.style.top = balao.offsetTop - PX.u(52) + "px";
+    const au = document.getElementById("autor");
+    au.style.left = W / 2 - larg / 2 + PX.u(40) + "px";
+    au.style.top = balao.offsetTop + balao.offsetHeight + PX.u(44) + "px";
+
+    const tl = gsap.timeline({ paused: true });
+    Q.fundo(tl, 17);
+    Q.varrer(tl, 0);
+    Q.chegar(tl, "#cena", 0);
+    tl.fromTo(balao, { scale: 0.92, opacity: 0, transformOrigin: "15% 100%" }, { scale: 1, opacity: 1, duration: 0.7, ease: "back.out(1.2)" }, 0.1);
+    Q.estalo(tl, [aspas], 0.4);
+    Q.subir(tl, palavras, 0.45, Math.min(0.06, 1.0 / palavras.length), 20, 0.5);
+    Q.estalo(tl, [av], 1.3);
+    Q.subir(tl, [an], 1.4, 0, 16, 0.5);
+    tl.to(aspas, { rotation: -8, duration: Math.max(0.4, (PX.dur - 2.0) / 2), ease: "sine.inOut", yoyo: true, repeat: 1 }, 1.4);
+    tl.to(balao, { y: -PX.u(8), duration: PX.dur - 1.2, ease: "sine.inOut" }, 0.9);
+    Q.sair(tl, "#cena");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

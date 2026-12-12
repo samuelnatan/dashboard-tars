@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* degraus numerados (t1-overview-stepper): título em marca-texto, trilho de papel kraft que enche de tinta em
+     degraus steps(5), círculos de tinta com numeral Fraunces que estalam com back.out(1.8) */
+  #tit { position: absolute; left: 8%; top: 12%; font-size: calc(var(--u) * 104); }
+  #passos { position: absolute; left: 6%; right: 6%; top: 43%; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+  .passo { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 calc(var(--u) * 14); }
+  .bola { width: calc(var(--u) * 168); height: calc(var(--u) * 168); border-radius: 50%; background: var(--texto); color: var(--fundo1);
+    display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 100); z-index: 2;
+    box-shadow: calc(var(--u) * 7) calc(var(--u) * 7) 0 rgba(23, 19, 14, 0.14); }
+  .rot { margin-top: calc(var(--u) * 40); font-size: calc(var(--u) * 42); line-height: 1.2; letter-spacing: 0.08em; }
+  #trilho, #enche { position: absolute; height: calc(var(--u) * 16); z-index: 1; }
+  #trilho { background: #d2c8ac; }
+  #enche { background: var(--texto); }
+  html.vertical #tit { left: 8%; top: 9%; }
+  html.vertical #passos { left: 9%; right: 8%; top: 22%; display: flex; flex-direction: column; gap: calc(var(--H) * 0.03); }
+  html.vertical .passo { flex-direction: row; text-align: left; padding: 0; }
+  html.vertical .rot { margin: 0 0 0 calc(var(--u) * 40); font-size: calc(var(--u) * 54); }
+  html.vertical #trilho, html.vertical #enche { width: calc(var(--u) * 16); height: auto; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco">
+    <div id="tit" class="manchete"><span class="marca ferv"></span></div>
+    <div id="trilho"></div><div id="enche"></div>
+    <div id="passos"></div>
+  </div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root), passos = document.getElementById("passos");
+  const itens = PX.lista("itens", ["Um", "Dois", "Três"]).slice(0, 4);
+  const tit = document.querySelector("#tit .marca");
+  tit.textContent = PX.t("titulo", "");
+  if (!tit.textContent) tit.style.display = "none";
+  PX.caber(tit, PX.W * 0.84, PX.H * 0.12, 20);
+  passos.style.setProperty("--n", itens.length);
+  itens.forEach((t, i) => passos.insertAdjacentHTML("beforeend", `<div class="passo"><div class="bola manchete ferv">${i + 1}</div><div class="rot etiqueta ferv"></div></div>`));
+  const rots = [...passos.querySelectorAll(".rot")];
+  rots.forEach((r, i) => { r.textContent = itens[i]; });
+  // cada rótulo cabe na sua coluna (16:9: até 2 linhas embaixo do círculo; 9:16: ao lado)
+  rots.forEach(r => PX.caber(r, PX.vertical ? PX.W * 0.6 : (PX.W * 0.88 / itens.length) - PX.u(30), PX.vertical ? PX.H * 0.07 : PX.u(110), 14));
+  const bolas = [...passos.querySelectorAll(".bola")].map(b => VOX.rel(b, palco));
+  const tr = document.getElementById("trilho"), en = document.getElementById("enche"), a = bolas[0], z = bolas[bolas.length - 1];
+  if (PX.vertical) {
+    [tr, en].forEach(e => Object.assign(e.style, { left: (a.cx - PX.u(8)) + "px", top: a.cy + "px", height: (z.cy - a.cy) + "px" }));
+  } else {
+    [tr, en].forEach(e => Object.assign(e.style, { left: a.cx + "px", top: (a.cy - PX.u(8)) + "px", width: (z.cx - a.cx) + "px" }));
+  }
+  const svg = VOX.tinta(palco), rt = VOX.rel(tit, palco);
+  const sub = tit.textContent ? VOX.sublinhar(svg, rt.x + PX.u(6), rt.r - PX.u(10), rt.b + PX.u(18), { semente: 12 }) : null;
+  // a caneta circula o último item (o ponto da fala)
+  const ru = VOX.rel(rots[rots.length - 1], palco);
+  const circ = VOX.circulo(svg, ru.cx, ru.cy, ru.w * 0.62 + PX.u(20), ru.h * 0.75 + PX.u(14), { semente: 8, larg: PX.u(6) });
+
+  const tl = gsap.timeline({ paused: true });
+  VOX.grao(tl);
+  tl.from(tit, { autoAlpha: 0, scaleX: 0, transformOrigin: "left center", duration: 0.35, ease: "power3.out" }, 0.1);
+  if (sub) tl.from(sub, { drawSVG: "0%", duration: 0.3, ease: "power1.in" }, 0.45);
+  tl.from(tr, { autoAlpha: 0, [PX.vertical ? "x" : "y"]: PX.u(20), duration: 0.25, ease: "power2.out" }, 0.4);
+  gsap.set(en, PX.vertical ? { scaleY: 0, transformOrigin: "50% 0" } : { scaleX: 0, transformOrigin: "0 50%" });
+  const passo = Math.min(0.7, (PX.dur - 2.2) / itens.length);
+  [...passos.children].forEach((p, i) => {
+    const t = 0.55 + i * passo;
+    tl.from(p.querySelector(".bola"), { autoAlpha: 0, scale: 0, duration: 0.3, ease: "back.out(1.8)" }, t);
+    tl.from(p.querySelector(".rot"), { autoAlpha: 0, [PX.vertical ? "x" : "y"]: PX.u(18), duration: 0.3, ease: "steps(4)" }, t + 0.16);
+    if (i < itens.length - 1) tl.to(en, { [PX.vertical ? "scaleY" : "scaleX"]: (i + 1) / (itens.length - 1), duration: 0.22, ease: "steps(5)" }, t + 0.28);
+  });
+  tl.from(circ, { drawSVG: "0%", duration: 0.5, ease: "power1.inOut" }, 0.55 + itens.length * passo + 0.1);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  VOX.filme(tl, VOX.camera(palco, { escala: 1.05, x: -12, origem: "40% 45%" }));
+});
+</script></body></html>

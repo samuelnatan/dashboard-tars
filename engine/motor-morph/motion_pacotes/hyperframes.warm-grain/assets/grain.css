@@ -1,0 +1,35 @@
+/* Warm Grain (heygen-com/hyperframes · registry/examples/warm-grain): papel creme com grão que treme em degraus,
+   formas orgânicas de cantos muito redondos em verde-floresta, ocre, terracota e marrom, sombra macia,
+   entradas que "derivam até o lugar e assentam" (back.out 1.7, 1,2 s), Outfit para números e Inter para cartões. */
+@font-face { font-family: "OutfitWG"; src: url(/hyperframes.warm-grain/assets/Outfit-300.ttf); font-weight: 300; }
+@font-face { font-family: "OutfitWG"; src: url(/hyperframes.warm-grain/assets/Outfit-400.ttf); font-weight: 400; }
+@font-face { font-family: "OutfitWG"; src: url(/hyperframes.warm-grain/assets/Outfit-700.ttf); font-weight: 700; }
+@font-face { font-family: "InterWG"; src: url(/hyperframes.warm-grain/assets/Inter-400.ttf); font-weight: 400; }
+@font-face { font-family: "InterWG"; src: url(/hyperframes.warm-grain/assets/Inter-600.ttf); font-weight: 600; }
+@font-face { font-family: "InterWG"; src: url(/hyperframes.warm-grain/assets/Inter-700.ttf); font-weight: 700; }
+/* fundo1 creme · fundo2 verde-floresta · acento ocre · texto marrom-escuro · extra1 terracota · extra2 marrom da legenda */
+:root { --fundo1: #f5f0e0; --fundo2: #3b5e3a; --acento: #cc8832; --texto: #4a3b2c; --extra1: #c45d3e; --extra2: #7a6248; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); color: var(--texto); font-family: "OutfitWG", "Segoe UI", sans-serif; }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; overflow: hidden; }
+.outfit { font-family: "OutfitWG", "Segoe UI", sans-serif; }
+.inter { font-family: "InterWG", "Segoe UI", sans-serif; }
+.forma { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; }
+.circulo { border-radius: 50%; }
+.pilula { border-radius: 9999px; }
+.ret { border-radius: calc(var(--u) * 40); }
+.verde { background: var(--fundo2); }
+.ocre { background: var(--acento); }
+.terracota { background: var(--extra1); }
+.marrom { background: var(--extra2); }
+.sombra { box-shadow: 0 calc(var(--u) * 15) calc(var(--u) * 40) rgba(0, 0, 0, 0.18); }
+.creme { color: var(--fundo1); }
+/* camada de grão: 200% da tela, deslocada em degraus de 0,05 s como o "grain-noise" do original */
+.grao { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; pointer-events: none; z-index: 100; opacity: 0.27; }
+.grao.local { z-index: 2; opacity: 0.16; }
+.mancha { position: absolute; border-radius: 50%; pointer-events: none; }
+.icone { flex: none; }
+.icone path { fill: currentColor; }
+/* folha/moldura de papel: o quadro da filmagem do original (cantos de 16 px, sombra suave), aqui vazio e mais escuro */
+.papel { position: absolute; background: #ece4cf; border-radius: calc(var(--u) * 16); box-shadow: 0 calc(var(--u) * 10) calc(var(--u) * 30) rgba(0, 0, 0, 0.1); }

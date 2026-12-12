@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Linha do tempo: a torre de fotomontagem. Andar por andar, de baixo para cima, cada marco bate de um lado alternado num tempo
+// do compasso: uma tira de filme no andar, a viga de tinta embaixo, a data num bloco vermelho e o fato em papel sobre a viga;
+// a câmera sobe conforme a torre cresce e o contador de andares corre ao lado. Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, V, MX, BASE, k, TH, RED, INK, PAPER, BEAT, txtc, slam, HITS, band, withClip, txt, medir, caber, quebrar, etiqueta,
+  flash, cintila, filme, cobrir, seg, eo, eio, lerp, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+
+const titulo = txtc('titulo').toUpperCase();
+const itens = (Array.isArray((window.MOTOR MORPH || {}).campos?.itens) ? window.MOTOR MORPH.campos.itens : []).slice(0, 5).map(x => typeof x === 'string' ? { data: x, texto: '' } : { data: String(x.data ?? ''), texto: String(x.texto ?? '').toUpperCase() });
+const n = Math.max(1, itens.length);
+const T0 = .5, PASSO = Math.min(BEAT * 1.5, 3.0 / n);
+const andarH = (V ? H * .1 : H * .145), base0 = BASE - 10 * k, lw = V ? W * .86 : W * .56, x0 = V ? MX + W * .02 : W * .2;
+const dTam = Math.min(...itens.map(it => caber(it.data, 'Osw', 700, andarH * .42, lw * .3, 0, 24)));
+const tTam = Math.min(...itens.map(it => caber(it.texto, 'Osw', 500, 54 * k, lw * .95, .02, 46 * k)));
+itens.forEach((_, i) => HITS.push([T0 + i * PASSO, 10]));
+
+await cena(t => {
+  cx.fillStyle = PAPER; cx.fillRect(-60, -60, W + 120, H + 120);
+  const feitos = Math.min(n, Math.max(0, (t - T0) / PASSO + 1));
+  const sobe = Math.max(0, eio(seg(feitos, 0, n)) * Math.max(0, n * andarH - (base0 - H * .16)));   // a câmera sobe com a torre (só quando não cabe)
+  cx.save(); cx.translate(0, sobe);
+  itens.forEach((it, i) => {
+    const a = T0 + i * PASSO; if (t < a) return;
+    const lado = i % 2 ? 1 : -1, o = slam(t, a, .12) * 1600 * k * lado, y = base0 - (i + 1) * andarH;
+    cx.save(); cx.translate(o, 0);
+    // tira de filme no andar
+    withClip([[x0, y], [x0 + lw, y], [x0 + lw, y + andarH * .6], [x0, y + andarH * .6]], () => { cobrir(filme(t + i * 1.3, i % 2 ? 'fundo' : 'mar'), x0, y, lw, andarH * .6, 1.2); cintila(t, x0, y, lw, andarH); flash(t, a, x0, y, lw, andarH, .6); });
+    // viga de tinta embaixo, com o fato em papel
+    cx.fillStyle = INK; cx.fillRect(x0 - 20 * k, y + andarH * .6, lw + 40 * k, andarH * .4);
+    if (it.texto) txt(it.texto, x0 + lw - 10 * k, y + andarH * .6 + andarH * .2 + tTam * .4, { size: tTam, wt: 500, fill: PAPER, align: 'right', ls: tTam * .02 });
+    // a data num bloco vermelho
+    txt(it.data, x0 + 14 * k, y + andarH * .5, { size: dTam, fill: PAPER, bg: RED, pad: 8 * k });
+    cx.restore();
+  });
+  cx.restore();
+  // contador de andares e título
+  const c = Math.floor(feitos);
+  if (c > 0) { txt(String(c).padStart(2, '0'), W - MX, V ? H * .2 : H * .4, { size: (V ? 150 : 180) * k, fill: RED, align: 'right' }); etiqueta('MARCO', W - MX, (V ? H * .2 : H * .4) + 44 * k, { align: 'right', size: 28 }); }
+  if (titulo) { const qt = quebrar(titulo, 'Osw', 700, 100 * k, V ? W * .86 : W * .86, V ? 2 : 1, .02, 70 * k); qt.linhas.forEach((l, i) => txt(l, MX, (V ? H * .06 : H * .1) + i * qt.size * 1.15, { size: qt.size, fill: PAPER, bg: INK, pad: 10 * k, ls: qt.size * .04 })); }
+});
+</script></body></html>

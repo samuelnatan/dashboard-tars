@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.cinematic/assets/cine.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.cinematic/assets/cine.js"></script>
+<style>
+  /* fala de personagem: aspa de ouro gigante e fantasma ao fundo, a frase em itálico acende palavra por palavra
+     saindo do desfoque (luz, não deslize); crédito em mono depois de uma pausa */
+  #aspa { position: absolute; left: 0; right: 0; text-align: center; font-family: "Cormorant", serif; font-style: italic; color: var(--acento); opacity: .14;
+    font-size: calc(var(--u) * 620); line-height: 1; }
+  #aspa::before { content: "“"; }
+  #q { text-align: center; }
+  #q .w { display: inline-block; white-space: pre; }
+  #au { font-size: calc(var(--u) * 47); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="cam">
+  <div id="aspa"></div>
+  <div class="centro italica" id="q"></div>
+  <div class="centro credito" id="au"></div>
+</div></div>
+<script>
+CN.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const q = $("q"), au = $("au"), aspa = $("aspa");
+  const ws = PX.t("texto", "").split(/\s+/).filter(Boolean);
+  const spans = ws.map((w, i) => { const s = document.createElement("span"); s.className = "w"; s.textContent = w + (i < ws.length - 1 ? " " : ""); q.appendChild(s); return s; });
+  const autor = PX.t("autor", "");
+  au.textContent = autor ? "— " + autor : "";
+  const larg = W * (V ? 0.84 : 0.72);
+  q.style.cssText += `;width:${larg}px;left:${(W - larg) / 2}px;right:auto;font-size:${PX.u(V ? 130 : 140)}px`;
+  PX.caber(q, larg, H * (V ? 0.36 : 0.42));
+  PX.caber(au, W * 0.86, PX.u(90), PX.u(16));
+  const cy = H * (V ? 0.36 : 0.45), alt = q.offsetHeight + PX.u(70) + au.offsetHeight, topo = cy - alt / 2;
+  q.style.top = topo + "px";
+  au.style.top = (topo + q.offsetHeight + PX.u(70)) + "px";
+  aspa.style.top = (topo - PX.u(V ? 260 : 300)) + "px";
+
+  const tl = gsap.timeline({ paused: true });
+  CN.atmosfera(tl);
+  tl.fromTo(aspa, { opacity: 0, scale: 1.08 }, { opacity: .14, scale: 1, duration: 2.2, ease: "power4.out" }, 0);
+  const passo = Math.min(0.11, 1.3 / Math.max(1, spans.length));
+  tl.fromTo(spans, { opacity: 0, filter: `blur(${PX.u(12)}px)` }, { opacity: 1, filter: "blur(0px)", duration: 1.0, ease: "power3.out", stagger: passo }, 0.25);
+  const tAu = Math.min(0.25 + spans.length * passo + 0.45, PX.dur - 2);
+  tl.fromTo(au, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power2.out" }, tAu);
+  CN.flare(tl, Math.max(0.6, tAu - 0.3), topo + q.offsetHeight / 2, { dur: 1.7, de: -0.6, ate: 0.6, forca: 0.6 });
+  tl.to(q, { letterSpacing: "0.03em", duration: PX.dur - 1, ease: "power1.out" }, 0.8);
+  CN.fim(tl);
+});
+</script></body></html>

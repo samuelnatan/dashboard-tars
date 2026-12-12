@@ -1,0 +1,5 @@
+{"tela": "projeto_voz",
+ "rotas": {"/p/:id/voz": "src/telas/projeto/Voz.jsx"},
+ "arquivos": ["src/telas/projeto/Voz.jsx", "src/telas/projeto/dadosVoz.js", "src/telas/projeto/VozQuem.jsx", "src/telas/projeto/VozLista.jsx",
+   "src/telas/projeto/VozNarrar.jsx", "src/telas/projeto/VozMixagem.jsx", "src/telas/projeto/VozImportar.jsx", "src/estilo/projeto-voz.css"],
+ "funcoes": {"rv_narrar": "feito", "nv_voz_persona_sotaque": "feito", "nv_voz_enviar_audio": "feito", "vz_voz_escolhida": "feito", "vz_clonar": "ponte", "voz_projeto_ver_todas": "feito"}}

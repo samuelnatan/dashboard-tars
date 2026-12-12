@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Linha do tempo: anéis de tempo num quadro travado. Cada data chega numa passagem do satélite (uma frente de
+// varredura suave de norte a sul, nunca uma dissolução) que troca a imagem; cada uma deixa o seu contorno impresso
+// (o atual em branco cheio, os antigos tracejados) e um rótulo preso ao anel por linha-guia; a data atual leva o âmbar.
+// Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { W, H, V, DUR, C, F, g } = S;
+
+const titulo = S.t('titulo'), M = S.marcos(), n = Math.max(1, M.length);
+const tl = titulo ? S.bloco(titulo, F.serif, V ? W - 160 : W * .5, S.zE(84), S.zE(80), 2, 1) : { z: 0, L: [] };
+const capT = S.capR('SE', 600) * tl.z, yT = (V ? 230 : 84) + capT;
+const niveis = M.map((m, i) => 1.0 - i * (.62 / Math.max(1, n - 1)));
+const span = V ? 48 : 71;
+// o lago fica à esquerda (16:9) ou no alto (9:16); a coluna de rótulos à direita (16:9) ou embaixo (9:16)
+const cam0 = V ? { x: 0, y: 9.8, span, rot: 0 } : { x: 14.8, y: -.7, span, rot: 0 };
+const colX = V ? 80 : W * .60, colW = V ? W - 160 : W - colX - 70;
+const zd = S.zM(30), capD = S.capR('PM', 500) * zd;
+const zx = Math.max(S.zC(40), Math.min(...M.map(m => S.bloco(m.texto, F.cond, colW, S.zC(V ? 46 : 46), S.zC(40), 2).z)));
+const LX = M.map(m => S.quebrar(m.texto, F.cond(zx), colW, 3) || [m.texto]);
+const capX = S.capR('BC', 500) * zx;
+const altura = LX.map(l => capD + 18 + capX + (l.length - 1) * zx * 1.1);
+const yIni = V ? H * .555 : (tl.L.length ? yT + (tl.L.length - 1) * tl.z + 90 : 140), yFim = V ? H * .625 : H * .76;
+const vao = Math.max(24, (yFim - yIni - altura.reduce((a, b) => a + b, 0)) / Math.max(1, n - 1));
+const ent = []; { let y = yIni; for (let i = 0; i < n; i++) { ent.push(y); y += altura[i] + vao; } }
+const ts = M.map((m, i) => .3 + i * .45), dS = .45;
+const ang = M.map((m, i) => V ? 1.2 + i * .28 : -.55 + i * .3);
+
+await S.cena(tt => {
+  const cam = { ...cam0, span: span * (1 - .03 * tt / DUR) };
+  // qual data está na tela e a frente de varredura da próxima
+  let k = -1; for (let i = 0; i < n; i++) if (tt >= ts[i] + dS) k = i;
+  const prox = k + 1 < n ? k + 1 : -1, u = prox >= 0 ? S.seg(tt, ts[prox], ts[prox] + dS) : 0;
+  const atual = k >= 0 ? niveis[k] : 1.12, novo = prox >= 0 ? niveis[prox] : atual;
+  const frente = u > 0 && u < 1 ? S.ss(u) * (H + 200) - 100 : -1e5;
+  S.chao(tt, { ...cam, nivel: u > 0 && u < 1 ? novo : (u >= 1 ? novo : atual), scan: [frente, atual, u > 0 && u < 1 ? 70 : 0] });
+  S.instrumentos(cam);
+  tl.L.forEach((l, i) => S.texto(l, V ? 80 : 90, yT + i * tl.z * 1.08, F.serif(tl.z), { a: S.ss(S.seg(tt, .05, .4)), halo: 16 }));
+  M.forEach((m, i) => {
+    const tP = ts[i] + dS * .6; if (tt < tP) return;
+    // contorno: imprime atrás da varredura; o atual cheio, os antigos tracejados e mais fracos
+    const pts = S.contorno(cam, niveis[i]), fr = S.eo(S.seg(tt, tP, tP + .5));
+    const cur = i === k || (i === prox && u >= .6);
+    S.fio(S.linha(pts.slice(0, Math.max(2, Math.round(pts.length * fr)))), { w: cur ? 2.4 : 1.4, a: cur ? 1 : .7, tr: cur ? null : [9, 7] });
+    // âncora no anel e linha-guia até o rótulo
+    const th = ang[i], r = S.LAGO.r * niveis[i] * S.formaLago(th), an = S.tela(cam, S.LAGO.x + Math.cos(th) * r, S.LAGO.y + Math.sin(th) * r);
+    const ly = ent[i] + capD / 2 - 4, a = S.ss(S.seg(tt, tP + .1, tP + .4));
+    S.fio(() => { g.arc(an[0], an[1], 6, 0, Math.PI * 2); }, { w: 2, a });
+    S.fio(() => { const ex = colX - 24, ey = ly; g.moveTo(an[0], an[1]); g.lineTo(S.lerp(an[0], ex, a), S.lerp(an[1], ey, a)); }, { w: 1.2, a: a * .8 });
+    S.texto(m.data, colX, ent[i] + capD, F.mono(zd), { a, cor: cur ? C.amber : C.ink, ls: 1 });
+    LX[i].forEach((l, j) => S.texto(l, colX, ent[i] + capD + 18 + capX + j * zx * 1.1, F.cond(zx), { a, halo: 12, cor: cur ? C.ink : 'rgba(242,245,246,.86)' }));
+  });
+});
+</script></body></html>

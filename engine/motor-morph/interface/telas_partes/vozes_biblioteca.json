@@ -1,0 +1,12 @@
+{"tela": "vozes_biblioteca",
+ "rotas": {"/voz/biblioteca": "src/telas/vozes/Biblioteca.jsx", "/voz/favoritas": "src/telas/vozes/Favoritas.jsx", "/voz/ajustes": "src/telas/vozes/AjustesMotor.jsx"},
+ "arquivos": ["src/telas/vozes/Biblioteca.jsx", "src/telas/vozes/Favoritas.jsx", "src/telas/vozes/AjustesMotor.jsx", "src/telas/vozes/CartaoVoz.jsx",
+   "src/telas/vozes/FiltrosVozes.jsx", "src/telas/vozes/MeusArquivos.jsx", "src/telas/vozes/NovaVoz.jsx", "src/telas/vozes/ImportarVozes.jsx",
+   "src/telas/vozes/MotorVoz.jsx", "src/telas/vozes/CamposAjuste.jsx", "src/telas/vozes/FaixaExplica.jsx", "src/telas/vozes/BotaoOuvir.jsx",
+   "src/telas/vozes/dadosBiblioteca.js", "src/telas/vozes/VitrinePro.jsx", "src/estilo/vozes-biblioteca.css"],
+ "funcoes": {"vozes_prontas_instalador": "feito", "vz_voz_escolhida": "feito", "vz_biblioteca": "feito", "vz_por_idioma": "feito", "vz_por_idioma_abas": "feito", "vz_premium": "feito",
+   "vz_favoritas": "feito", "vz_clonar": "feito", "vz_criar_descricao": "feito", "vz_descricao_passo_guiado": "feito", "vz_meus_arquivos": "feito", "vz_importar_zip": "feito",
+   "vz_importar_banco": "feito", "vz_remover": "feito", "vz_tres_escolhas_do_motor": "feito", "vz_guia": "ponte", "vz_gerar": "ponte",
+   "vz_historico": "ponte", "vz_qualidade": "feito", "vz_chiado_semente": "feito", "vz_texto_longo": "feito", "vz_volume": "feito",
+   "vz_whisper_ajustes": "feito", "vz_busca_rapida": "em_breve", "vz_nativos": "feito", "vz_restaurar": "feito", "vz_motor": "feito",
+   "vz_revisao_whisper": "feito", "vz_vitrine_pro": "feito", "vz_pacote_dez": "feito"}}

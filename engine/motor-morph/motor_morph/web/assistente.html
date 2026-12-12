@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>MOTOR MORPH · primeira abertura</title>
+<link rel="icon" type="image/png" href="/web/icone.png">
+<style>
+  :root { --fundo: #070718; --painel: rgba(17, 16, 40, .7); --borda: rgba(165, 150, 255, .25); --texto: #f1efff; --suave: #c3bfe3;
+          --roxo: #5b34f0; --laranja: #ff8a3d; --ok: #3ddc97; --erro: #ff6b6b; --campo: rgba(8, 8, 26, .55); }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--texto); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; min-height: 100vh;
+         background: radial-gradient(420px 260px at 30% -5%, rgba(124, 58, 237, .5), transparent 72%),
+                     radial-gradient(320px 480px at 100% 40%, rgba(255, 120, 30, .35), transparent 72%), var(--fundo); }
+  main { max-width: 760px; margin: 40px auto; padding: 0 20px; }
+  h1 { font: 400 26px Georgia, serif; letter-spacing: 3px; margin: 0 0 4px; }
+  .sub { color: var(--suave); margin: 0 0 24px; }
+  section { background: var(--painel); border: 1px solid var(--borda); border-radius: 16px; padding: 18px 20px; margin-bottom: 14px; }
+  h2 { margin: 0 0 8px; font-size: 17px; }
+  .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--roxo); margin-right: 8px; font-size: 13px; }
+  .ok { color: var(--ok); } .erro { color: var(--erro); } .mini { color: var(--suave); font-size: 13px; }
+  button { font: inherit; color: #fff; background: var(--roxo); border: 1px solid #b9a6ff66; border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button.leve { background: transparent; }
+  button:disabled { opacity: .5; cursor: wait; }
+  input { font: inherit; color: inherit; background: var(--campo); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; width: 100%; }
+  .ia { display: grid; grid-template-columns: 150px auto auto 1fr; gap: 10px; align-items: center; margin: 8px 0; }
+  code { background: var(--campo); padding: 2px 6px; border-radius: 6px; }
+  .fim { display: flex; gap: 10px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MOTOR MORPH BETA</h1>
+  <p class="sub">Quatro passos e o estúdio está pronto. Nada aqui manda dados para fora do seu PC.</p>
+
+  <section>
+    <h2><span class="n">1</span>Placa de vídeo</h2>
+    <div id="placa">Procurando…</div>
+    <div class="mini" id="placas"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Sua inteligência artificial</h2>
+    <p class="mini">O MOTOR MORPH usa a SUA assinatura, com o login feito no seu PC (o Claude é o recomendado). Basta uma funcionando.
+      Clique em <b>Testar</b>: a IA responde de verdade, e aparece ✓ ou ✗.</p>
+    <div class="ia"><b>Claude</b><button data-t="claude">Testar</button><button class="leve" data-a="claude">Entrar</button><span id="r-claude" class="mini"></span></div>
+    <div class="ia"><b>ChatGPT (Codex)</b><button data-t="codex">Testar</button><button class="leve" data-a="codex">Entrar</button><span id="r-codex" class="mini"></span></div>
+    <div class="ia"><b>Antigravity</b><button data-t="antigravity">Testar</button><button class="leve" data-a="antigravity">Entrar</button><span id="r-antigravity" class="mini"></span></div>
+    <div class="ia"><b>OpenCode</b><button data-t="opencode">Testar</button><button class="leve" data-a="opencode">Entrar</button><span id="r-opencode" class="mini"></span></div>
+    <p class="mini">Não tem instalado? Claude: no PowerShell, <code>irm https://claude.ai/install.ps1 | iex</code>, depois <code>claude</code> para entrar.
+      ChatGPT: <code>npm i -g @openai/codex</code> e <code>codex login</code>. Antigravity: instale pelo site oficial e entre com a conta Google.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>Onde guardar os vídeos</h2>
+    <p class="mini">Cada projeto ocupa de 1 a 5 GB. Escolha uma pasta num disco com espaço (o caminho completo, ex.: <code>D:\Vídeos MOTOR MORPH</code>).</p>
+    <div style="display:flex;gap:10px"><input id="pasta"><button id="salvar-pasta">Usar esta pasta</button></div>
+    <div id="r-pasta" class="mini"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>A voz do narrador</h2>
+    <p class="mini">O MOTOR MORPH já traz <b>10 vozes prontas</b> (5 femininas e 5 masculinas), no topo da tela <b>Voz</b>. Quer outra?
+      Escolha <b>✨ Novo Design de Voz</b> e descreva (ex.: "mulher adulta, voz grave e calma"), ou grave 10 a 20 s da sua própria voz para clonar.
+      Na primeira narração o modelo de voz é carregado na placa: demora um pouco, é normal.</p>
+  </section>
+
+  <section>
+    <h2>Deu erro em alguma coisa?</h2>
+    <p class="mini"><b>Exportar diagnóstico</b> junta o registro do MOTOR MORPH num arquivo .zip, sem chaves nem senhas, para você usar
+      ao pedir ajuda. O botão também fica em ☰ Fila e pendências, em Recursos de execução.</p>
+    <button id="diag" class="leve">Exportar diagnóstico</button> <span id="r-diag" class="mini"></span>
+  </section>
+
+  <div class="fim"><button id="concluir">Concluir e abrir o MOTOR MORPH</button></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+async function api(url, corpo) {
+  const r = await fetch(url, corpo === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(corpo)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || j.detail || r.statusText);
+  return j;
+}
+const tx = (el, t, cls) => { el.textContent = t; el.className = cls || "mini"; };
+
+(async () => {
+  const e = await api("/api/beta");
+  tx($("#placa"), e.placa ? `✓ ${e.placa_nome}: o trabalho pesado vai para ela.` :
+      "✗ Nenhuma placa AMD Radeon ou NVIDIA GeForce RTX encontrada. O MOTOR MORPH não faz o trabalho pesado no processador: instale o driver mais novo da placa e abra de novo.",
+      e.placa ? "ok" : "erro");
+  $("#placas").textContent = e.placas_windows.length ? `O Windows vê: ${e.placas_windows.join(" · ")}` : "";
+  $("#pasta").value = e.pasta_projetos;
+})().catch(err => tx($("#placa"), "✗ " + err.message, "erro"));
+
+document.querySelectorAll("[data-t]").forEach(b => b.onclick = async () => {
+  const ia = b.dataset.t, saida = $("#r-" + ia);
+  b.disabled = true; tx(saida, "testando… (até 1 min)");
+  try { const r = await api("/api/inteligencia/confirmar", {funcao: "escrita", modelo: ia}); tx(saida, r.msg, r.ok ? "ok" : "erro"); }
+  catch (err) { tx(saida, "✗ " + err.message, "erro"); }
+  b.disabled = false;
+});
+document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+  const saida = $("#r-" + b.dataset.a);
+  try { tx(saida, (await api("/api/inteligencia/abrir", {programa: b.dataset.a})).msg); } catch (err) { tx(saida, "✗ " + err.message, "erro"); }
+});
+$("#salvar-pasta").onclick = async () => {
+  try { const r = await api("/api/beta/pasta", {pasta: $("#pasta").value.trim()}); tx($("#r-pasta"), `✓ Os projetos vão para ${r.pasta}`, "ok"); }
+  catch (err) { tx($("#r-pasta"), "✗ " + err.message, "erro"); }
+};
+$("#diag").onclick = async () => {
+  $("#diag").disabled = true; tx($("#r-diag"), "juntando…");
+  try { const r = await api("/api/beta/diagnostico", {}); tx($("#r-diag"), `✓ ${r.msg} (${r.arquivo})`, "ok"); }
+  catch (err) { tx($("#r-diag"), "✗ " + err.message, "erro"); }
+  $("#diag").disabled = false;
+};
+$("#concluir").onclick = async () => { await api("/api/beta/concluir", {}); location.href = "/chat"; };
+</script>
+</body>
+</html>

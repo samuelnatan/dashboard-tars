@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.brutalist/assets/brut.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.brutalist/assets/brut.js"></script>
+<style>
+  /* sobre a filmagem: caixa branca de borda preta grossa com o número em grotesca 900 batido (power4.in), contagem em
+     catraca, adesivo vermelho no canto, rótulo em laje mono; dois negativos secos de 2 quadros */
+  #d { position: absolute; left: 6%; top: 17%; transform-origin: 0 0; }
+  html.vertical #d { top: 14%; }
+  #cx { padding: calc(var(--u) * 14) calc(var(--u) * 34) calc(var(--u) * 6) calc(var(--u) * 26); border-width: calc(var(--u) * 7); }
+  #v { white-space: nowrap; letter-spacing: -0.05em; }
+  #vs { font-size: .46em; margin-left: .05em; }
+  #rl { padding: calc(var(--u) * 10) calc(var(--u) * 20); font-size: calc(var(--u) * 50); white-space: nowrap; }
+  #adesivo { position: absolute; right: calc(var(--u) * -40); top: calc(var(--u) * -40); width: calc(var(--u) * 96); height: calc(var(--u) * 96); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="palco">
+  <div id="d">
+    <div class="caixa" id="cx"><div class="grot" id="v"><span id="vn"></span><span class="leve" id="vs"></span></div></div>
+    <div class="laje mono" id="rl"><span id="r"></span><span class="cursor" id="cur"></span></div>
+    <div class="vermelho" id="adesivo"></div>
+  </div>
+</div></div>
+<script>
+BR.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const valor = PX.t("valor", ""), rot = PX.t("rotulo", "");
+  const e = PX.numero(valor), vn = $("vn"), f = e ? { ...e, suf: "" } : null;
+  vn.textContent = e ? PX.formatar(e.n, f) : valor;
+  $("vs").textContent = e ? e.suf.trim() : "";
+  $("v").style.fontSize = PX.u(V ? 230 : 250) + "px";
+  PX.caber($("v"), W * (V ? 0.74 : 0.56), H * (V ? 0.16 : 0.3));
+  $("r").textContent = rot;
+  if (!rot) $("rl").style.display = "none";
+  PX.caber($("rl"), Math.max($("cx").offsetWidth, W * (V ? 0.8 : 0.5)), PX.u(90), PX.u(20));
+  gsap.set(["#rl", "#adesivo"], { autoAlpha: 0 });
+
+  const raiz = getComputedStyle(document.documentElement), C = k => raiz.getPropertyValue(k).trim();
+  const neg = (t0) => tl.set("#cx", { backgroundColor: C("--extra2"), color: C("--fundo1") }, t0)
+    .set("#cx", { backgroundColor: C("--fundo2"), color: C("--texto") }, t0 + 2 * BR.Q);
+  const tl = gsap.timeline({ paused: true });
+  BR.pancada(tl, "#d", 0.04, { duration: 0.25, ease: "power4.in" });
+  if (e) {
+    const o = { n: 0 };
+    vn.textContent = PX.formatar(0, f);
+    tl.to(o, { n: e.n, duration: 0.6, ease: "steps(12)", onUpdate: () => { vn.textContent = PX.formatar(o.n, f); } }, 0.12);
+  }
+  tl.set("#adesivo", { autoAlpha: 1 }, 0.34);
+  tl.set("#rl", { autoAlpha: 1 }, 0.48);
+  BR.cursor(tl, "#cur", BR.digitar(tl, $("r"), 0.48, 0.026));
+  neg(0.86);
+  tl.to("#d", { x: PX.u(18), duration: PX.dur - 1.2, ease: "none" }, 0.9);
+  neg(PX.dur * 0.62);
+  tl.set("#adesivo", { x: -PX.u(30), y: PX.u(20) }, PX.dur * 0.62);
+  BR.fim(tl);
+});
+</script></body></html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.editorial/assets/ed.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/SplitText.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.editorial/assets/ed.js"></script>
+<style>
+  /* número de infográfico de revista: algarismo Playfair grande em ferrugem, fio escuro de 1 px que corre embaixo e a
+     legenda como numa figura ("Fig. 1 —" em mono + texto em itálico), com a nota de margem num fio de coluna */
+  #v { position: absolute; left: 9%; top: 21%; white-space: nowrap; color: var(--acento); font-variant-numeric: lining-nums; }
+  html.vertical #v { left: 8%; top: 16%; }
+  #r { position: absolute; left: 9%; }
+  html.vertical #r { left: 8%; }
+  #leg { position: absolute; left: 9%; font-size: calc(var(--u) * 47); }
+  html.vertical #leg { left: 8%; }
+  #leg .meta { font-size: .5em; margin-right: .8em; vertical-align: .2em; color: var(--texto); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="pagina">
+  <div class="titulo" id="v"></div>
+  <div class="fio escuro" id="r"></div>
+  <div class="dek" id="leg"><span class="meta">Fig. 1 —</span><span id="lt"></span></div>
+</div></div>
+<script>
+ED.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const valor = PX.t("valor", ""), v = $("v"), leg = $("leg");
+  v.textContent = valor;
+  $("lt").textContent = PX.t("rotulo", "");
+  v.style.fontSize = PX.u(V ? 260 : 330) + "px";
+  PX.caber(v, W * (V ? 0.84 : 0.8), H * (V ? 0.2 : 0.4));
+  const base = v.offsetTop + v.offsetHeight, larg = Math.max(v.offsetWidth, W * (V ? 0.84 : 0.5));
+  Object.assign($("r").style, { top: (base + PX.u(26)) + "px", width: larg + "px" });
+  leg.style.top = (base + PX.u(60)) + "px";
+  leg.style.width = W * (V ? 0.84 : 0.7) + "px";
+  PX.caber(leg, W * (V ? 0.84 : 0.7), PX.u(130), PX.u(20));
+
+  const tl = gsap.timeline({ paused: true });
+  ED.cabeca(tl, "Em números", "Nº 02");
+  ED.camera(tl);
+  tl.fromTo(v, { y: PX.u(50), opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power2.out" }, 0.1);
+  PX.contar(tl, v, valor, 0.1, 1.6, "expo.out");
+  ED.fio(tl, "#r", 0.5, 0.9);
+  ED.apoio(tl, leg, 0.75);
+  ED.fim(tl);
+});
+</script></body></html>

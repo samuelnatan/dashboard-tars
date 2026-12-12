@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.warm-soft/assets/quente.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/MotionPathPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.warm-soft/assets/quente.js"></script>
+<style>
+  #t { position: absolute; left: 0; right: 0; margin: 0 auto; text-align: center; font-size: calc(var(--u) * 64); }
+  #trilha { position: absolute; left: 0; top: 0; overflow: visible; }
+  .marco { position: absolute; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  html.vertical .marco { flex-direction: row; text-align: left; gap: calc(var(--u) * 30); }
+  .bol { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #FFFFFF; border: calc(var(--u) * 6) solid color-mix(in srgb, var(--extra1) 45%, #FFFFFF);
+    box-shadow: 0 2px 12px rgba(45,36,32,0.05), 0 8px 24px rgba(45,36,32,0.08); flex: none; }
+  .bol span { font-family: "QS", sans-serif; font-weight: 700; color: var(--texto); white-space: nowrap; }
+  .txt { font-size: calc(var(--u) * 47); margin-top: calc(var(--u) * 22); font-weight: 500; }
+  html.vertical .txt { margin-top: 0; }
+  #viajante { position: absolute; width: calc(var(--u) * 34); height: calc(var(--u) * 34); border-radius: 50%; background: var(--acento);
+    box-shadow: 0 4px 14px rgba(217,119,87,0.35); left: 0; top: 0; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="cena"><div class="titulo" id="t"></div><svg id="trilha"></svg><div id="viajante"></div><div id="marcos"></div></div>
+</div>
+<script>
+  gsap.registerPlugin(MotionPathPlugin);
+  PX.cores();
+  Q.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const t = document.getElementById("t");
+    t.textContent = PX.t("titulo", "");
+    t.style.width = W * 0.84 + "px";
+    PX.caber(t, W * 0.84, H * (V ? 0.07 : 0.11), 18);
+    t.style.top = H * (V ? 0.07 : 0.1) + "px";
+    const itens = PX.lista("itens").slice(0, 4).map(x => typeof x === "object" ? x : { data: String(x).split(/\s*[—–-]\s*/)[0], texto: String(x).split(/\s*[—–-]\s*/).slice(1).join(" — ") });
+    const n = Math.max(1, itens.length);
+    // caminho de bolinhas (traço tracejado de ponta redonda) em onda suave
+    const A = V ? H * 0.2 : W * 0.08, B = V ? H * 0.6 : W * 0.92, eixo = V ? W * 0.16 : H * 0.42, onda = V ? W * 0.03 : H * 0.05;
+    const P = s => { const a = A + (B - A) * s, o = Math.sin(s * Math.PI * 2 * 1.25) * onda; return V ? [eixo + o, a] : [a, eixo + o]; };
+    let d = "";
+    for (let k = 0; k <= 60; k++) { const [x, y] = P(k / 60); d += (k ? " L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
+    const svg = document.getElementById("trilha");
+    svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const NS = "http://www.w3.org/2000/svg", cam = document.createElementNS(NS, "path");
+    Object.entries({ d, fill: "none", stroke: Q.cor("extra2"), "stroke-width": PX.u(10), "stroke-linecap": "round", "stroke-dasharray": `0 ${PX.u(26)}` }).forEach(([k, v]) => cam.setAttribute(k, v));
+    svg.appendChild(cam);
+    const ss = itens.map((_, i) => n === 1 ? 0.5 : 0.1 + i * 0.8 / (n - 1)), D = PX.u(V ? 164 : 158), cont = document.getElementById("marcos");
+    const marcos = itens.map((it, i) => {
+      const [x, y] = P(ss[i]);
+      const m = document.createElement("div");
+      m.className = "marco";
+      m.innerHTML = '<div class="bol"><span></span></div><div class="corpo txt"></div>';
+      const bol = m.querySelector(".bol");
+      Object.assign(bol.style, { width: D + "px", height: D + "px" });
+      m.querySelector(".bol span").textContent = it.data || "";
+      m.querySelector(".txt").textContent = it.texto || "";
+      cont.appendChild(m);
+      const span = m.querySelector(".bol span");
+      span.style.fontSize = PX.u(50) + "px";
+      PX.caber(span, D * 0.9, D * 0.5, 10);
+      const larg = V ? W * 0.6 : Math.min(W * 0.24, W * 0.9 / n);
+      const txt = m.querySelector(".txt");
+      txt.style.width = larg + "px";
+      PX.caber(txt, larg, H * (V ? 0.12 : 0.2), 12);
+      if (V) { m.style.left = x - D / 2 + "px"; m.style.top = y - D / 2 + "px"; }
+      else { m.style.width = larg + "px"; m.style.left = Math.min(W * 0.96 - larg, Math.max(W * 0.04, x - larg / 2)) + "px"; m.style.top = y - D / 2 + "px"; }
+      return { m, bol, txt };
+    });
+    // o viajante (terracota) segue o caminho e para no último marco
+    const via = document.getElementById("viajante"), vd = PX.u(34);
+
+    const tl = gsap.timeline({ paused: true });
+    Q.fundo(tl, 23);
+    Q.varrer(tl, 0);
+    Q.chegar(tl, "#cena", 0);
+    Q.subir(tl, [t], 0.1, 0);
+    const ini = 0.3, ida = Math.min(2.4, PX.dur - 2.2);
+    tl.fromTo(svg, { clipPath: V ? "inset(0% 0% 100% 0%)" : "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: ida, ease: "power1.inOut" }, ini);
+    tl.fromTo(via, { opacity: 0 }, { opacity: 1, duration: 0.3 }, ini);
+    tl.to(via, { motionPath: { path: cam, align: cam, alignOrigin: [0.5, 0.5], start: 0, end: ss[n - 1] }, duration: ida, ease: "power1.inOut" }, ini);
+    // power1.inOut: o tempo em que o caminho chega ao ponto s
+    const quando = s => { const u = s / 1; return ini + ida * (u < 0.5 ? Math.sqrt(u / 2) : 1 - Math.sqrt((1 - u) / 2)); };
+    marcos.forEach((m, i) => {
+      const p = quando(ss[i] / ss[n - 1] * 1);
+      Q.estalo(tl, [m.bol], p - 0.05);
+      Q.subir(tl, [m.txt], p + 0.1, 0, 20, 0.5);
+    });
+    tl.to(via, { scale: 1.25, duration: Math.max(0.4, (PX.dur - ini - ida - 0.5) / 2), ease: "sine.inOut", yoyo: true, repeat: 1 }, ini + ida);
+    tl.to("#marcos", { y: -PX.u(6), duration: PX.dur - 1.2, ease: "sine.inOut" }, 0.8);
+    Q.sair(tl, "#cena");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>
