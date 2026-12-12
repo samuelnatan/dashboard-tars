@@ -29,6 +29,8 @@ import { ClienteYouTubeReal } from './morph/inteligencia-youtube.js';
 import { ClienteYouTubeFalso } from './morph/inteligencia-fake.js';
 import { DnaDosCanais } from './morph/dna.js';
 import { tratarDna } from './morph/dna-rotas.js';
+import { Producao } from './morph/producao.js';
+import { tratarProducao } from './morph/producao-rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { Memoria } from './morph/memoria.js';
 import { tratarMemoria } from './morph/memoria-rotas.js';
@@ -103,6 +105,7 @@ export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYou
 const dna = new DnaDosCanais(brainCanais, db, canais, execucao);
 export const memoria = new Memoria(brainCanais, arquivos, db,
   { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
+const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -250,6 +253,7 @@ export const server = createServer(async (req, res) => {
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
+      if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {
           const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);

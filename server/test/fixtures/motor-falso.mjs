@@ -41,6 +41,7 @@ const servidor = createServer((req, res) => {
       if (!p) return json(404, { erro: 'projeto inexistente' });
       if (req.method === 'GET' && !caminho[3]) return json(200, detalhe(caminho[2], p));
       if (req.method === 'POST' && caminho[3] === 'etapa') {
+        p.rodadas = [...(p.rodadas ?? []), corpo.ate]; // contador de chamadas, para os testes de retomada
         for (const e of etapas) { p.etapas[e] = 'ok'; if (e === corpo.ate) break; }
         gravar(caminho[2], p);
         return json(200, { ok: true });
