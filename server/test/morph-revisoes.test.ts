@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { instalarBlobExclusivo } from '../src/morph/revisoes.js';
 
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 const json = (o: unknown) => JSON.stringify(o, null, 2);
@@ -208,6 +209,11 @@ test('API de revisões: rascunho, revisão MANUAL, comparação, restauração, 
   const arq = join(canal, ...pasta.split('/'), 'revisoes', 'rev-0003.json');
   await writeFile(arq, (await readFile(arq, 'utf8')).replace('"autor": "tars"', '"autor": "outra"'));
   assert.equal((await pedir('POST', `${base}/revisoes/rev-0003/restaurar`, { autor: 'ana' })).corpo.codigo, 'REVISAO_ADULTERADA');
+  const adulterada = (await pedir('GET', `${base}/revisoes/rev-0003`)).corpo.revisao;
+  const comentarioRecusado = await pedir('POST', `${base}/revisoes/rev-0003/comentarios`, { autor: 'ana', texto: 'x', hash: adulterada.hash });
+  assert.equal(comentarioRecusado.status, 409);
+  assert.equal(comentarioRecusado.corpo.codigo, 'REVISAO_ADULTERADA');
+  assert.equal((await pedir('POST', `${base}/revisoes/rev-0003/decisoes`, { autor: 'ana', decisao: 'aprovada', confirmado: true, hash: adulterada.hash })).corpo.codigo, 'REVISAO_ADULTERADA');
   assert.equal((await pedir('GET', `${base}/verificacao`)).corpo.problemas[0].codigo, 'REVISAO_ADULTERADA');
   assert.equal((await pedir('GET', `${base}/revisoes`)).corpo.revisoes[2].integra, false);
 
@@ -277,4 +283,24 @@ test('queda no meio do autosave: o rascunho gravado antes é recuperado íntegro
   assert.equal(rev.status, 201, JSON.stringify(rev.corpo));
   assert.equal(rev.corpo.revisao.resumoDiff.cenas.adicionados.length, 3);
   dois.filho.kill();
+});
+
+test('blobs por hash: gravação concorrente é exclusiva, nunca sobrescreve e confere o conteúdo existente', async t => {
+  const pasta = await mkdtemp(join(tmpdir(), 'painel-rev-blob-'));
+  t.after(() => rm(pasta, { recursive: true, force: true }));
+  const conteudo = Buffer.from('conteudo-do-blob');
+  const hash = sha('conteudo-do-blob');
+  const alvo = join(pasta, 'sha256', hash.slice(0, 2), hash);
+
+  // 25 escritores simultâneos: exatamente um cria, os outros reconhecem o existente.
+  const resultados = await Promise.all(Array.from({ length: 25 }, () => instalarBlobExclusivo(alvo, hash, conteudo)));
+  assert.equal(resultados.filter(r => r === 'criado').length, 1);
+  assert.equal(resultados.filter(r => r === 'existente').length, 24);
+  assert.equal(await readFile(alvo, 'utf8'), 'conteudo-do-blob');
+  assert.equal((await import('node:fs/promises').then(m => m.readdir(join(pasta, 'sha256', hash.slice(0, 2))))).length, 1, 'sem temporários sobrando');
+
+  // Um blob existente com conteúdo diferente nunca é sobrescrito: erro explícito.
+  await writeFile(alvo, 'adulterado');
+  await assert.rejects(instalarBlobExclusivo(alvo, hash, conteudo), (e: { codigo?: string }) => e.codigo === 'BLOB_DIVERGENTE');
+  assert.equal(await readFile(alvo, 'utf8'), 'adulterado', 'o destino não foi tocado');
 });

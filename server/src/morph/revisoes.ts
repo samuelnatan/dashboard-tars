@@ -1,4 +1,5 @@
-import { copyFile, link, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { copyFile, link, mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { transacao } from '../banco.js';
@@ -69,6 +70,29 @@ export function validarTimeline(v: unknown): Timeline {
   return t as Timeline;
 }
 
+
+/**
+ * Instala `conteudo` em `alvo` sem nunca sobrescrever: grava um temporário e usa link exclusivo.
+ * Se o destino já existe (corrida ou blob anterior), o conteúdo existente precisa ter o sha256 esperado; senão, erro.
+ */
+export async function instalarBlobExclusivo(alvo: string, sha: string, conteudo: Buffer | { copiarDe: string }): Promise<'criado' | 'existente'> {
+  await mkdir(dirname(alvo), { recursive: true });
+  const tmp = `${alvo}.tmp-${process.pid}-${randomBytes(6).toString('hex')}`;
+  try {
+    if (Buffer.isBuffer(conteudo)) await writeFile(tmp, conteudo); else await copyFile(conteudo.copiarDe, tmp);
+    try {
+      await link(tmp, alvo);
+      return 'criado';
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+    if ((await sha256Arquivo(alvo)) !== sha) throw new RevisoesErro(409, 'Já existe um blob com este nome e conteúdo diferente; ele não é sobrescrito.', 'BLOB_DIVERGENTE');
+    return 'existente';
+  } finally {
+    await unlink(tmp).catch(() => undefined);
+  }
+}
+
 export interface Rascunho {
   canal: string; episodio: string; autor: string; seq: number; baseRevisaoId: string | null;
   timeline: Timeline; hash: string; atualizadoEm: string;
@@ -127,12 +151,7 @@ export class Revisoes {
 
   // ---------- blobs endereçados por hash ----------
   private async gravarBlob(raizCanal: string, sha: string, conteudo: Buffer): Promise<void> {
-    const alvo = await resolverSeguro(raizCanal, blobDeHash(sha), { existir: false });
-    try { await stat(alvo); return; } catch { /* ainda não existe */ }
-    await mkdir(dirname(alvo), { recursive: true });
-    const tmp = `${alvo}.tmp-${process.pid}-${Date.now()}`;
-    await writeFile(tmp, conteudo);
-    await rename(tmp, alvo);
+    await instalarBlobExclusivo(await resolverSeguro(raizCanal, blobDeHash(sha), { existir: false }), sha, conteudo);
   }
   private async lerBlob(raizCanal: string, sha: string): Promise<Buffer | null> {
     try {
@@ -145,17 +164,13 @@ export class Revisoes {
   private async fixarAtivos(ctx: Ctx, ativos: AtivoTimeline[]): Promise<void> {
     for (const a of ativos) {
       const rel = blobDeHash(a.sha256);
-      try { await resolverSeguro(ctx.raizCanal, rel); continue; } catch { /* precisa fixar */ }
+      if (await this.lerBlob(ctx.raizCanal, a.sha256)) continue;
       const origem = ctx.ep.ativos.find(x => x.sha256 === a.sha256 && x.caminho);
       if (!origem?.caminho) throw new RevisoesErro(422, `Ativo ${a.id} (${a.sha256.slice(0, 12)}…) não está no armazenamento por hash nem no manifesto.`, 'ASSET_AUSENTE');
       let real: string;
       try { real = await resolverSeguro(ctx.raizCanal, origem.caminho); } catch { throw new RevisoesErro(422, `Arquivo do ativo ${a.id} ausente.`, 'ASSET_AUSENTE'); }
       if ((await sha256Arquivo(real)) !== a.sha256) throw new RevisoesErro(422, `Ativo ${a.id} não confere com o sha256 declarado.`, 'ASSET_HASH_DIVERGENTE');
-      const alvo = await resolverSeguro(ctx.raizCanal, rel, { existir: false });
-      await mkdir(dirname(alvo), { recursive: true });
-      const tmp = `${alvo}.tmp-${process.pid}-${Date.now()}`;
-      await copyFile(real, tmp);
-      await rename(tmp, alvo);
+      await instalarBlobExclusivo(await resolverSeguro(ctx.raizCanal, rel, { existir: false }), a.sha256, { copiarDe: real });
     }
   }
 
@@ -432,6 +447,7 @@ export class Revisoes {
     const autor = validarAutor(corpo.autor);
     if (typeof corpo.texto !== 'string' || !corpo.texto.trim()) throw new RevisoesErro(400, 'Comentário vazio.', 'COMENTARIO_VAZIO');
     const r = await this.obter(ctx, ref);
+    if (!r.integra) throw new RevisoesErro(409, 'Revisão adulterada não recebe comentário.', 'REVISAO_ADULTERADA');
     if (corpo.hash !== r.hash) throw new RevisoesErro(409, 'O hash informado não é o desta revisão.', 'HASH_DIVERGENTE', { hash: r.hash });
     const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null;
     const agora = new Date().toISOString();

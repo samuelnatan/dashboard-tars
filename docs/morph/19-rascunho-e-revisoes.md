@@ -18,6 +18,7 @@ Campos: `id` (`rev-NNNN`, sequencial por episódio), `seq`, `parentId`, `origin`
 
 - `hash` = sha256 do JSON canônico (chaves ordenadas) do registro sem o próprio `hash`. Inclui id, parent, origem, autor, data e hash da timeline: duas revisões nunca têm o mesmo hash, nem uma restauração e o original.
 - O arquivo é criado sem sobrescrever (`link` exclusivo); uma colisão de id é refeita. Ao ler, o hash é recalculado: registro alterado fica `integra: false` e não pode ser restaurado, decidido nem comparado.
+- Blobs são instalados com link exclusivo (nunca `rename` por cima): na corrida, quem perde confere o sha256 do que já existe; conteúdo divergente dá 409 `BLOB_DIVERGENTE` e o destino não é tocado.
 - Salvar fixa cada ativo no armazenamento por hash (copiando do caminho do manifesto, conferindo o sha256) e grava a timeline como blob. Por isso uma revisão histórica continua abrindo depois que o arquivo "atual" é removido.
 - `IA` exige `dnaVersao` e `modelos`. `MANUAL` só nasce de um rascunho do autor. `RESTAURACAO` só pela rota de restauração.
 - Restaurar cria revisão nova com `origin = RESTAURACAO`, `parentId` e `restauradaDe` = revisão restaurada; nada posterior é apagado. Aprovações não migram (o hash é outro).
@@ -29,7 +30,7 @@ Um por produção e autor (`PRIMARY KEY canal, episodio, autor`). `POST rascunho
 
 ## Aprovações e comentários
 
-Nada é registrado automaticamente nem em nome de alguém. Toda decisão exige `autor` explícito, `confirmado: true` e o `hash` exato da revisão vista (senão 409 `HASH_DIVERGENTE`). Comentários aceitam cena, posição (x, y) e timecode e também exigem o hash. Ao salvar ou restaurar, a resposta lista `aprovacoesSuperadas` da cabeça anterior; elas permanecem na revisão que foi vista e não passam à nova.
+Nada é registrado automaticamente nem em nome de alguém. Toda decisão exige `autor` explícito, `confirmado: true` e o `hash` exato da revisão vista (senão 409 `HASH_DIVERGENTE`). Comentários e decisões são recusados (409 `REVISAO_ADULTERADA`) se o registro da revisão não confere com o próprio hash. Comentários aceitam cena, posição (x, y) e timecode e também exigem o hash. Ao salvar ou restaurar, a resposta lista `aprovacoesSuperadas` da cabeça anterior; elas permanecem na revisão que foi vista e não passam à nova.
 
 ## API
 
@@ -40,7 +41,7 @@ Base `/api/morph/revisoes/<canal>/<episodio>`, atrás da validação de Host; es
 
 ## Testes
 
-`server/test/morph-revisoes.test.ts`, pela API HTTP, com TARS-BRAIN de fixture e SQLite temporário: autosave e concorrência; MANUAL preservando a anterior; IA, IMPORTACAO e restauração; comparação; aprovações presas ao hash; links por id e por hash depois de remover os arquivos atuais; adulteração; base defasada. O teste de queda sobe o servidor como processo filho com `MORPH_REVISOES_QUEDA=meio-autosave:2` (só testes), que encerra o processo no meio do segundo autosave antes do COMMIT; um segundo processo reabre o mesmo SQLite e recupera o rascunho íntegro do primeiro autosave.
+`server/test/morph-revisoes.test.ts`, pela API HTTP, com TARS-BRAIN de fixture e SQLite temporário: autosave e concorrência; MANUAL preservando a anterior; IA, IMPORTACAO e restauração; comparação; aprovações presas ao hash; links por id e por hash depois de remover os arquivos atuais; adulteração; base defasada; comentário e decisão em revisão adulterada; 25 gravações simultâneas do mesmo blob. O teste de queda sobe o servidor como processo filho com `MORPH_REVISOES_QUEDA=meio-autosave:2` (só testes), que encerra o processo no meio do segundo autosave antes do COMMIT; um segundo processo reabre o mesmo SQLite e recupera o rascunho íntegro do primeiro autosave.
 
 ## Pendências para a interface do editor
 
