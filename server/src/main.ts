@@ -19,6 +19,7 @@ import { carregarWebhookReview } from './review-config.js';
 import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
 import { postarDecisao } from './review-webhook.js';
 import { Execucao, ExecucaoErro, portaDeExecucao, validarPedido } from './morph/execucao.js';
+import { ErroRoteador, PortaRoteadora } from './morph/standalone/roteador.js';
 import { rotasExecucao } from '../../shared/morph-execucao.js';
 import { rotasCanais } from '../../shared/morph-canais.js';
 import { Canais, CanaisErro } from './morph/canais.js';
@@ -79,7 +80,7 @@ const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], proj
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
-export const portaExecucao = portaDeExecucao();
+export const portaExecucao = portaDeExecucao(process.env, db);
 const execucao = new Execucao(db, portaExecucao);
 export const conexoes = criarConexoes(db);
 const youtube = new YouTube(db);
@@ -241,6 +242,23 @@ export const server = createServer(async (req, res) => {
           }
         } catch (error) {
           if (error instanceof CanaisErro || error instanceof ExecucaoErro) return json(error.status, { erro: error.message });
+          throw error;
+        }
+      }
+      if (path === rotasExecucao.modo || path === rotasExecucao.trocas || path === rotasExecucao.reconciliacao) {
+        if (!(portaExecucao instanceof PortaRoteadora)) return json(503, { erro: 'Modo Standalone e contingência exigem MORPH_EXECUCAO=standalone ou roteado.' });
+        try {
+          if (req.method === 'GET' && path === rotasExecucao.modo) return json(200, { modo: portaExecucao.modo.atual(), historico: portaExecucao.modo.historico() });
+          if (req.method === 'POST' && path === rotasExecucao.modo) {
+            const pedido = String((await lerCorpo(req)).modo ?? '');
+            if (pedido !== 'orca' && pedido !== 'standalone') return json(400, { erro: 'Modo deve ser orca ou standalone.' });
+            if (pedido === 'orca' && !portaExecucao.temOrca) return json(409, { erro: 'O Orca não está configurado neste modo de execução.' });
+            return json(200, { modo: portaExecucao.modo.definir(pedido, 'painel') });
+          }
+          if (req.method === 'GET' && path === rotasExecucao.trocas) return json(200, { trocas: portaExecucao.leases.trocas(searchParams.get('video') ?? undefined) });
+          if (req.method === 'POST' && path === rotasExecucao.reconciliacao) return json(200, await portaExecucao.reconciliar());
+        } catch (error) {
+          if (error instanceof ErroRoteador) return json(error.status, { erro: error.message });
           throw error;
         }
       }

@@ -3,6 +3,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { CapacidadesExecucao, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, RetomadaComModelo, StatusExecucao } from '../../../shared/morph-execucao.js';
 import { AdaptadorOrca, OrcaIndisponivel } from './execucao-orca.js';
 import { ExecucaoFalsa } from './execucao-fake.js';
+import { AdaptadorStandalone, ErroStandalone } from './standalone/adaptador.js';
+import { CLIS } from './standalone/clis.js';
+import { Leases } from './standalone/lease.js';
+import { ModoGlobal } from './standalone/modo.js';
+import { ErroRoteador, PortaRoteadora, type OpcoesRoteador } from './standalone/roteador.js';
+import { join } from 'node:path';
 
 export class ExecucaoErro extends Error {
   constructor(readonly status: number, mensagem: string) { super(mensagem); }
@@ -74,6 +80,7 @@ export class Execucao {
   private async chamar<T>(f: () => Promise<T>): Promise<T> {
     try { return await f(); } catch (e) {
       if (e instanceof ExecucaoErro) throw e;
+      if (e instanceof ErroRoteador || e instanceof ErroStandalone) throw new ExecucaoErro(e.status, e.message);
       if (e instanceof OrcaIndisponivel) throw new ExecucaoErro(503, `${e.message} Nada foi marcado como feito.`);
       throw new ExecucaoErro(502, 'Falha ao falar com o Orca. Nada foi marcado como feito.');
     }
@@ -97,6 +104,9 @@ export class Execucao {
    */
   async run(pedido: PedidoDeEtapa): Promise<StatusExecucao> {
     const porta = this.exigirPorta();
+    // dono que perdeu o lease (venceu ou foi liberado): a execução antiga é dada como perdida e a etapa pode ser assumida
+    const aberta0 = this.db.prepare("SELECT id FROM morph_execucoes WHERE video_id = ? AND etapa = ? AND estado NOT IN ('concluida', 'cancelada', 'falhou')").get(pedido.videoId, pedido.etapa) as { id: string } | undefined;
+    if (aberta0 && porta.assumivel?.(pedido.videoId, pedido.etapa)) this.db.prepare('UPDATE morph_execucoes SET estado = ?, atualizado_em = ? WHERE id = ?').run('falhou', new Date().toISOString(), aberta0.id);
     const ref: ReferenciaExecucao = { id: randomUUID(), videoId: pedido.videoId, etapa: pedido.etapa };
     const agora = new Date().toISOString();
     try {
@@ -178,8 +188,28 @@ export class Execucao {
 }
 
 /** MORPH_EXECUCAO: "desligado" (padrão), "fake" (testes) ou "orca". Agente central: MORPH_AGENTE_CENTRAL (padrão TARS). */
-export function portaDeExecucao(env: NodeJS.ProcessEnv = process.env): PortaExecucao | null {
+export function portaDeExecucao(env: NodeJS.ProcessEnv = process.env, db: DatabaseSync | null = null): PortaExecucao | null {
   if (env.MORPH_EXECUCAO === 'fake') return new ExecucaoFalsa();
+  if ((env.MORPH_EXECUCAO === 'standalone' || env.MORPH_EXECUCAO === 'roteado') && db) return criarRoteadora(db, env);
   if (env.MORPH_EXECUCAO === 'orca') return new AdaptadorOrca({ agenteCentral: env.MORPH_AGENTE_CENTRAL?.trim() || 'TARS' });
   return null;
+}
+
+/**
+ * MORPH_EXECUCAO=standalone (só CLI direta) ou roteado (Orca + Standalone, com troca de modo e contingência).
+ * Standalone: MORPH_STANDALONE_EXECUTAR=1 liga a execução real; MORPH_STANDALONE_CLI fixa a CLI; MORPH_STANDALONE_DADOS = pasta das saídas;
+ * MORPH_ETAPAS_CONTINGENCIA = etapas pré-autorizadas e reversíveis (lista separada por vírgula; vazio = nenhuma).
+ */
+export function criarRoteadora(db: DatabaseSync, env: NodeJS.ProcessEnv = process.env, extra: { orca?: OpcoesRoteador['orca']; standalone?: AdaptadorStandalone; agora?: () => number } = {}): PortaRoteadora {
+  const soStandalone = env.MORPH_EXECUCAO === 'standalone';
+  const orca = extra.orca !== undefined ? extra.orca : soStandalone ? null : new AdaptadorOrca({ agenteCentral: env.MORPH_AGENTE_CENTRAL?.trim() || 'TARS' });
+  const preferida = CLIS.find(c => c.id === env.MORPH_STANDALONE_CLI)?.id ?? null;
+  const standalone = extra.standalone ?? new AdaptadorStandalone({
+    dados: env.MORPH_STANDALONE_DADOS || join(env.PAINEL_DADOS || '.', 'morph-standalone'), executar: env.MORPH_STANDALONE_EXECUTAR === '1', env, preferida,
+  });
+  const modo = new ModoGlobal(db, soStandalone || !orca ? 'standalone' : 'orca');
+  return new PortaRoteadora({
+    db, modo, orca, standalone, leases: new Leases(db, extra.agora),
+    etapasDeContingencia: new Set((env.MORPH_ETAPAS_CONTINGENCIA ?? '').split(',').map(x => x.trim()).filter(Boolean)),
+  });
 }

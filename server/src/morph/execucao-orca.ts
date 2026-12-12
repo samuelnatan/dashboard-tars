@@ -161,6 +161,21 @@ export class AdaptadorOrca implements PortaExecucao {
     await this.chamar(...args);
   }
 
+  /** Volta do Orca: conta ao agente central o que a CLI direta fez enquanto ele estava fora, para ligar ao Item do vídeo. */
+  async reconciliar(info: { videoId: string; etapa: string; executor: string; token: number; resumo: string; chave: string; tentativa: number }): Promise<void> {
+    const existente = await this.itemDoVideo(info.videoId);
+    const numero = existente && typeof existente.number === 'number' ? existente.number : null;
+    const corpo = [
+      `Reconciliação: a etapa "${info.etapa}" do vídeo ${info.videoId} foi executada em contingência pela CLI ${info.executor} (lease ${info.token}) enquanto o Orca estava indisponível.`,
+      `Resultado: ${info.resumo}`,
+      `Chave idempotente: ${info.chave} (tentativa ${info.tentativa}). Se você já registrou esta chave, ignore esta mensagem: não crie trabalho novo.`,
+      numero === null ? 'Crie ou reutilize o Item do vídeo e registre este resultado nele; não execute a etapa de novo.' : `Registre este resultado no Item #${numero}; não execute a etapa de novo.`,
+    ].join('\n');
+    const args = ['orchestration', 'send', '--to', `bot:${this.agenteCentral}`, '--type', 'handoff', '--subject', `Reconciliação ${info.etapa} — ${info.videoId}`, '--body', corpo];
+    if (numero !== null) args.push('--item', String(numero));
+    await this.chamar(...args);
+  }
+
   async cancel(ref: ReferenciaExecucao, item: number | null, motivo: string): Promise<void> {
     const args = ['orchestration', 'send', '--to', `bot:${this.agenteCentral}`, '--type', 'handoff', '--subject', `Cancelar ${ref.etapa} — ${ref.videoId}`, '--body', `Execução: ${ref.id}\nCancele o trabalho da etapa e feche o Item se nada mais depende dele. Motivo: ${motivo}`];
     if (item !== null) args.push('--item', String(item));

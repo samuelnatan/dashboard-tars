@@ -2,6 +2,9 @@
 export const rotasExecucao = {
   capacidades: '/api/morph/execucao/capacidades',
   execucoes: '/api/morph/execucao/execucoes',
+  modo: '/api/morph/execucao/modo',
+  trocas: '/api/morph/execucao/trocas',
+  reconciliacao: '/api/morph/execucao/reconciliacao',
 } as const;
 
 export type ModoExecucao = 'orca' | 'standalone';
@@ -43,7 +46,23 @@ export interface StatusExecucao {
 
 export interface ComandoDescoberto { comando: string; disponivel: boolean; flags: string[] }
 
+export interface CliInfo {
+  id: 'codex' | 'claude' | 'antigravity';
+  nome: string;
+  instalado: boolean;
+  executavel: string | null;
+  versao: string | null;
+  flagsPresentes: string[];
+  prontaParaExecutar: boolean;
+  /** Comando que a pessoa roda para entrar; o MORPH nunca o executa. */
+  loginOficial: string;
+  login: 'nao_verificado';
+}
+
 export interface CapacidadesExecucao {
+  clis?: CliInfo[];
+  modoPersistido?: ModoExecucao;
+  etapasDeContingencia?: string[];
   modo: ModoExecucao;
   disponivel: boolean;
   agenteCentral: { nome: string; encontrado: boolean; pausado: boolean | null };
@@ -63,4 +82,6 @@ export interface PortaExecucao {
   cancel(ref: ReferenciaExecucao, item: number | null, motivo: string): Promise<void>;
   /** Reencaminha a etapa em andamento para o agente central com outro modelo e esforço (troca autorizada por limite de uso). Opcional. */
   retomar?(ref: ReferenciaExecucao, item: number | null, instrucao: RetomadaComModelo): Promise<void>;
+  /** Execuções abertas de uma etapa podem ser substituídas? Só quando o dono perdeu o lease (Standalone/contingência). */
+  assumivel?(videoId: string, etapa: string): boolean;
 }
