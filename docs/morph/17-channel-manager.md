@@ -7,7 +7,7 @@ Cadastro local de canais no TARS-BRAIN, com identidade permanente, vínculo exte
 - `02-projetos/CANAIS/<NN>-<slug>/canal/canal.json` (`contract: "morph-canal"`, `schema_version: 1`) é a fonte de verdade do cadastro. O `channel_id` nasce do nome (slug, com sufixo numérico se colidir) e **nunca muda**. A pasta também não muda.
 - Renomear troca só `nome` e acrescenta o nome anterior em `nomes_anteriores`; links, vínculos e a API de arquivos (OCE-60) continuam pelo mesmo id.
 - O número `NN` é o maior existente mais um e não é reaproveitado.
-- Escrita com `versao` otimista (409 se a versão enviada não for a atual), arquivo temporário mais rename, confinada à raiz (Brain port).
+- Escrita com `versao` otimista (409 se a versão enviada não for a atual), arquivo temporário mais rename, confinada à raiz (Brain port). Leitura, comparação da versão e escrita rodam sob uma tranca por canal, então de duas atualizações com a mesma versão só uma vence. Criações são serializadas e, se o destino já existir, recalculam id e número.
 - Canal só com `canal-dna.json` (Jardim Vertical) aparece como `origem: legado`, somente leitura, até a migração da M11. A API de arquivos passou a descobrir canais também por `canal.json`.
 
 ## Campos do cadastro (história 36)
@@ -23,7 +23,7 @@ Cadastro local e vínculo são coisas distintas. O vínculo vive no SQLite (`mor
 
 ## Assistente
 
-`POST /api/morph/canais/rascunhos` abre um rascunho e pede à Execution port (etapa `canal_assistente`) que o agente central conduza a conversa. O agente preenche `POST .../rascunhos/:id/perfil`; o canal só nasce com `POST .../confirmar {confirmar: true}`. Orca indisponível: 503 e nenhum rascunho.
+`POST /api/morph/canais/rascunhos` grava o rascunho **antes** do handoff (um agente rápido já encontra onde responder; se a porta recusar, o rascunho é removido), e pede à Execution port (etapa `canal_assistente`) que o agente central conduza a conversa. O agente preenche `POST .../rascunhos/:id/perfil`; o canal só nasce com `POST .../confirmar {confirmar: true}`. Orca indisponível: 503 e nenhum rascunho.
 
 ## API
 

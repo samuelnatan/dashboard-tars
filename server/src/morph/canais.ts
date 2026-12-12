@@ -57,11 +57,25 @@ const registroDe = (c: Canal): Registro => ({
   idioma: c.idioma, perfil: c.perfil, versao: c.versao, criado_em: c.criadoEm, atualizado_em: c.atualizadoEm,
 });
 
+/** Serializa seções críticas por chave (um processo só): leitura, comparação de versão e escrita viram uma operação. */
+class Trancas {
+  private readonly filas = new Map<string, Promise<unknown>>();
+  async com<T>(chave: string, f: () => Promise<T>): Promise<T> {
+    const anterior = this.filas.get(chave) ?? Promise.resolve();
+    const atual = anterior.catch(() => undefined).then(f);
+    const marca = atual.catch(() => undefined);
+    this.filas.set(chave, marca);
+    try { return await atual; } finally { if (this.filas.get(chave) === marca) this.filas.delete(chave); }
+  }
+}
+
 /**
  * Channel Manager: identidade permanente (channel_id nunca muda; renomear só troca o nome e guarda o anterior), cadastro local
  * no TARS-BRAIN (fonte de verdade) e vínculo externo no SQLite, separados. O MORPH nunca cria conta em plataforma.
  */
 export class Canais {
+  private readonly trancas = new Trancas();
+
   constructor(
     private readonly brain: PortaBrain,
     private readonly db: DatabaseSync,
@@ -138,27 +152,35 @@ export class Canais {
     const idioma = entrada.idioma === undefined ? 'pt-BR' : idiomaValido(entrada.idioma);
     const etapa = entrada.etapa === undefined ? 'organizando' : etapaValida(entrada.etapa);
     const perfil = validarPerfil(entrada.perfil);
-    return this.erro(async () => {
-      const pastas = await this.brain.listarPastas(RAIZ);
-      const existentes = new Set<string>();
-      for (const p of pastas) { const c = await this.ler(p); if (c) existentes.add(c.id); }
-      const base = slugDe(nome);
-      if (base.length < 2) throw new CanaisErro(400, 'O nome precisa ter letras ou números.');
-      let id = base;
-      for (let n = 2; existentes.has(id); n++) id = `${base}-${n}`;
-      if (!ID.test(id)) throw new CanaisErro(400, 'Nome inválido.');
-      // O número da pasta nunca é reaproveitado: usa o maior existente + 1 (README de CANAIS).
-      const proximo = Math.max(0, ...pastas.map(p => Number(/^(\d{2,})-/.exec(p)?.[1] ?? 0))) + 1;
-      const pasta = `${String(proximo).padStart(2, '0')}-${id}`;
-      const agora = new Date().toISOString();
-      const canal: Canal = { id, nome, nomesAnteriores: [], etapa, idioma, perfil, versao: 1, criadoEm: agora, atualizadoEm: agora, origem: 'morph', somenteLeitura: false };
-      await this.brain.escreverJson(`${RAIZ}/${pasta}/canal/canal.json`, registroDe(canal), { criar: true });
-      return { ...canal, vinculos: [] };
-    });
+    // Criações são serializadas e, se ainda assim o destino já existir (outro processo), recalculam id e número.
+    return this.trancas.com('criar', () => this.erro(async () => {
+      for (let tentativa = 0; tentativa < 5; tentativa++) {
+        const pastas = await this.brain.listarPastas(RAIZ);
+        const existentes = new Set<string>();
+        for (const p of pastas) { const c = await this.ler(p); if (c) existentes.add(c.id); }
+        const base = slugDe(nome);
+        if (base.length < 2) throw new CanaisErro(400, 'O nome precisa ter letras ou números.');
+        let id = base;
+        for (let n = 2; existentes.has(id); n++) id = `${base}-${n}`;
+        if (!ID.test(id)) throw new CanaisErro(400, 'Nome inválido.');
+        // O número da pasta nunca é reaproveitado: usa o maior existente + 1 (README de CANAIS).
+        const proximo = Math.max(0, ...pastas.map(p => Number(/^(\d{2,})-/.exec(p)?.[1] ?? 0))) + 1;
+        const pasta = `${String(proximo).padStart(2, '0')}-${id}`;
+        const agora = new Date().toISOString();
+        const canal: Canal = { id, nome, nomesAnteriores: [], etapa, idioma, perfil, versao: 1, criadoEm: agora, atualizadoEm: agora, origem: 'morph', somenteLeitura: false };
+        try { await this.brain.escreverJson(`${RAIZ}/${pasta}/canal/canal.json`, registroDe(canal), { criar: true }); } catch (e) {
+          if (e instanceof BrainConflito) continue;
+          throw e;
+        }
+        return { ...canal, vinculos: [] };
+      }
+      throw new CanaisErro(409, 'Não foi possível reservar a identidade do canal; tente de novo.');
+    }));
   }
 
   private async gravar(id: string, versao: unknown, mudar: (c: Canal) => void): Promise<CanalComVinculos> {
-    return this.erro(async () => {
+    // Leitura, comparação da versão e escrita ficam sob uma tranca por canal: duas atualizações com a mesma versão não passam as duas.
+    return this.trancas.com(`canal:${id}`, () => this.erro(async () => {
       const a = await this.achar(id);
       if (!a) throw new CanaisErro(404, 'Canal indisponível.');
       if (a.canal.somenteLeitura) throw new CanaisErro(409, 'Canal legado: só leitura até a migração do Jardim Vertical (M11).');
@@ -169,7 +191,7 @@ export class Canais {
       novo.atualizadoEm = new Date().toISOString();
       await this.brain.escreverJson(`${RAIZ}/${a.pasta}/canal/canal.json`, registroDe(novo));
       return { ...novo, vinculos: this.vinculos(id) };
-    });
+    }));
   }
 
   async atualizar(id: string, corpo: { versao?: unknown; perfil?: unknown; etapa?: unknown; idioma?: unknown }): Promise<CanalComVinculos> {
@@ -229,19 +251,26 @@ export class Canais {
   async iniciarAssistente(corpo: { mensagem?: unknown }): Promise<{ rascunho: Rascunho; execucao: unknown }> {
     const mensagem = typeof corpo.mensagem === 'string' ? corpo.mensagem.trim().slice(0, 2000) : '';
     const id = randomUUID();
-    const execucao = await this.execucao.run({
-      videoId: `canal-${id}`, etapa: 'canal_assistente', titulo: 'Cadastro de canal pelo assistente',
-      handoff: {
-        ids: [id], caminhos: [],
-        delta: `Conduza por conversa o cadastro de um canal novo. Preencha o rascunho ${id} por POST /api/morph/canais/rascunhos/${id}/perfil. ${mensagem ? `Pedido inicial: ${mensagem}` : ''}`.trim(),
-        criterioDePronto: 'Rascunho com nome, idioma e os campos que Samuel respondeu, pronto para ele confirmar no Dashboard.',
-        limites: 'Não criar conta externa, não confirmar o rascunho em nome do Samuel, não escrever no TARS-BRAIN.', destino: `rascunho ${id}`,
-      },
-    });
+    // O rascunho existe antes do handoff: um agente rápido pode responder logo ao recebê-lo. Se a porta recusar, ele é removido.
     const dados = { nome: '', idioma: 'pt-BR', etapa: 'organizando' as EtapaDeCanal, perfil: {} };
     const agora = new Date().toISOString();
-    this.db.prepare("INSERT INTO morph_canal_rascunhos (id, estado, dados, execucao_id, criado_em, atualizado_em) VALUES (?, 'aberto', ?, ?, ?, ?)").run(id, JSON.stringify(dados), execucao.ref.id, agora, agora);
-    return { rascunho: this.rascunho(id), execucao };
+    this.db.prepare("INSERT INTO morph_canal_rascunhos (id, estado, dados, execucao_id, criado_em, atualizado_em) VALUES (?, 'aberto', ?, NULL, ?, ?)").run(id, JSON.stringify(dados), agora, agora);
+    try {
+      const execucao = await this.execucao.run({
+        videoId: `canal-${id}`, etapa: 'canal_assistente', titulo: 'Cadastro de canal pelo assistente',
+        handoff: {
+          ids: [id], caminhos: [],
+          delta: `Conduza por conversa o cadastro de um canal novo. Preencha o rascunho ${id} por POST /api/morph/canais/rascunhos/${id}/perfil. ${mensagem ? `Pedido inicial: ${mensagem}` : ''}`.trim(),
+          criterioDePronto: 'Rascunho com nome, idioma e os campos que Samuel respondeu, pronto para ele confirmar no Dashboard.',
+          limites: 'Não criar conta externa, não confirmar o rascunho em nome do Samuel, não escrever no TARS-BRAIN.', destino: `rascunho ${id}`,
+        },
+      });
+      this.db.prepare('UPDATE morph_canal_rascunhos SET execucao_id = ?, atualizado_em = ? WHERE id = ?').run(execucao.ref.id, new Date().toISOString(), id);
+      return { rascunho: this.rascunho(id), execucao };
+    } catch (erro) {
+      this.db.prepare('DELETE FROM morph_canal_rascunhos WHERE id = ?').run(id);
+      throw erro;
+    }
   }
 
   async obterRascunho(id: string): Promise<{ rascunho: Rascunho; execucao: unknown }> {

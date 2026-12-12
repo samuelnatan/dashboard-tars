@@ -107,18 +107,39 @@ test('API do Channel Manager: criar, renomear mantendo links, vínculo YouTube s
   assert.deepEqual([att.corpo.etapa, att.corpo.perfil.nicho, att.corpo.perfil.publico], ['ativo', 'Hortas urbanas', 'Moradores de apartamento']);
   assert.deepEqual((await pedir('POST', `${B}/horta-sem-segredo/vinculo-youtube/remover`, {})).corpo.vinculos, []);
 
+  // Concorrência: atualizações com a mesma versão (só uma vence) e criações simultâneas do mesmo nome (identidades distintas).
+  const base0 = (await pedir('GET', `${B}/horta-sem-segredo`)).corpo;
+  const corridas = await Promise.all([1, 2, 3, 4, 5].map(i => pedir('POST', `${B}/horta-sem-segredo/atualizar`, { versao: base0.versao, perfil: { metas: `meta ${i}` } })));
+  assert.deepEqual(corridas.map(r => r.status).sort(), [200, 409, 409, 409, 409]);
+  assert.equal((await pedir('GET', `${B}/horta-sem-segredo`)).corpo.versao, base0.versao + 1);
+  const criacoes = await Promise.all([1, 2, 3, 4, 5].map(() => pedir('POST', B, { nome: 'Canal Simultâneo' })));
+  assert.deepEqual(criacoes.map(r => r.status), [201, 201, 201, 201, 201]);
+  assert.equal(new Set(criacoes.map(r => r.corpo.id)).size, 5);
+
   // Assistente: Orca fora do ar -> erro explícito, nenhum rascunho.
   fake.indisponivel = true;
   const queda = await pedir('POST', `${B}/rascunhos`, { mensagem: 'Quero um canal de receitas' });
   assert.equal(queda.status, 503);
   assert.match(queda.corpo.erro, /Nada foi marcado como feito/);
+  const contar = () => { const b = new DatabaseSync(join(dados, 'painel.db')); try { return (b.prepare('SELECT COUNT(*) AS n FROM morph_canal_rascunhos').get() as { n: number }).n; } finally { b.close(); } };
+  assert.equal(contar(), 0, 'handoff recusado não deixa rascunho');
   fake.indisponivel = false;
+  // Um agente rápido responde dentro do handoff: o rascunho já existe e a primeira resposta não se perde.
+  let respostaRapida = 0;
+  fake.aoRodar = async pedidoDeEtapa => {
+    const rid0 = pedidoDeEtapa.handoff.ids[0]!;
+    respostaRapida = (await pedir('POST', `${B}/rascunhos/${rid0}/perfil`, { nome: 'Receitas da Vó' })).status;
+  };
   const ras = await pedir('POST', `${B}/rascunhos`, { mensagem: 'Quero um canal de receitas' });
+  fake.aoRodar = null;
+  assert.equal(respostaRapida, 200, 'o rascunho existia antes do handoff');
+  assert.equal(ras.corpo.rascunho.nome, 'Receitas da Vó');
   assert.equal(ras.status, 202);
   const rid = ras.corpo.rascunho.id as string;
   assert.ok(fake.chamadas.some(x => x === `run:canal-${rid}:canal_assistente`));
-  assert.equal((await pedir('POST', `${B}/rascunhos/${rid}/confirmar`, { confirmar: true })).status, 400, 'sem nome o canal não nasce');
-  assert.equal((await pedir('POST', `${B}/rascunhos/${rid}/perfil`, { nome: 'Receitas da Vó', perfil: { nicho: 'Culinária' } })).status, 200);
+  const semNome = (await pedir('POST', `${B}/rascunhos`, {})).corpo.rascunho.id;
+  assert.equal((await pedir('POST', `${B}/rascunhos/${semNome}/confirmar`, { confirmar: true })).status, 400, 'sem nome o canal não nasce');
+  assert.equal((await pedir('POST', `${B}/rascunhos/${rid}/perfil`, { perfil: { nicho: 'Culinária' } })).status, 200);
   assert.equal((await pedir('POST', `${B}/rascunhos/${rid}/confirmar`, {})).status, 400, 'confirmação explícita');
   assert.equal((await pedir('GET', B)).corpo.canais.some((x: any) => x.id === 'receitas-da-vo'), false, 'nada criado antes de confirmar');
   const conf = await pedir('POST', `${B}/rascunhos/${rid}/confirmar`, { confirmar: true });
