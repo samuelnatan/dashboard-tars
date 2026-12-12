@@ -98,7 +98,7 @@ O resultado fica em `job.saida` (`nome`, `caminho` no executor, `bytes`, `sha256
 | `RENDER_EXECUTOR` | `desligado` (padrão), `ssh` ou `local` |
 | `RENDER_LEASE_MS`, `RENDER_MAX_TENTATIVAS`, `RENDER_BACKOFF_BASE_MS`, `RENDER_BACKOFF_MAX_MS` | Parâmetros da fila |
 | `RENDER_SSH_ALVO` (alias do SamPC), `RENDER_TUNEL_PORTA` | Alias do `~/.ssh/config` e porta do túnel no SamPC |
-| `RENDER_SAMPC_BASE` e `RENDER_SAMPC_{EXECUTOR,PYTHON,MOTOR,DADOS,SCRIPT,SAIDA}` | Caminhos no SamPC (padrão: dentro da pasta de trabalho do MORPH no SamPC) |
+| `RENDER_SAMPC_BASE` e `RENDER_SAMPC_{EXECUTOR,PYTHON,MOTOR,DADOS,SCRIPT,SAIDA}` | Caminhos no SamPC. `RENDER_SAMPC_BASE` (pasta de trabalho do MORPH no SamPC, caminho absoluto) é **obrigatória** no modo `ssh`; sem ela o Dashboard não sobe e diz o motivo. As demais derivam dela |
 | `RENDER_INTERVALO_MS` | Ciclo do despachante (5 s) |
 | `RENDER_COMANDO`, `RENDER_SONDA`, `RENDER_MOTOR`, `RENDER_SAIDA`, `RENDER_NOME` | Modo `local` |
 | `RENDER_TOKEN` | Substitui o arquivo `render-token` (testes) |

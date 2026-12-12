@@ -43,7 +43,8 @@ export function criarRender(db: DatabaseSync, porta: number, pasta: string, env:
   const modo = env.RENDER_EXECUTOR === 'ssh' || env.RENDER_EXECUTOR === 'local' ? env.RENDER_EXECUTOR : 'desligado';
   let lancador: Lancador | null = null;
   if (modo === 'ssh') {
-    const base = env.RENDER_SAMPC_BASE || 'C:\\Users\\Sam-PC\\morph-trabalho';
+    const base = env.RENDER_SAMPC_BASE ?? '';
+    if (!base.trim()) throw new Error('RENDER_EXECUTOR=ssh exige RENDER_SAMPC_BASE: a pasta de trabalho do MORPH no SamPC (caminho absoluto no SamPC, sem barra final). Veja .env.example.');
     lancador = lancadorSsh({
       alvo: env.RENDER_SSH_ALVO || 'sampc', tunelPorta: numero(env.RENDER_TUNEL_PORTA) ?? 47411,
       pastaExecutor: env.RENDER_SAMPC_EXECUTOR || `${base}\\render-farm\\executor`,
