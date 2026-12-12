@@ -80,8 +80,10 @@ export class MotorHttp implements PortaMotor {
       { bytes, cabecalhos: { 'X-Nome': encodeURIComponent(nome), 'Content-Type': 'application/octet-stream' } });
   }
 
-  async rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean }): Promise<void> {
-    await this.chamar('POST', `/api/projetos/${this.id(id)}/etapa`, { ate, ...(opcoes?.refazer ? { refazer: true } : {}) });
+  async rodarEtapa(id: string, ate: EtapaMotor, opcoes?: { refazer?: boolean; desde?: EtapaMotor }): Promise<void> {
+    await this.chamar('POST', `/api/projetos/${this.id(id)}/etapa`, {
+      ate, ...(opcoes?.refazer || opcoes?.desde ? { refazer: true } : {}), ...(opcoes?.desde ? { forcar: opcoes.desde } : {}),
+    });
   }
 
   async estado(id: string): Promise<ProjetoMotor | null> {
