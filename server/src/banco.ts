@@ -3,8 +3,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+export function pastaDados(): string {
+  return process.env.PAINEL_DADOS || join(process.env.LOCALAPPDATA || homedir(), 'dashboard-tars');
+}
+
 export function abrirBanco(): DatabaseSync {
-  const pasta = process.env.PAINEL_DADOS || join(process.env.LOCALAPPDATA || homedir(), 'dashboard-tars');
+  const pasta = pastaDados();
   mkdirSync(pasta, { recursive: true });
   const db = new DatabaseSync(join(pasta, 'painel.db'));
   db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
