@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, open as openFile, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 
 export type ConnectionProvider = 'fish';
 export type AuthorizedModule = 'morph-voice';
@@ -13,11 +14,55 @@ interface Config { revision?: string; providers: Partial<Record<ConnectionProvid
 interface Secrets { fish?: string }
 interface SecretEnvelope { revision: string; secrets: Secrets }
 
+async function canonicalPath(path: string) {
+  let cursor = resolve(path);
+  const suffix: string[] = [];
+  while (true) {
+    try { return join(await realpath(cursor), ...suffix); }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') return resolve(path);
+      const parent = dirname(cursor);
+      if (parent === cursor) return resolve(path);
+      suffix.unshift(basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+async function rootsOverlap(left: string, right: string) {
+  const a = await canonicalPath(left);
+  const b = await canonicalPath(right);
+  const nested = (base: string, candidate: string) => {
+    const normalizedBase = process.platform === 'win32' ? base.toLowerCase() : base;
+    const normalizedCandidate = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+    const rel = relative(normalizedBase, normalizedCandidate);
+    return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+  };
+  return nested(a, b) || nested(b, a);
+}
+
+const localLockTails = new Map<string, Promise<void>>();
+
+async function serializeInProcess<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  const previous = localLockTails.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>(resolveGate => { release = resolveGate; });
+  const tail = previous.then(() => gate);
+  localLockTails.set(key, tail);
+  await previous;
+  try { return await operation(); }
+  finally {
+    release();
+    if (localLockTails.get(key) === tail) localLockTails.delete(key);
+  }
+}
+
 export interface DpapiProtector {
   protect(plaintext: Buffer): Promise<Buffer>;
   unprotect(ciphertext: Buffer): Promise<Buffer>;
 }
-export interface ConnectionsVaultOptions { protector?: DpapiProtector }
+export interface ConnectionsVaultOptions { protector?: DpapiProtector; testOnlyCrashAt?: 'after-journal' | 'after-secret' | 'after-config' }
 
 class WindowsCurrentUserDpapi implements DpapiProtector {
   private async powershell(operation: 'Protect' | 'Unprotect', base64: string): Promise<string> {
@@ -69,35 +114,46 @@ export class ConnectionsVault {
   readonly root: string;
   private readonly configPath: string;
   private readonly secretPath: string;
+  private readonly journalPath: string;
+  private readonly lockDatabasePath: string;
   private readonly protector: DpapiProtector;
+  private readonly testOnlyCrashAt?: ConnectionsVaultOptions['testOnlyCrashAt'];
   private config: Config = { providers: {} };
   private secrets: Secrets = {};
   private mutationTail: Promise<unknown> = Promise.resolve();
 
-  private constructor(root: string, protector: DpapiProtector) {
+  private constructor(root: string, protector: DpapiProtector, testOnlyCrashAt?: ConnectionsVaultOptions['testOnlyCrashAt']) {
     this.root = root;
     this.configPath = join(root, 'connections.json');
     this.secretPath = join(root, 'connections.dpapi');
+    this.journalPath = join(root, 'connections.pending');
+    this.lockDatabasePath = join(root, 'connections.lock.db');
     this.protector = protector;
+    this.testOnlyCrashAt = testOnlyCrashAt;
   }
 
   static async open(root?: string, options: ConnectionsVaultOptions = {}): Promise<ConnectionsVault> {
-    const resolvedRoot = root ?? (process.platform === 'win32' && process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Dashboard-TARS') : '');
-    if (options.protector && !process.env.NODE_TEST_CONTEXT) throw new Error('Custom secret protectors are restricted to Node tests.');
+    const inTestRunner = process.env.NODE_TEST_CONTEXT !== undefined;
+    const isolatedMode = inTestRunner || process.env.NODE_ENV === 'test' || process.env.PAINEL_REVIEW_TEST === '1' || process.env.PAINEL_PREVIEW === '1' || process.env.PAINEL_MODE?.toLowerCase() === 'preview';
+    const productionRoot = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Dashboard-TARS') : process.platform === 'win32' ? join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'Dashboard-TARS') : '';
+    if (isolatedMode && !inTestRunner) throw new Error('Connections vault is disabled in preview/test mode.');
+    if (inTestRunner && !root) throw new Error('Node tests must supply an isolated Connections vault root.');
+    if (!inTestRunner && root !== undefined) throw new Error('Explicit Connections vault roots are restricted to Node tests.');
+    if ((options.protector || options.testOnlyCrashAt) && !inTestRunner) throw new Error('Connections vault test hooks are restricted to Node tests.');
+    const resolvedRoot = root ? resolve(root) : productionRoot;
+    if (!resolvedRoot || !isAbsolute(resolvedRoot) || !productionRoot && !inTestRunner) throw new Error('Connections vault requires Windows CurrentUser DPAPI.');
+    if (inTestRunner && productionRoot && await rootsOverlap(resolvedRoot, productionRoot)) throw new Error('Node tests cannot open or nest under the production Connections vault.');
     const protector = options.protector ?? (process.platform === 'win32' ? new WindowsCurrentUserDpapi() : undefined);
-    if (!resolvedRoot || !protector || (process.platform !== 'win32' && !options.protector)) throw new Error('Connections vault requires Windows CurrentUser DPAPI.');
-    const store = new ConnectionsVault(resolvedRoot, protector);
+    if (!protector || (process.platform !== 'win32' && !options.protector)) throw new Error('Connections vault requires Windows CurrentUser DPAPI.');
+    await mkdir(resolvedRoot, { recursive: true });
+    const store = new ConnectionsVault(await realpath(resolvedRoot), protector, options.testOnlyCrashAt);
     await store.secureDirectory();
-    await store.secureExistingFile(store.configPath);
-    await store.secureExistingFile(store.secretPath);
-    const config = await readFile(store.configPath, 'utf8').catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e));
-    if (config) store.config = JSON.parse(config) as Config;
-    const encrypted = await readFile(store.secretPath).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e));
-    if (encrypted) {
-      const envelope = JSON.parse((await protector.unprotect(encrypted)).toString('utf8')) as SecretEnvelope;
-      if (!store.config.revision || store.config.revision !== envelope.revision) throw new Error('Connections vault revision mismatch.');
-      store.secrets = envelope.secrets;
-    } else if (store.config.revision) throw new Error('Connections vault payload is missing.');
+    await store.withFileLock(async () => {
+      await store.secureExistingFile(store.configPath);
+      await store.secureExistingFile(store.secretPath);
+      await store.recoverPending();
+      await store.loadCurrent();
+    });
     const probe = Buffer.from('Dashboard TARS DPAPI readiness check');
     if (!(await protector.unprotect(await protector.protect(probe))).equals(probe)) throw new Error('Connections vault protection check failed.');
     await store.importBootstrap();
@@ -105,9 +161,79 @@ export class ConnectionsVault {
   }
 
   private serialize<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.mutationTail.then(operation, operation);
+    const result = this.mutationTail.then(() => this.withFileLock(async () => {
+      await this.recoverPending();
+      await this.loadCurrent();
+      return operation();
+    }), () => this.withFileLock(async () => {
+      await this.recoverPending();
+      await this.loadCurrent();
+      return operation();
+    }));
     this.mutationTail = result.then(() => undefined, () => undefined);
     return result;
+  }
+
+  private async withFileLock<T>(operation: () => Promise<T>): Promise<T> {
+    const key = process.platform === 'win32' ? resolve(this.root).toLowerCase() : resolve(this.root);
+    return serializeInProcess(key, async () => {
+      const wasPresent = await stat(this.lockDatabasePath).then(() => true).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? false : Promise.reject(e));
+      const database = new DatabaseSync(this.lockDatabasePath);
+      try {
+        database.exec('PRAGMA busy_timeout = 120000; BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS vault_lock (id INTEGER PRIMARY KEY CHECK (id = 1));');
+        if (!wasPresent) await this.secureFile(this.lockDatabasePath);
+        try { return await operation(); }
+        finally { database.exec('COMMIT;'); }
+      } catch (error) {
+        try { database.exec('ROLLBACK;'); } catch { /* the transaction may already have ended */ }
+        throw error;
+      } finally { database.close(); }
+    });
+  }
+
+  private async loadCurrent() {
+    const configText = await readFile(this.configPath, 'utf8').catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e));
+    const config = configText ? JSON.parse(configText) as Config : { providers: {} };
+    const encrypted = await readFile(this.secretPath).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e));
+    let secrets: Secrets = {};
+    if (encrypted) {
+      const envelope = JSON.parse((await this.protector.unprotect(encrypted)).toString('utf8')) as SecretEnvelope;
+      if (!config.revision || config.revision !== envelope.revision) throw new Error('Connections vault revision mismatch.');
+      secrets = envelope.secrets;
+    } else if (config.revision) throw new Error('Connections vault payload is missing.');
+    this.config = config;
+    this.secrets = secrets;
+  }
+
+  private async atomicWrite(path: string, content: string | Buffer) {
+    const temp = `${path}.${randomUUID()}.tmp`;
+    try {
+      const handle = await openFile(temp, 'wx', 0o600);
+      try { await handle.writeFile(content); await handle.sync(); }
+      finally { await handle.close(); }
+      await this.secureFile(temp);
+      await rename(temp, path);
+    } finally { await rm(temp, { force: true }); }
+  }
+
+  private async recoverPending() {
+    const exists = await stat(this.journalPath).then(() => true).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? false : Promise.reject(e));
+    if (!exists) return;
+    await this.secureFile(this.journalPath);
+    const journal = await readFile(this.journalPath, 'utf8').catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e));
+    if (!journal) return;
+    const transaction = JSON.parse(journal) as { previousRevision?: string; config: Config; ciphertext: string };
+    const encrypted = Buffer.from(transaction.ciphertext, 'base64');
+    const envelope = JSON.parse((await this.protector.unprotect(encrypted)).toString('utf8')) as SecretEnvelope;
+    if (!transaction.config.revision || transaction.config.revision !== envelope.revision) throw new Error('Connections vault journal revision mismatch.');
+    const currentConfig: Config = await readFile(this.configPath, 'utf8').then(value => JSON.parse(value) as Config).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? { providers: {} } : Promise.reject(e));
+    if (currentConfig.revision !== transaction.previousRevision && currentConfig.revision !== transaction.config.revision) throw new Error('Connections vault journal base revision mismatch.');
+    if (this.testOnlyCrashAt === 'after-journal') process.exit(86);
+    await this.atomicWrite(this.secretPath, encrypted);
+    if (this.testOnlyCrashAt === 'after-secret') process.exit(86);
+    await this.atomicWrite(this.configPath, JSON.stringify(transaction.config, null, 2));
+    if (this.testOnlyCrashAt === 'after-config') process.exit(86);
+    await rm(this.journalPath, { force: true });
   }
 
   private async powershell(script: string, input = ''): Promise<string> {
@@ -156,49 +282,38 @@ export class ConnectionsVault {
   }
 
   private async persist(config: Config = this.config, secrets: Secrets = this.secrets): Promise<Config> {
-    const tempMeta = `${this.configPath}.${randomUUID()}.tmp`;
-    const tempSecret = `${this.secretPath}.${randomUUID()}.tmp`;
+    const previousRevision = this.config.revision;
     const revision = randomUUID();
     const committed = { ...config, revision };
-    try {
-      const ciphertext = await this.protector.protect(Buffer.from(JSON.stringify({ revision, secrets } satisfies SecretEnvelope), 'utf8'));
-      await writeFile(tempMeta, JSON.stringify(committed, null, 2), { flag: 'wx' });
-      await this.secureFile(tempMeta);
-      await writeFile(tempSecret, ciphertext, { flag: 'wx' });
-      await this.secureFile(tempSecret);
-      await rename(tempSecret, this.secretPath);
-      await rename(tempMeta, this.configPath);
-      return committed;
-    } finally {
-      await import('node:fs/promises').then(fs => Promise.all([fs.rm(tempMeta, { force: true }), fs.rm(tempSecret, { force: true })]));
-    }
+    const ciphertext = await this.protector.protect(Buffer.from(JSON.stringify({ revision, secrets } satisfies SecretEnvelope), 'utf8'));
+    await this.atomicWrite(this.journalPath, JSON.stringify({ previousRevision, config: committed, ciphertext: ciphertext.toString('base64') }));
+    await this.recoverPending();
+    return committed;
   }
 
   private async importBootstrap() {
-    const envPath = join(this.root, 'morph.env');
-    const exists = await stat(envPath).then(() => true).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? false : Promise.reject(e));
-    if (exists) {
-      // Preserve contents and timestamps; remove inherited access before reading the plaintext bootstrap source.
-      await this.secureFile(envPath);
-    }
-    if (this.config.providers.fish?.bootstrapState) return;
-    if (!exists) return;
-    const source = await readFile(envPath, 'utf8').catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e));
-    if (!source) return;
-    const values = new Map<string, string>();
-    for (const line of source.split(/\r?\n/)) {
-      const m = /^\s*(FISH_API_KEY|FISH_AUDIO_API_KEY)\s*=\s*(.*?)\s*$/.exec(line);
-      if (m) values.set(m[1]!, m[2]!.replace(/^(['"])(.*)\1$/, '$2'));
-    }
-    const key = values.get('FISH_API_KEY') || values.get('FISH_AUDIO_API_KEY');
-    if (key && !this.secrets.fish) {
-      const secrets = { ...this.secrets, fish: key };
-      const current = { ...(this.config.providers.fish ?? { scopes: [] }), bootstrapState: 'imported' as const };
-      const config = { ...this.config, providers: { ...this.config.providers, fish: current } };
-      const committed = await this.persist(config, secrets);
-      this.secrets = secrets;
-      this.config = committed;
-    }
+    await this.serialize(async () => {
+      const envPath = join(this.root, 'morph.env');
+      const exists = await stat(envPath).then(() => true).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? false : Promise.reject(e));
+      if (exists) await this.secureFile(envPath);
+      if (this.config.providers.fish?.bootstrapState || !exists) return;
+      const source = await readFile(envPath, 'utf8').catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e));
+      if (!source) return;
+      const values = new Map<string, string>();
+      for (const line of source.split(/\r?\n/)) {
+        const m = /^\s*(FISH_API_KEY|FISH_AUDIO_API_KEY)\s*=\s*(.*?)\s*$/.exec(line);
+        if (m) values.set(m[1]!, m[2]!.replace(/^(['"])(.*)\1$/, '$2'));
+      }
+      const key = values.get('FISH_API_KEY') || values.get('FISH_AUDIO_API_KEY');
+      if (key && !this.secrets.fish) {
+        const secrets = { ...this.secrets, fish: key };
+        const current = { ...(this.config.providers.fish ?? { scopes: [] }), bootstrapState: 'imported' as const };
+        const config = { ...this.config, providers: { ...this.config.providers, fish: current } };
+        const committed = await this.persist(config, secrets);
+        this.secrets = secrets;
+        this.config = committed;
+      }
+    });
   }
 
   list(legacyConfigured = false): { providers: ConnectionMetadata[] } {
