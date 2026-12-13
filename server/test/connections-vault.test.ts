@@ -55,6 +55,7 @@ test('connections vault encrypts at rest, scopes access, survives restart, tombs
   const deniedLaunches: Array<[string, NodeJS.ProcessEnv]> = [
     ['mode absent', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate }, false)],
     ['development launch', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate, PAINEL_EXECUTION_MODE: 'development' }, false)],
+    ['preview launch mode', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate, PAINEL_EXECUTION_MODE: 'preview' }, false)],
     ['preview on another port', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate, PAINEL_EXECUTION_MODE: 'production', PAINEL_PORTA: '4420' }, false)],
     ['different PAINEL_DADOS root', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate, PAINEL_EXECUTION_MODE: 'production', PAINEL_PORTA: '4411', PAINEL_DADOS: join(root, 'preview-data') }, false)],
   ];
