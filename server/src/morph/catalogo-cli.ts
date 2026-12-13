@@ -2,10 +2,14 @@ import { garantirCatalogoMotor } from './catalogo-motor.js';
 
 /**
  * Conferência/sincronização do catálogo no executor, chamada pelo coordenador por SSH antes de aceitar amostras.
- * Uso: node catalogo-cli.js <pasta-do-programa|-> <root-de-dados> <estilo>...  → uma linha JSON; código 0 pronto, 3 pendências.
+ * Uso: node catalogo-cli.js (JSON { programa, dados, estilos } pela entrada padrão) → uma linha JSON.
  */
-const [programa, dados, ...estilos] = process.argv.slice(2);
-if (!programa || !dados || !estilos.length) { console.error('uso: catalogo-cli <programa|-> <dados> <estilo>...'); process.exit(2); }
-const r = garantirCatalogoMotor(programa === '-' ? null : programa, dados, estilos);
+let texto = '';
+for await (const pedaco of process.stdin) texto += pedaco;
+let config: { programa: string | null; dados: string; estilos: string[] };
+try { config = JSON.parse(texto) as typeof config; } catch { console.error('configuração JSON inválida'); process.exit(2); }
+if (typeof config.dados !== 'string' || !Array.isArray(config.estilos) || !config.estilos.length ||
+    (config.programa !== null && typeof config.programa !== 'string')) { console.error('configuração incompleta'); process.exit(2); }
+const r = garantirCatalogoMotor(config.programa, config.dados, config.estilos);
 console.log(JSON.stringify(r));
 process.exit(r.ok ? 0 : 3);

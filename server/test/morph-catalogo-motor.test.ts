@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, symlinkSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,6 +34,56 @@ test('root de dados sem motion_pacotes é reprovado e a sincronização oficial 
     const de_novo = garantirCatalogoMotor(programa, dados, IDS);
     assert.equal(de_novo.copiados, 0); // idempotente
   } finally { rmSync(dados, { recursive: true, force: true }); }
+});
+
+test('origem oficial resolve tanto engine/motor-morph quanto o root engine com ctr_motor/motor-morph', () => {
+  const dados = pasta();
+  try {
+    const rootEngine = resolve('engine');
+    const r = garantirCatalogoMotor(rootEngine, dados, ['lemo.kino-montage']);
+    assert.equal(r.ok, true, r.problemas.join('; '));
+    assert.ok(existsSync(join(dados, 'motion_pacotes', 'lemo.kino-montage', 'pacote.json')));
+  } finally { rmSync(dados, { recursive: true, force: true }); }
+});
+
+test('junction de destino para a fonte oficial é reconhecida por realpath e só conferida em leitura', t => {
+  const dados = pasta(), pacotes = join(dados, 'motion_pacotes');
+  try {
+    mkdirSync(dados, { recursive: true });
+    symlinkSync(join(programa, 'motion_pacotes'), pacotes, 'junction');
+    const r = garantirCatalogoMotor(programa, dados, ['lemo.kino-montage']);
+    assert.equal(r.ok, true, r.problemas.join('; '));
+    assert.equal(r.copiados, 0);
+  } catch (e) { if (process.platform === 'win32' && ['EPERM', 'EACCES', 'ENOSYS'].includes((e as NodeJS.ErrnoException).code ?? '')) t.skip(`junction indisponível: ${(e as Error).message}`); else throw e; }
+  finally { rmSync(dados, { recursive: true, force: true }); }
+});
+
+test('links no destino, inclusive quebrados e em subdiretórios, falham fechado sem alterar o alvo', t => {
+  const dados = pasta(), fora = pasta(), pacotes = join(dados, 'motion_pacotes');
+  try {
+    mkdirSync(join(fora, 'lemo.kino-montage'), { recursive: true });
+    writeFileSync(join(fora, 'lemo.kino-montage', 'pacote.json'), 'preservar');
+    mkdirSync(pacotes, { recursive: true });
+    symlinkSync(join(fora, 'lemo.kino-montage'), join(pacotes, 'lemo.kino-montage'), 'junction');
+    const r = garantirCatalogoMotor(programa, dados, ['lemo.kino-montage']);
+    assert.equal(r.ok, false);
+    assert.match(r.problemas.join('|'), /inseguro|não arquivo/i);
+    assert.equal(readFileSync(join(fora, 'lemo.kino-montage', 'pacote.json'), 'utf8'), 'preservar');
+  } catch (e) { if (process.platform === 'win32' && ['EPERM', 'EACCES', 'ENOSYS'].includes((e as NodeJS.ErrnoException).code ?? '')) t.skip(`junction indisponível: ${(e as Error).message}`); else throw e; }
+  finally { rmSync(dados, { recursive: true, force: true }); rmSync(fora, { recursive: true, force: true }); }
+});
+
+test('link quebrado no destino é reportado e não interrompe o lote', t => {
+  const dados = pasta(), pacotes = join(dados, 'motion_pacotes');
+  try {
+    mkdirSync(pacotes, { recursive: true });
+    symlinkSync(join(dados, 'inexistente'), join(pacotes, 'lemo.kino-montage'), 'junction');
+    const r = garantirCatalogoMotor(programa, dados, ['lemo.kino-montage', 'lemo.archive-lighttable']);
+    assert.equal(r.ok, false);
+    assert.match(r.problemas.join('|'), /inseguro|link/i);
+    assert.ok(existsSync(join(pacotes, 'lemo.archive-lighttable', 'pacote.json')));
+  } catch (e) { if (process.platform === 'win32' && ['EPERM', 'EACCES', 'ENOSYS'].includes((e as NodeJS.ErrnoException).code ?? '')) t.skip(`junction indisponível: ${(e as Error).message}`); else throw e; }
+  finally { rmSync(dados, { recursive: true, force: true }); }
 });
 
 test('sem fonte oficial e sem os pacotes, a conferência falha e aponta o arquivo; id inválido é recusado', () => {

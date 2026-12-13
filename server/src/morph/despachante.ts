@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,6 +29,7 @@ export interface Lancador {
   lancar(base: { token: string; porta: number }): Promise<ProcessoExecutor>;
   /** Os dados oficiais do catálogo de motion estão no root efetivo do executor (sincroniza o que falta, nunca sobrescreve)? */
   verificarCatalogo?(estilos: readonly string[]): Promise<ResultadoVerificacaoCatalogo>;
+  cancelarPreparacao?(): void;
 }
 
 export interface ResultadoVerificacaoCatalogo { ok: boolean; problemas: string[] }
@@ -38,7 +39,7 @@ export interface OpcoesLancadorComando {
   /** Comando que sai com 0 quando o executor está ao alcance; ausente = sempre disponível. */
   sonda?: string[];
   /** Passo anterior ao lançamento (por exemplo, copiar o executor para o SamPC). */
-  preparar?: () => Promise<void>;
+  preparar?: (sinal?: AbortSignal) => Promise<void>;
   comando: string[] | ((base: { token: string; porta: number }) => string[]);
   /** Monta a configuração que o executor lê na entrada padrão. */
   config: (base: { token: string; porta: number }) => ConfigExecutor;
@@ -52,6 +53,7 @@ export interface OpcoesLancadorComando {
 /** Lança o executor como processo filho: local (emergência, testes) ou por SSH (SamPC). Sem processo residente: o filho sai quando a fila esvazia. */
 export class LancadorComando implements Lancador {
   readonly nome: string;
+  private preparacaoAtiva: AbortController | null = null;
   constructor(private readonly o: OpcoesLancadorComando) { this.nome = o.nome; }
 
   async disponivel(): Promise<{ ok: boolean; motivo?: string }> {
@@ -85,7 +87,10 @@ export class LancadorComando implements Lancador {
   }
 
   async lancar(base: { token: string; porta: number }): Promise<ProcessoExecutor> {
-    await this.o.preparar?.();
+    const controle = new AbortController();
+    this.preparacaoAtiva = controle;
+    try { await this.o.preparar?.(controle.signal); }
+    finally { if (this.preparacaoAtiva === controle) this.preparacaoAtiva = null; }
     const [exe, ...args] = typeof this.o.comando === 'function' ? this.o.comando(base) : this.o.comando;
     const filho = spawn(exe!, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, ...this.o.env } });
     let saida = '';
@@ -124,6 +129,8 @@ export class LancadorComando implements Lancador {
       } catch { /* já saiu */ }
     } };
   }
+
+  cancelarPreparacao(): void { this.preparacaoAtiva?.abort(); }
 }
 
 /** Código compilado que o executor precisa no SamPC (relativo a `dist/`). Um teste confere que o fecho dos imports cabe aqui. */
@@ -145,22 +152,39 @@ export interface OpcoesSsh {
   ocioso_s?: number;
   prepararTimeoutMs?: number;
   verificarTimeoutMs?: number;
+  /** Injeção de executáveis para regressões locais; produção usa os clientes OpenSSH padrão. */
+  scpComando?: string[];
+  sshComando?: string[];
 }
 
 /** Roda um comando com prazo finito: no estouro encerra (SIGTERM, depois SIGKILL) e devolve `expirou`. */
-function rodarLimitado(exe: string, args: string[], timeoutMs: number): Promise<{ codigo: number | null; saida: string; erro: string; expirou: boolean }> {
+function rodarLimitado(exe: string, args: string[], timeoutMs: number, entrada?: string, sinal?: AbortSignal, cwd?: string): Promise<{ codigo: number | null; saida: string; erro: string; expirou: boolean; cancelado: boolean }> {
   return new Promise(resolve => {
-    const filho = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    let saida = '', erro = '', expirou = false, feito = false;
+    const filho = spawn(exe, args, { stdio: [entrada === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32', ...(cwd ? { cwd } : {}) });
+    let saida = '', erro = '', expirou = false, cancelado = false, feito = false;
     let forcar: NodeJS.Timeout | undefined;
     const fim = (codigo: number | null, extra = '') => {
       if (feito) return;
-      feito = true; clearTimeout(prazo); if (forcar) clearTimeout(forcar);
-      resolve({ codigo, saida, erro: erro + extra, expirou });
+      feito = true; clearTimeout(prazo); if (forcar) clearTimeout(forcar); sinal?.removeEventListener('abort', abortar);
+      resolve({ codigo, saida, erro: erro + extra, expirou, cancelado });
     };
+    const encerrarArvore = () => {
+      if (process.platform === 'win32' && filho.pid) {
+        const killer = spawn('taskkill', ['/PID', String(filho.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+        killer.once('error', () => filho.kill());
+        killer.unref();
+        forcar = setTimeout(() => filho.kill(), 2000);
+      } else {
+        try { if (filho.pid) process.kill(-filho.pid, 'SIGTERM'); else filho.kill(); } catch { filho.kill(); }
+        forcar = setTimeout(() => { try { if (filho.pid) process.kill(-filho.pid, 'SIGKILL'); else filho.kill('SIGKILL'); } catch { filho.kill('SIGKILL'); } }, 2000);
+      }
+    };
+    const abortar = () => { cancelado = true; encerrarArvore(); };
     filho.stdout?.on('data', d => { saida = (saida + d).slice(-20_000); });
     filho.stderr?.on('data', d => { erro = (erro + d).slice(-2000); });
-    const prazo = setTimeout(() => { expirou = true; filho.kill(); forcar = setTimeout(() => filho.kill('SIGKILL'), 2000); }, timeoutMs);
+    if (sinal?.aborted) abortar(); else sinal?.addEventListener('abort', abortar, { once: true });
+    if (entrada !== undefined) filho.stdin?.end(entrada);
+    const prazo = setTimeout(() => { expirou = true; encerrarArvore(); }, timeoutMs);
     filho.once('error', e => fim(null, e.message));
     filho.once('close', c => fim(c));
   });
@@ -174,7 +198,10 @@ function rodarLimitado(exe: string, args: string[], timeoutMs: number): Promise<
  */
 export function lancadorSsh(o: OpcoesSsh, raizDist = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')): LancadorComando {
   const opcoes = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3'];
-  const preparar = async () => {
+  const ssh = (...args: string[]) => [...(o.sshComando ?? ['ssh']), ...args];
+  const scp = (...args: string[]) => [...(o.scpComando ?? ['scp']), ...args];
+  let preparando: Promise<void> | null = null;
+  const prepararUnico = async (sinal?: AbortSignal) => {
     // Copia só o código compilado do executor (e o contrato compartilhado). Nada de segredo.
     const area = mkdtempSync(join(tmpdir(), 'painel-executor-'));
     try {
@@ -183,22 +210,27 @@ export function lancadorSsh(o: OpcoesSsh, raizDist = join(dirname(fileURLToPath(
         copyFileSync(join(raizDist, f), join(area, f));
       }
       writeFileSync(join(area, 'package.json'), '{"type":"module"}\n');
-      const r = spawnSync('scp', [...opcoes, '-r', '.', `${o.alvo}:${o.pastaExecutor.replaceAll('\\', '/')}/`], {
-        encoding: 'utf8', cwd: area, timeout: o.prepararTimeoutMs ?? 120_000, killSignal: 'SIGTERM', windowsHide: true,
-      }); // cwd evita "C:" ser lido como host
-      if (r.error || r.status !== 0) {
-        const detalhe = r.error?.message ?? (r.stderr || '').trim().split(/\r?\n/).at(-1) ?? `código ${r.status}`;
-        throw new Error(`Falha ao copiar o executor para ${o.alvo}${(r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? ' (tempo esgotado)' : ''}: ${detalhe}`);
-      }
+      // SFTP transport consumes this as a path value; no remote shell quoting or interpolation occurs.
+      const destino = `${o.alvo}:${o.pastaExecutor.replaceAll('\\', '/')}/`;
+      const [exe, ...args] = scp(...opcoes, '-s', '-r', '--', '.', destino);
+      const r = await rodarLimitado(exe!, args, o.prepararTimeoutMs ?? 75_000, undefined, sinal, area);
+      if (r.cancelado) throw new Error('Cópia do executor cancelada.');
+      if (r.expirou || r.codigo !== 0) throw new Error(`Falha ao copiar o executor para ${o.alvo}${r.expirou ? ' (tempo esgotado)' : ''}: ${(r.erro || r.saida).trim().split(/\r?\n/).at(-1) ?? `código ${r.codigo}`}`);
     } finally { rmSync(area, { recursive: true, force: true }); }
+  };
+  const preparar = async (sinal?: AbortSignal) => {
+    if (!preparando) preparando = prepararUnico(sinal).finally(() => { preparando = null; });
+    return preparando;
   };
   /** Confere (e completa, sem sobrescrever) os pacotes oficiais no root de dados do executor, antes de aceitar amostras. */
   const verificarCatalogo = async (estilos: readonly string[]): Promise<ResultadoVerificacaoCatalogo> => {
     if (!estilos.every(e => /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(e))) return { ok: false, problemas: ['Id de estilo inválido.'] };
     await preparar(); // o conferidor viaja com o executor (mesmo scp limitado)
     const cli = `${o.pastaExecutor}\\server\\src\\morph\\catalogo-cli.js`;
-    const comando = `node "${cli}" "${o.motor.cwd}" "${o.motor.dados}" ${estilos.join(' ')}`;
-    const r = await rodarLimitado('ssh', [...opcoes, o.alvo, comando], o.verificarTimeoutMs ?? 60_000);
+    const comando = `node "${cli}"`;
+    const [exe, ...args] = ssh(...opcoes, o.alvo, comando);
+    const r = await rodarLimitado(exe!, args, o.verificarTimeoutMs ?? 60_000,
+      JSON.stringify({ programa: o.motor.cwd, dados: o.motor.dados, estilos }) + '\n');
     if (r.expirou) throw new Error(`Conferência do catálogo em ${o.alvo} excedeu o prazo.`);
     const linha = r.saida.trim().split(/\r?\n/).at(-1) ?? '';
     try {
@@ -211,10 +243,10 @@ export function lancadorSsh(o: OpcoesSsh, raizDist = join(dirname(fileURLToPath(
     nome: o.alvo,
     verificarCatalogo,
     inicioTimeoutMs: 45_000,
-    sonda: ['ssh', ...opcoes, o.alvo, 'exit'],
+    sonda: ssh(...opcoes, o.alvo, 'exit'),
     preparar,
-    comando: base => ['ssh', ...opcoes, '-o', 'ExitOnForwardFailure=yes', '-R', `127.0.0.1:${o.tunelPorta}:127.0.0.1:${base.porta}`, o.alvo,
-      `node ${o.pastaExecutor}\\server\\src\\morph\\executor-main.js`],
+    comando: base => ssh(...opcoes, '-o', 'ExitOnForwardFailure=yes', '-R', `127.0.0.1:${o.tunelPorta}:127.0.0.1:${base.porta}`, o.alvo,
+      `node "${o.pastaExecutor}\\server\\src\\morph\\executor-main.js"`),
     config: base => ({
       url: `http://127.0.0.1:${o.tunelPorta}`, host: `127.0.0.1:${base.porta}`, token: base.token, nome: o.alvo,
       motor: o.motor, saida: o.saida, ocioso_s: o.ocioso_s ?? 30,
@@ -261,6 +293,7 @@ export class Despachante {
   parar(): void {
     if (this.temporizador) clearInterval(this.temporizador);
     this.temporizador = null;
+    this.lancador.cancelarPreparacao?.();
     this.processo?.parar();
     this._estado = { ...this._estado, estado: 'desligado', desde: new Date().toISOString() };
   }

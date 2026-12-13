@@ -1,5 +1,5 @@
-import { copyFileSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { copyFileSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { dirname, join, parse, resolve } from 'node:path';
 
 /**
  * Dados oficiais do catálogo de motion no root efetivo do executor (OCE-64).
@@ -26,27 +26,74 @@ function listarArquivos(pasta: string, rel = ''): string[] {
   return out;
 }
 
+function verificarSemLinks(caminho: string): void {
+  const absoluto = resolve(caminho), raiz = parse(absoluto).root;
+  let atual = raiz;
+  for (const parte of absoluto.slice(raiz.length).split(/[\\/]+/).filter(Boolean)) {
+    atual = join(atual, parte);
+    try {
+      const st = lstatSync(atual);
+      if (st.isSymbolicLink() || !st.isDirectory()) throw new Error(`componente não é diretório seguro: ${atual}`);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw e;
+    }
+  }
+}
+
+function criarDiretoriosSeguros(caminho: string): void {
+  const absoluto = resolve(caminho), raiz = parse(absoluto).root;
+  let atual = raiz;
+  for (const parte of absoluto.slice(raiz.length).split(/[\\/]+/).filter(Boolean)) {
+    atual = join(atual, parte);
+    try {
+      const st = lstatSync(atual);
+      if (st.isSymbolicLink() || !st.isDirectory()) throw new Error(`destino não é diretório seguro: ${atual}`);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      mkdirSync(atual);
+    }
+  }
+}
+
 /** Copia só arquivos ausentes (`COPYFILE_EXCL`). Arquivo presente com tamanho diferente é divergência: fica como está e é relatado. */
 function copiarAusentes(fonte: string, destino: string, rels: string[], r: ResultadoCatalogo): void {
   for (const rel of rels) {
     const de = join(fonte, rel), para = join(destino, rel);
-    if (existsSync(para)) {
-      if (lstatSync(para).isFile() && lstatSync(de).size !== lstatSync(para).size) r.divergentes.push(rel);
+    try { verificarSemLinks(destino); verificarSemLinks(dirname(para)); }
+    catch (e) { r.problemas.push(`Destino inseguro: ${(e as Error).message}`.slice(0, 240)); continue; }
+    try {
+      const st = lstatSync(para);
+      if (st.isSymbolicLink() || !st.isFile()) { r.problemas.push(`Destino inseguro (link ou não arquivo): ${rel}.`); continue; }
+      if (lstatSync(de).size !== st.size) r.divergentes.push(rel);
       continue;
-    }
-    mkdirSync(dirname(para), { recursive: true });
+    } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') { r.problemas.push(`Falha ao inspecionar destino ${rel}: ${(e as Error).message}`.slice(0, 240)); continue; } }
+    try { verificarSemLinks(destino); criarDiretoriosSeguros(dirname(para)); }
+    catch (e) { r.problemas.push(`Destino inseguro: ${(e as Error).message}`.slice(0, 240)); continue; }
     copyFileSync(de, para, constants.COPYFILE_EXCL);
     r.copiados++;
   }
 }
 
 /** O que o motor lê no root de dados para renderizar os estilos pedidos. Lista vazia = pronto. */
-export function conferirCatalogoMotor(dados: string, estilos: readonly string[]): string[] {
+export function conferirCatalogoMotor(dados: string, estilos: readonly string[], raizOficialSegura?: string): string[] {
   const pacotes = join(dados, 'motion_pacotes');
-  if (!existsSync(pacotes)) return [`${pacotes} não existe: o root de dados do motor não tem os pacotes de motion.`];
   const p: string[] = [];
-  if (!existsSync(join(pacotes, '_comum'))) p.push('motion_pacotes/_comum ausente.');
-  const catalogo = join(pacotes, 'catalogo.json');
+  let raizPacotes = pacotes;
+  try {
+    verificarSemLinks(dados);
+    const st = lstatSync(pacotes);
+    if (st.isSymbolicLink()) {
+      if (!raizOficialSegura || realpathSync(pacotes).toLowerCase() !== realpathSync(raizOficialSegura).toLowerCase()) return ['Destino inseguro: motion_pacotes é link simbólico/junction não autorizado.'];
+      raizPacotes = realpathSync(pacotes);
+    } else verificarSemLinks(pacotes);
+  } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return [`Destino inseguro: ${(e as Error).message}`]; }
+  if (!existsSync(pacotes)) return [`${pacotes} não existe: o root de dados do motor não tem os pacotes de motion.`];
+  try { verificarSemLinks(join(raizPacotes, '_comum')); } catch (e) { p.push(`Destino inseguro: ${(e as Error).message}`); }
+  if (!existsSync(join(raizPacotes, '_comum'))) p.push('motion_pacotes/_comum ausente.');
+  const catalogo = join(raizPacotes, 'catalogo.json');
+  try { const st = lstatSync(catalogo); if (st.isSymbolicLink() || !st.isFile()) p.push('Destino inseguro: catalogo.json não é arquivo regular.'); }
+  catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') p.push(`Destino inseguro: ${(e as Error).message}`); }
   if (existsSync(catalogo)) {
     try {
       const j = JSON.parse(readFileSync(catalogo, 'utf8')) as { estilos?: unknown };
@@ -55,7 +102,15 @@ export function conferirCatalogoMotor(dados: string, estilos: readonly string[])
   }
   for (const id of estilos) {
     if (!ESTILO_VALIDO.test(id)) { p.push(`id de estilo inválido: ${id.slice(0, 40)}.`); continue; }
-    if (!existsSync(join(pacotes, id, 'pacote.json')) && !existsSync(join(pacotes, id, 'estilo.json'))) p.push(`motion_pacotes/${id}/pacote.json ausente.`);
+    const pastaEstilo = join(raizPacotes, id);
+    try { verificarSemLinks(pastaEstilo); } catch (e) { p.push(`Destino inseguro: ${(e as Error).message}`); continue; }
+    let achou = false;
+    for (const nome of ['pacote.json', 'estilo.json']) {
+      const arquivo = join(pastaEstilo, nome);
+      try { const st = lstatSync(arquivo); if (st.isSymbolicLink() || !st.isFile()) p.push(`Destino inseguro: ${id}/${nome} não é arquivo regular.`); else achou = true; }
+      catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') p.push(`Destino inseguro: ${(e as Error).message}`); }
+    }
+    if (!achou) p.push(`motion_pacotes/${id}/pacote.json ausente.`);
   }
   return p;
 }
@@ -66,11 +121,14 @@ export function conferirCatalogoMotor(dados: string, estilos: readonly string[])
  */
 export function garantirCatalogoMotor(programa: string | null, dados: string, estilos: readonly string[]): ResultadoCatalogo {
   const r: ResultadoCatalogo = { ok: false, problemas: [], copiados: 0, divergentes: [] };
-  const fonte = programa ? join(programa, 'motion_pacotes') : null;
+  const candidatas = programa ? [join(programa, 'motion_pacotes'), join(programa, 'motor-morph', 'motion_pacotes')] : [];
+  const fonte = candidatas.find(c => { try { return lstatSync(c).isDirectory() && !lstatSync(c).isSymbolicLink(); } catch { return false; } }) ?? (programa ? candidatas[0]! : null);
   const destino = join(dados, 'motion_pacotes');
-  const mesma = !!fonte && join(programa!, 'motion_pacotes').toLowerCase() === destino.toLowerCase();
+  let mesma = false;
+  try { mesma = !!fonte && realpathSync(fonte).toLowerCase() === realpathSync(destino).toLowerCase(); } catch { /* destino ausente ou fonte inválida */ }
   if (fonte && !mesma && existsSync(fonte)) {
     try {
+      verificarSemLinks(fonte);
       const rels: string[] = [];
       for (const c of PASTAS_COMUNS) if (existsSync(join(fonte, c))) rels.push(...listarArquivos(fonte, c));
       if (existsSync(join(fonte, 'catalogo.json'))) rels.push('catalogo.json');
@@ -78,7 +136,7 @@ export function garantirCatalogoMotor(programa: string | null, dados: string, es
       copiarAusentes(fonte, destino, rels, r);
     } catch (e) { r.problemas.push(`Falha ao sincronizar os pacotes oficiais: ${(e as Error).message}`.slice(0, 300)); }
   }
-  r.problemas.push(...conferirCatalogoMotor(dados, estilos));
+  r.problemas.push(...conferirCatalogoMotor(dados, estilos, mesma && fonte ? fonte : undefined));
   r.ok = r.problemas.length === 0;
   return r;
 }
