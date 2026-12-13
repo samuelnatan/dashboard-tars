@@ -1684,3 +1684,280 @@ a.id-tarefa:hover {
 .morph-tela > .botao {
   justify-self: start;
 }
+
+/* ---------- Proveniência e licenças (OCE-52) ---------- */
+.morph-prov-tela {
+  display: grid;
+  gap: var(--e-5);
+  max-width: 1120px;
+  align-content: start;
+}
+.morph-prov-cab {
+  display: grid;
+  gap: var(--e-2);
+  justify-items: start;
+}
+.morph-prov-intro {
+  color: var(--tinta-2);
+  max-width: 72ch;
+}
+.morph-prov-bloco {
+  display: grid;
+  gap: var(--e-4);
+  min-width: 0;
+  padding: var(--e-5);
+  background: var(--superficie-1);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-md);
+}
+.morph-prov-bloco-cab {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  color: var(--tinta);
+}
+.morph-prov-bloco-cab h2 {
+  font-size: var(--t-lg);
+}
+.morph-prov-lista {
+  display: grid;
+  gap: var(--e-3);
+}
+.morph-prov-lista > div {
+  display: grid;
+  gap: var(--e-1);
+  padding-top: var(--e-3);
+  border-top: 1px solid var(--borda);
+}
+.morph-prov-lista > div:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.morph-prov-lista dt {
+  font-size: var(--t-xs);
+  color: var(--tinta-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.morph-prov-lista dd {
+  margin: 0;
+  color: var(--tinta-2);
+  overflow-wrap: anywhere;
+}
+.morph-prov-nota {
+  color: var(--tinta-3);
+  font-size: var(--t-sm);
+}
+.morph-prov-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+.morph-prov-metricas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--e-3);
+}
+.morph-prov-metrica {
+  display: grid;
+  gap: var(--e-1);
+  min-width: 0;
+  padding: var(--e-4);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-sm);
+  overflow-wrap: anywhere;
+}
+.morph-prov-metrica strong {
+  font-size: var(--t-2xl);
+  line-height: 1.1;
+}
+.morph-prov-metrica span {
+  font-size: var(--t-sm);
+  color: var(--tinta-3);
+}
+.morph-prov-metrica[data-alerta] {
+  border-color: var(--alerta);
+  background: var(--alerta-suave);
+}
+.morph-prov-avisos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--e-3);
+}
+.morph-prov-aviso {
+  display: grid;
+  gap: var(--e-2);
+  align-content: start;
+  min-width: 0;
+  padding: var(--e-4);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-sm);
+  overflow-wrap: anywhere;
+}
+.morph-prov-aviso[data-tipo='gpl'],
+.morph-prov-aviso[data-tipo='lacuna'] {
+  border-color: var(--alerta);
+}
+.morph-prov-aviso-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+.morph-prov-aviso-topo h3 {
+  font-size: var(--t-md);
+  margin-right: auto;
+}
+.morph-prov-selo {
+  font-size: var(--t-xs);
+  padding: 2px 8px;
+  border-radius: var(--raio-pilula);
+  background: var(--superficie-3);
+  border: 1px solid var(--borda-forte);
+  color: var(--tinta-2);
+}
+.morph-prov-aviso p {
+  color: var(--tinta-2);
+  font-size: var(--t-sm);
+}
+.morph-prov-evidencia {
+  color: var(--tinta-3);
+  font-size: var(--t-xs);
+}
+.morph-prov-controles {
+  display: grid;
+  gap: var(--e-3);
+}
+.morph-prov-busca {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  padding: 0 var(--e-3);
+  min-height: 40px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-sm);
+}
+.morph-prov-busca input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: var(--e-2) 0;
+}
+.morph-prov-busca input:focus-visible {
+  box-shadow: none;
+}
+.morph-prov-busca:focus-within {
+  box-shadow: var(--anel-foco);
+}
+.morph-prov-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+.morph-prov-filtro {
+  min-height: 36px;
+  padding: var(--e-1) var(--e-3);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  color: var(--tinta-2);
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+.morph-prov-filtro:hover {
+  background: var(--superficie-3);
+  color: var(--tinta);
+}
+.morph-prov-filtro[aria-pressed='true'] {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--acento-tinta);
+  font-weight: 600;
+}
+.morph-prov-contagem {
+  font-size: var(--t-sm);
+  color: var(--tinta-3);
+}
+.morph-prov-tabela-env {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-sm);
+  background: var(--superficie-2);
+}
+.morph-prov-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+  text-align: left;
+}
+.morph-prov-tabela th,
+.morph-prov-tabela td {
+  padding: var(--e-3);
+  border-bottom: 1px solid var(--borda);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.morph-prov-tabela thead th {
+  background: var(--superficie-3);
+  color: var(--tinta-2);
+  font-size: var(--t-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.morph-prov-tabela tbody tr:last-child th,
+.morph-prov-tabela tbody tr:last-child td {
+  border-bottom: none;
+}
+.morph-prov-tabela tbody tr[data-lacuna] {
+  background: var(--alerta-suave);
+}
+.morph-prov-situacao {
+  display: inline-block;
+  font-size: var(--t-xs);
+  padding: 2px 8px;
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie-3);
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+.morph-prov-situacao[data-situacao='bloqueado'],
+.morph-prov-situacao[data-situacao='excluido'] {
+  border-color: var(--perigo);
+  background: var(--perigo-suave);
+  color: var(--tinta);
+}
+.morph-prov-situacao[data-situacao='importado'],
+.morph-prov-situacao[data-situacao='importado_renomeado'] {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+  color: var(--tinta);
+}
+.morph-prov-lacuna {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-1);
+  margin-top: var(--e-1);
+  color: var(--alerta);
+  font-size: var(--t-xs);
+}
+.morph-prov-lacuna svg {
+  flex: none;
+  margin-top: 2px;
+}
+.morph-prov-assets {
+  margin-top: var(--e-1);
+  color: var(--tinta-3);
+  font-size: var(--t-xs);
+}
+.morph-prov-vazio {
+  text-align: center;
+  color: var(--tinta-3);
+  padding: var(--e-6);
+}

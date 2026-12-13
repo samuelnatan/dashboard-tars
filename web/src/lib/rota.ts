@@ -90,7 +90,7 @@ export function useParametrosRota() {
 }
 
 /** Seções do MORPH Studio: `#/morph/<seção>`. Seção desconhecida cai na visão geral. */
-export const secoesMorph = ['estudio', 'roteiro', 'voz', 'cenas', 'render', 'biblioteca'] as const;
+export const secoesMorph = ['estudio', 'roteiro', 'voz', 'cenas', 'render', 'biblioteca', 'proveniencia'] as const;
 export type SecaoMorph = (typeof secoesMorph)[number];
 
 export function caminhoMorph(secao: SecaoMorph): string {
