@@ -8,12 +8,13 @@ import { test } from 'node:test';
 import type { PedidoDeEtapa } from '../../shared/morph-execucao.js';
 import { Execucao, ExecucaoErro, criarRoteadora } from '../src/morph/execucao.js';
 import { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
-import { OrcaIndisponivel } from '../src/morph/execucao-orca.js';
+import { AdaptadorOrca, OrcaIndisponivel } from '../src/morph/execucao-orca.js';
 import { AdaptadorStandalone, ambienteMinimo, type Lancador } from '../src/morph/standalone/adaptador.js';
 import { CLIS, detectar, localizar, type CliDetectada } from '../src/morph/standalone/clis.js';
 import { LeaseNegado, Leases } from '../src/morph/standalone/lease.js';
 import { ModoGlobal } from '../src/morph/standalone/modo.js';
 import { PortaRoteadora } from '../src/morph/standalone/roteador.js';
+import type { Cli } from '../src/fontes.js';
 
 const falsa = resolve('server', 'test', 'fixtures', 'cli-falsa.mjs');
 const pedido = (etapa = 'roteiro', videoId = 'video-1'): PedidoDeEtapa => ({
@@ -282,6 +283,56 @@ test('Orca indisponível → contingência por CLI direta → reconciliação na
   assert.match(orca.reconciliacoes[0]!, /^claude#2:feito: /);
   assert.deepEqual(await roteadora.reconciliar(), { reconciliadas: 0, pendentes: 0 });
   assert.equal(roteadora.leases.trocas()[1]!.reconciliada, true);
+});
+
+test('reconciliação ponta a ponta usa AdaptadorOrca e preserva a chave no retry após resposta perdida', async t => {
+  const { orca, roteadora, execucao } = await montar(t);
+  const videoId = 'video-synthetic-oce54-reconcile-001';
+  const itemSintetico = 9146;
+  const envios: string[][] = [];
+  const chavesAceitas = new Set<string>();
+  const adaptadorOrca = new AdaptadorOrca({
+    agenteCentral: 'TARS-CONTINGENCY-TEST-ONLY',
+    cli: (async (...args: string[]) => {
+      if (args[0] === 'bot' && args[1] === 'item' && args[2] === 'list') {
+        return { items: [{ number: itemSintetico, status: 'in_progress', title: `MORPH [morph:video=${videoId}]` }] };
+      }
+      if (args[0] === 'orchestration' && args[1] === 'send') {
+        envios.push([...args]);
+        const corpo = args[args.indexOf('--body') + 1] ?? '';
+        const chave = /Chave idempotente: ([^\s(]+)/.exec(corpo)?.[1];
+        assert.ok(chave, 'a reconciliação envia uma chave idempotente');
+        const jaAceita = chavesAceitas.has(chave);
+        chavesAceitas.add(chave);
+        if (envios.length === 1) throw new Error('resposta perdida depois do aceite sintético');
+        assert.ok(jaAceita, 'o retry deve reutilizar a chave já aceita');
+        return { messageId: 'synthetic-message-1' };
+      }
+      throw new Error(`comando Orca inesperado no stub sintético: ${args.join(' ')}`);
+    }) as Cli,
+  });
+  // O percurso de indisponibilidade e fallback continua usando o fake local; na volta,
+  // exercita-se o AdaptadorOrca real contra uma CLI injetada que nunca toca a instalação Orca.
+  orca.reconciliar = info => adaptadorOrca.reconciliar(info);
+  orca.indisponivel = true;
+  const exec = await execucao.run(pedido('roteiro', videoId));
+  await esperar(async () => (await execucao.status(exec.ref.id)).estado === 'concluida');
+  orca.indisponivel = false;
+
+  assert.deepEqual(await roteadora.reconciliar(), { reconciliadas: 0, pendentes: 1 });
+  assert.deepEqual(await roteadora.reconciliar(), { reconciliadas: 1, pendentes: 0 });
+  assert.deepEqual(await roteadora.reconciliar(), { reconciliadas: 0, pendentes: 0 });
+  assert.equal(envios.length, 2, 'só houve retry da mensagem sintética aceita');
+  const enviados = envios.map(args => ({
+    para: args[args.indexOf('--to') + 1],
+    item: args[args.indexOf('--item') + 1],
+    corpo: args[args.indexOf('--body') + 1] ?? '',
+  }));
+  assert.deepEqual(enviados.map(e => e.para), ['bot:TARS-CONTINGENCY-TEST-ONLY', 'bot:TARS-CONTINGENCY-TEST-ONLY']);
+  assert.deepEqual(enviados.map(e => e.item), [String(itemSintetico), String(itemSintetico)]);
+  const chaves = enviados.map(e => /Chave idempotente: ([^\s(]+)/.exec(e.corpo)?.[1]);
+  assert.deepEqual(chaves, [`morph-reconciliacao:${videoId}/roteiro/2`, `morph-reconciliacao:${videoId}/roteiro/2`]);
+  assert.ok(enviados.every(e => /não execute a etapa de novo/.test(e.corpo)));
 });
 
 test('contingência só vale para etapa pré-autorizada; as outras param com o erro do Orca', async t => {

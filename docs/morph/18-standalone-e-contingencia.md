@@ -67,10 +67,30 @@ chave e o agente ignora a repetição, sem criar trabalho novo.
 ## Testes
 
 `morph-standalone.test.ts` (detecção, ambiente mínimo, sem login, cancelamento, modo, lease,
-contingência, reconciliação e executor antigo), `morph-standalone-http.test.ts` (rotas) e
+contingência, reconciliação e executor antigo; o contrato da volta do Orca também passa pelo
+`AdaptadorOrca` real com uma CLI injetada e sintética), `morph-standalone-http.test.ts` (rotas) e
 `morph-standalone-real.test.ts` (as CLIs instaladas no PC, só detecção: sem login e sem gasto).
+
+## Checkpoint OCE-54 — continuação após PR #50
+
+- **Implementado:** a lógica de contingência, fencing e reconciliação permanece no código integrado
+  pelo PR #50. Esta continuação adiciona cobertura de contrato do `AdaptadorOrca.reconciliar` no
+  percurso da `PortaRoteadora`, com IDs sintéticos e CLI injetada; não altera autenticação nem envia
+  comandos à instalação Orca.
+- **Automatizado:** `morph-standalone.test.ts` simula Orca indisponível, fallback pela CLI falsa local,
+  perda da resposta depois do aceite sintético, retorno do Orca e retry. Verifica token de lease,
+  Item e agente sintéticos, chave estável e instrução para não executar a etapa novamente. O stub
+  nunca chama `orca orchestration send` e sua deduplicação representa o contrato esperado do receptor.
+- **Execução real:** não comprovada nesta continuação. Não foi criado dispatch/worker descartável nem
+  enviada mensagem a bot; a sessão ativa não foi tocada. O coordenador determinou não criar outro
+  worker e não havia alvo de teste Orca isolado. Também não foi chamada uma CLI de modelo, pois não
+  havia caminho local de custo zero verificável para executar a instrução reversível.
+- **Próximo passo:** disponibilizar um dispatch Orca descartável explicitamente isolado e uma CLI
+  oficial com execução local sem API paga; então rodar a prova real com IDs sintéticos e anexar os
+  recibos sem usar o Item 146 como alvo da reconciliação.
 
 ## Não validado
 
 Uma etapa executada de verdade por CLI autenticada (consome assinatura): depende da autorização do
-Samuel. O efeito de `orchestration send` do servidor para o agente central segue como na OCE-53.
+Samuel. O efeito de `orchestration send` do servidor para o agente central segue sem prova real; a
+chave idempotente foi validada só no contrato automatizado com destinatário sintético.
