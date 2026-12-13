@@ -18,6 +18,7 @@ test('connections vault encrypts at rest, scopes access, survives restart, tombs
   if (process.platform !== 'win32') await assert.rejects(ConnectionsVault.open(root), /Windows CurrentUser DPAPI/);
   const bootstrap = `FISH_API_KEY=synthetic-${randomUUID()}-never-log-this\r\n`;
   await writeFile(join(root, 'morph.env'), bootstrap, { encoding: 'utf8' });
+  if (process.platform === 'win32') execFileSync('icacls.exe', [join(root, 'morph.env'), '/grant', '*S-1-1-0:R'], { stdio: 'ignore' });
   const failureRoot = await mkdtemp(join(tmpdir(), 'dashboard-connections-failure-'));
   t.after(() => rm(failureRoot, { recursive: true, force: true }));
   const synthetic = `synthetic-${randomUUID()}-never-log-this`;

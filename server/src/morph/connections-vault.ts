@@ -141,8 +141,15 @@ export class ConnectionsVault {
   }
 
   private async icacls(path: string, grant: string) {
+    const run = (args: string[]) => new Promise<void>((resolve, reject) => {
+      const child = spawn('icacls.exe', args, { windowsHide: true, stdio: 'ignore' });
+      child.on('error', () => reject(new Error('Required Windows ACL operation failed.')));
+      child.on('close', code => code === 0 ? resolve() : reject(new Error('Required Windows ACL operation failed.')));
+    });
+    // Reset removes all explicit ACEs using the parent's ACL, then remove that inheritance and grant only this user.
+    await run([path, '/reset']);
     await new Promise<void>((resolve, reject) => {
-      const child = spawn('icacls.exe', [path, '/inheritance:r', '/grant:r', grant], { windowsHide: true });
+      const child = spawn('icacls.exe', [path, '/inheritance:r', '/grant:r', grant], { windowsHide: true, stdio: 'ignore' });
       child.on('error', () => reject(new Error('Required Windows ACL operation failed.')));
       child.on('close', code => code === 0 ? resolve() : reject(new Error('Required Windows ACL operation failed.')));
     });
