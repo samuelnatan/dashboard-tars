@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Brain, EstadoPainel } from '../dados/contrato';
@@ -113,8 +113,9 @@ it('opens the narrated MORPH script and runs its QA from the channel detail usin
   expect(chamadas).toContainEqual({ url: `${base}/qa`, method: 'POST' });
 
   await user.click(screen.getByRole('button', { name: 'Abrir roteiro' }));
-  expect(await screen.findByRole('dialog', { name: 'Leitor de documentos' })).toBeInTheDocument();
-  expect(await screen.findByRole('heading', { name: 'Episódio 1' })).toBeInTheDocument();
+  const leitor = await screen.findByRole('dialog', { name: 'Leitor de documentos' });
+  expect(leitor).toBeInTheDocument();
+  expect(await within(leitor).findByRole('heading', { name: 'Episódio 1' })).toBeInTheDocument();
   expect(chamadas).toContainEqual({ url: `${base}/narrado`, method: 'GET' });
 });
 
