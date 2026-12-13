@@ -206,13 +206,13 @@ Estado inicial: todas as histórias têm pelo menos uma issue (126 de 126). As c
 
 | História | Issues | PR | Teste | Evidência |
 | --- | --- | --- | --- | --- |
-| 69 | OCE-66 | ver PR OCE-66 | `TimelineMorph.test.tsx` (vistas sincronizadas) | mesmo documento alimenta storyboard, blocos e timeline |
-| 70 | OCE-66 | ver PR OCE-66 | `morph-timeline.test.ts` (persistência/releitura) | operação é relida pela API e mantém a versão persistida |
+| 69 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `TimelineMorph.test.tsx` (vistas sincronizadas) | mesmo documento alimenta storyboard, blocos e timeline |
+| 70 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `morph-timeline.test.ts` (persistência/releitura) | operação é relida pela API e mantém a versão persistida |
 | 71 | OCE-67 | — | — | — |
-| 72 | OCE-66 | ver PR OCE-66 | `morph-timeline.test.ts` (quadro 3) | corte persiste em ambas as partes na fronteira solicitada |
-| 73 | OCE-66 | ver PR OCE-66 | `TimelineMorph.test.tsx` (mover/snap) | movimento por snap compartilha o documento projetado |
-| 74 | OCE-66 | ver PR OCE-66 | `morph-timeline.test.ts` (undo/redo) | histórico é delegado ao contrato original do motor |
-| 75 | OCE-66 | ver PR OCE-66 | `34-editor-timeline-m07.md` | proveniência e limite de validação com motor real documentados |
+| 72 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `morph-timeline.test.ts` (quadro 3) | corte persiste em ambas as partes na fronteira solicitada |
+| 73 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `TimelineMorph.test.tsx` (mover/snap) | movimento por snap compartilha o documento projetado |
+| 74 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `morph-timeline.test.ts` (undo/redo) | histórico é delegado ao contrato original do motor |
+| 75 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `34-editor-timeline-m07.md` | proveniência e limite de validação com motor real documentados |
 
 ### Rascunhos e histórico de revisões (histórias 76 a 84)
 
