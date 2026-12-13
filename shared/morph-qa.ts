@@ -71,6 +71,7 @@ export interface RelatorioQa {
   video: string;
   /** Hash da entrada: mesmo arquivo, DNA, preset e exemplos geram o mesmo relatório (idempotência). */
   hash: string;
+  contextoHash: string;
   /** Saída do passo anterior da esteira em que este relatório foi pedido; se mudar, o relatório deixa de valer. */
   entradaEsteira: string | null;
   criadoEm: string;

@@ -184,10 +184,10 @@ export class Producao {
 
   /** Hash da entrada de um passo: passo, executor, formato, DNA da etapa, saída do passo anterior, entrada pedida e blocos. */
   /** `skills`: o hash da fotografia das skills já tirada para esta execução (a mesma que vai no handoff); `undefined` tira uma agora. */
-  private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto, skills?: string | null): Promise<string> {
+  private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto, skills?: string | null, dnaHash?: string | null): Promise<string> {
     const preset = def.presetEtapa ? this.conexoes.resolver(v.canal_id, def.presetEtapa).preset : null;
     const skillsHash = skills === undefined ? await this.hashSkills(v.canal_id, v.video_id, def.id) : skills;
-    return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: await this.hashDna(v.canal_id, def.etapaMotor ?? def.id), ...(skillsHash ? { skills: skillsHash } : {}), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
+    return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: dnaHash === undefined ? await this.hashDna(v.canal_id, def.etapaMotor ?? def.id) : dnaHash, ...(skillsHash ? { skills: skillsHash } : {}), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
   }
 
   private blocosArmazenados(videoId: string, etapa: string): { id: string; entradaHash: string; estado: string }[] {
@@ -417,7 +417,7 @@ export class Producao {
       throw new ProducaoErro(status, (e as Error).message, (e as { codigo?: string }).codigo);
     }
     const ctx: Contexto = { extra: { qa: r.hash }, blocos: {} };
-    const hash = await this.entradaHash(v, def, anterior?.saidaHash ?? null, ctx);
+    const hash = await this.entradaHash(v, def, anterior?.saidaHash ?? null, ctx, undefined, r.contextoHash);
     this.db.prepare('INSERT INTO morph_prod_etapas (video_id, etapa, estado, entrada_hash, saida_hash, execucao_id, contexto, atualizado_em) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(video_id, etapa) DO UPDATE SET estado = excluded.estado, entrada_hash = excluded.entrada_hash, saida_hash = excluded.saida_hash, execucao_id = excluded.execucao_id, contexto = excluded.contexto, atualizado_em = excluded.atualizado_em')
       .run(v.video_id, def.id, 'executando', hash, null, r.criativo.execucaoId, JSON.stringify(ctx), new Date().toISOString());
     this.registrar(v.video_id, def.id, 'iniciou', modo, `QA ${r.id}`);

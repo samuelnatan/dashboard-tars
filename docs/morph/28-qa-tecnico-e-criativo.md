@@ -22,7 +22,7 @@ Contrato `morph-qa-relatorio` (schema 1). O relatório sempre traz as duas parte
 
 | Campo | Conteúdo |
 | --- | --- |
-| `id`, `canal`, `video`, `hash` | Identidade. O `hash` cobre o job, o arquivo (sha256), a versão, o hash e o conteúdo do DNA, o preset de QA, o hash do conteúdo de cada exemplo (não só o `learning_id`) e a saída do passo anterior |
+| `id`, `canal`, `video`, `hash` | Identidade. O `hash` cobre o job, o arquivo (sha256), a versão, o hash e o conteúdo do DNA, o preset de QA, o hash do conteúdo de cada exemplo (não só o `learning_id`) e a saída do passo anterior. `contextoHash` registra a assinatura da mesma leitura de DNA/exemplos usada no briefing e prende a entrada do passo `qa` a essa fotografia; se o contexto mudar durante o handoff, o passo fica desatualizado ao receber o parecer. |
 | `tecnico` | `estado` (aprovado, reprovado, nao_medido), `fonte` (job da Render Farm), `arquivo` (nome, sha256, bytes, duração, resolução, volume médio), `checks[]` e `problemas[]` |
 | `criativo` | `estado` (aprovado, reprovado, pendente, nao_executado), `execucaoId`, `modelo` (provedor, modelo, esforço e nível do preset efetivo), `skills[]`, `exemplos` (aprovados e negados), `dna` (versão, hash, origem), `dimensoes[]`, `parecer` |
 | `veredito`, `motivos[]` | `liberado`, `pendente` ou `bloqueado`, com o porquê |

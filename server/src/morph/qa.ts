@@ -142,13 +142,14 @@ export class Qa {
     const dna: DnaAtual | null = await this.dna.atual(a.canal).catch(() => null);
     const exemplos = await this.exemplos(pasta);
     const preset = this.conexoes.resolver(a.canal, 'qa');
-    const hash = sha({ v: 2, job: job.id, arquivo: job.saida?.sha256 ?? null, contexto: assinaturaDoContexto(dna, exemplos), preset: preset.preset, skills: skillsQaCriativo.map(s => s.id), entrada: a.entradaEsteira ?? null });
+    const contextoHash = assinaturaDoContexto(dna, exemplos);
+    const hash = sha({ v: 2, job: job.id, arquivo: job.saida?.sha256 ?? null, contexto: contextoHash, preset: preset.preset, skills: skillsQaCriativo.map(s => s.id), entrada: a.entradaEsteira ?? null });
     const existente = this.atual(a.video, hash);
     if (existente && !a.forcar) return existente;
 
     const id = randomUUID();
     const base: RelatorioQa = {
-      contract: 'morph-qa-relatorio', schema_version: 1, id, canal: a.canal, video: a.video, hash, entradaEsteira: a.entradaEsteira ?? null, criadoEm: new Date().toISOString(),
+      contract: 'morph-qa-relatorio', schema_version: 1, id, canal: a.canal, video: a.video, hash, contextoHash, entradaEsteira: a.entradaEsteira ?? null, criadoEm: new Date().toISOString(),
       tecnico,
       criativo: {
         estado: 'nao_executado', execucaoId: null,

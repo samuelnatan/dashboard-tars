@@ -301,6 +301,26 @@ test('editar o conteúdo de um exemplo com o mesmo learning_id deixa o relatóri
   assert.equal((await passo('qa')).situacao, 'executando');
 });
 
+test('change during QA handoff uses report snapshot and blocks master', async t => {
+  const VIDEO = 'ep-qa-race';
+  const { pedir, V, fake, arquivo, passo, brain, pasta, dimensoes } = await montar(t, VIDEO);
+  const arq = join(brain, '02-projetos', 'CANAIS', pasta, 'canal', 'APROVADOS', 'ap-01.json');
+  fake.aoRodar = async pedido => {
+    if (pedido.videoId !== VIDEO || pedido.etapa !== 'qa') return;
+    fake.aoRodar = null;
+    await writeFile(arq, JSON.stringify({ learning_id: 'ap-01', type: 'APROVADO', title: 'Changed during handoff', statement: 'Changed content during handoff.' }));
+  };
+  const jobId = arquivo(VIDEO);
+  const rodada = await pedir('POST', `${V}/etapas/qa/rodar`, { confirmado: true, jobId });
+  assert.equal(rodada.status, 200, JSON.stringify(rodada.corpo));
+  const rel = (await pedir('GET', `/api/morph/qa/videos/${VIDEO}/relatorios`)).corpo.relatorios[0];
+  assert.equal(rel.criativo.exemplos.aprovados.find((e: any) => e.id === 'ap-01').resumo, 'Abrir com uma pergunta curta funcionou.');
+  const parecer = await pedir('POST', `/api/morph/qa/relatorios/${rel.id}/parecer`, { execucaoId: rel.criativo.execucaoId, dimensoes: dimensoes(), parecer: 'Aprovado no snapshot capturado.' });
+  assert.equal(parecer.corpo.veredito, 'liberado');
+  assert.equal((await passo('qa')).situacao, 'desatualizada');
+  assert.equal((await passo('master')).situacao, 'bloqueada');
+});
+
 test('o veredito só é liberado com as duas partes aprovadas', async () => {
   const { calcularVeredito } = await import('../src/morph/qa.js');
   const tec = (estado: string) => ({ estado, fonte: null, arquivo: null, checks: [], problemas: estado === 'reprovado' ? ['x'] : [] }) as any;
