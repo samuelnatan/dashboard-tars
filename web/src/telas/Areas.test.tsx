@@ -82,6 +82,10 @@ it('renders Jardim Vertical detail with EP01, EP02 decision, skills and CTA link
 });
 
 it('opens the narrated MORPH script and runs its QA from the channel detail using current HTTP contracts', async () => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; } },
+  });
   const script = '# Episódio 1\n\n## B0 Gancho\n\nVocê já tentou regar?';
   const base = '/api/morph/roteiros/jardim-vertical-em-casa/ep001';
   const qa = {
