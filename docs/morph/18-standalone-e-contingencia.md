@@ -93,6 +93,8 @@ explícita porque consome cota da CLI.
 - **Limite real restante:** indisponibilidade/retorno do Orca foram simulados e `orca orchestration
   send` não foi chamado. Não foi criado dispatch/worker descartável porque o coordenador determinou
   não iniciar outro worker; nenhuma sessão ativa, bot ou Item de produção foi tocado.
+- **Item 146:** o vínculo do PR foi tentado, mas o Orca recusou a escrita porque este worker não é
+  o bot proprietário do Item; o vínculo fica pendente para o dono do Item.
 - **Próximo passo:** disponibilizar um dispatch Orca descartável explicitamente isolado e executar
   a prova do envio/reconciliação com IDs sintéticos, sem usar o Item 146 como alvo.
 
