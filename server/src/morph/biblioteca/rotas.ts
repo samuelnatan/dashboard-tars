@@ -41,7 +41,7 @@ export async function tratarBiblioteca(b: BibliotecaCriativa, a: Amostras, req: 
       if (!Array.isArray(corpo.estilos) || corpo.estilos.length < 1 || corpo.estilos.length > 18 || !corpo.estilos.every(x => typeof x === 'string')) {
         json(400, { erro: 'estilos deve conter entre 1 e 18 ids do catálogo.' }); return true;
       }
-      json(202, { amostras: a.gerar((corpo.estilos as string[]).map(id => b.obter(id))) }); return true;
+      json(202, { amostras: await a.gerar((corpo.estilos as string[]).map(id => b.obter(id))) }); return true;
     }
     if (req.method === 'POST' && p.length === 2 && p[0] === 'amostras' && p[1] === 'sincronizar') { json(200, a.sincronizar()); return true; }
     if (req.method === 'POST' && p.length === 2 && p[1] === 'visual') {

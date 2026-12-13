@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { MotorHttp } from './motor-http.js';
 import { ClienteFila, ExecutorRender, extrairQuadroComFfmpeg, medirComFfmpeg } from './executor.js';
 import { SupervisorMotor } from './supervisor.js';
+import { garantirCatalogoMotor } from './catalogo-motor.js';
 
 /**
  * Ponto de entrada do executor (roda no executor remoto, lançado por SSH pelo coordenador).
@@ -40,6 +41,7 @@ const executor = new ExecutorRender({
   dados: c.motor.dados, saida: c.saida,
   medir: arquivo => medirComFfmpeg(arquivo, c.ffprobe, c.ffmpeg),
   extrairQuadro: (video, destino, seg) => extrairQuadroComFfmpeg(video, destino, seg, c.ffmpeg),
+  garantirCatalogo: estilo => garantirCatalogoMotor(c.motor.cwd, c.motor.dados, [estilo]).problemas,
   ffmpeg: c.ffmpeg, encoderVertical: c.encoder_vertical,
   ociosoMs: (c.ocioso_s ?? 30) * 1000, pollMs: c.poll_ms,
   log: texto => console.log(new Date().toISOString().slice(11, 19), texto),

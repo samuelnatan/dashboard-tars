@@ -27,7 +27,11 @@ export interface Lancador {
   /** O executor está ao alcance? (SamPC ligado e com SSH). Sem resposta, os jobs esperam na fila. */
   disponivel(): Promise<{ ok: boolean; motivo?: string }>;
   lancar(base: { token: string; porta: number }): Promise<ProcessoExecutor>;
+  /** Os dados oficiais do catálogo de motion estão no root efetivo do executor (sincroniza o que falta, nunca sobrescreve)? */
+  verificarCatalogo?(estilos: readonly string[]): Promise<ResultadoVerificacaoCatalogo>;
 }
+
+export interface ResultadoVerificacaoCatalogo { ok: boolean; problemas: string[] }
 
 export interface OpcoesLancadorComando {
   nome: string;
@@ -42,6 +46,7 @@ export interface OpcoesLancadorComando {
   sondaTimeoutMs?: number;
   prepararTimeoutMs?: number;
   inicioTimeoutMs?: number;
+  verificarCatalogo?: (estilos: readonly string[]) => Promise<ResultadoVerificacaoCatalogo>;
 }
 
 /** Lança o executor como processo filho: local (emergência, testes) ou por SSH (SamPC). Sem processo residente: o filho sai quando a fila esvazia. */
@@ -73,6 +78,10 @@ export class LancadorComando implements Lancador {
           codigo === 0 ? { ok: true } : { ok: false, motivo: `${this.nome} indisponível (código ${codigo})${erro ? `: ${erro.trim().split(/\r?\n/).at(-1)}` : ''}` });
       });
     });
+  }
+
+  async verificarCatalogo(estilos: readonly string[]): Promise<ResultadoVerificacaoCatalogo> {
+    return this.o.verificarCatalogo ? this.o.verificarCatalogo(estilos) : { ok: true, problemas: [] };
   }
 
   async lancar(base: { token: string; porta: number }): Promise<ProcessoExecutor> {
@@ -120,7 +129,7 @@ export class LancadorComando implements Lancador {
 /** Código compilado que o executor precisa no SamPC (relativo a `dist/`). Um teste confere que o fecho dos imports cabe aqui. */
 export const ARQUIVOS_EXECUTOR = [
   'server/src/morph/executor-main.js', 'server/src/morph/executor.js', 'server/src/morph/validacao.js', 'server/src/morph/vertical.js', 'server/src/morph/motor-http.js',
-  'server/src/morph/porta.js', 'server/src/morph/supervisor.js', 'shared/morph.js',
+  'server/src/morph/porta.js', 'server/src/morph/supervisor.js', 'server/src/morph/catalogo-motor.js', 'server/src/morph/catalogo-cli.js', 'shared/morph.js',
 ] as const;
 
 export interface OpcoesSsh {
@@ -135,6 +144,26 @@ export interface OpcoesSsh {
   saida: string;
   ocioso_s?: number;
   prepararTimeoutMs?: number;
+  verificarTimeoutMs?: number;
+}
+
+/** Roda um comando com prazo finito: no estouro encerra (SIGTERM, depois SIGKILL) e devolve `expirou`. */
+function rodarLimitado(exe: string, args: string[], timeoutMs: number): Promise<{ codigo: number | null; saida: string; erro: string; expirou: boolean }> {
+  return new Promise(resolve => {
+    const filho = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let saida = '', erro = '', expirou = false, feito = false;
+    let forcar: NodeJS.Timeout | undefined;
+    const fim = (codigo: number | null, extra = '') => {
+      if (feito) return;
+      feito = true; clearTimeout(prazo); if (forcar) clearTimeout(forcar);
+      resolve({ codigo, saida, erro: erro + extra, expirou });
+    };
+    filho.stdout?.on('data', d => { saida = (saida + d).slice(-20_000); });
+    filho.stderr?.on('data', d => { erro = (erro + d).slice(-2000); });
+    const prazo = setTimeout(() => { expirou = true; filho.kill(); forcar = setTimeout(() => filho.kill('SIGKILL'), 2000); }, timeoutMs);
+    filho.once('error', e => fim(null, e.message));
+    filho.once('close', c => fim(c));
+  });
 }
 
 /**
@@ -163,8 +192,24 @@ export function lancadorSsh(o: OpcoesSsh, raizDist = join(dirname(fileURLToPath(
       }
     } finally { rmSync(area, { recursive: true, force: true }); }
   };
+  /** Confere (e completa, sem sobrescrever) os pacotes oficiais no root de dados do executor, antes de aceitar amostras. */
+  const verificarCatalogo = async (estilos: readonly string[]): Promise<ResultadoVerificacaoCatalogo> => {
+    if (!estilos.every(e => /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(e))) return { ok: false, problemas: ['Id de estilo inválido.'] };
+    await preparar(); // o conferidor viaja com o executor (mesmo scp limitado)
+    const cli = `${o.pastaExecutor}\\server\\src\\morph\\catalogo-cli.js`;
+    const comando = `node "${cli}" "${o.motor.cwd}" "${o.motor.dados}" ${estilos.join(' ')}`;
+    const r = await rodarLimitado('ssh', [...opcoes, o.alvo, comando], o.verificarTimeoutMs ?? 60_000);
+    if (r.expirou) throw new Error(`Conferência do catálogo em ${o.alvo} excedeu o prazo.`);
+    const linha = r.saida.trim().split(/\r?\n/).at(-1) ?? '';
+    try {
+      const j = JSON.parse(linha) as { ok?: unknown; problemas?: unknown };
+      if (typeof j.ok === 'boolean' && Array.isArray(j.problemas)) return { ok: j.ok && r.codigo === 0, problemas: j.problemas.map(String).slice(0, 20) };
+    } catch { /* resposta fora do contrato */ }
+    throw new Error(`Conferência do catálogo em ${o.alvo} não respondeu: ${(r.erro || linha || `código ${r.codigo}`).trim().split(/\r?\n/).at(-1)}`.slice(0, 300));
+  };
   return new LancadorComando({
     nome: o.alvo,
+    verificarCatalogo,
     inicioTimeoutMs: 45_000,
     sonda: ['ssh', ...opcoes, o.alvo, 'exit'],
     preparar,
@@ -200,6 +245,11 @@ export class Despachante {
   }
 
   estado(): EstadoDespachante { return { ...this._estado }; }
+
+  /** Pergunta ao executor se o catálogo de motion está completo no root efetivo. Falha de alcance é erro (nada é presumido). */
+  verificarCatalogo(estilos: readonly string[]): Promise<ResultadoVerificacaoCatalogo> {
+    return this.lancador.verificarCatalogo ? this.lancador.verificarCatalogo(estilos) : Promise.resolve({ ok: true, problemas: [] });
+  }
 
   iniciar(): void {
     if (this.temporizador) return;

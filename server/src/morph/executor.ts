@@ -163,6 +163,8 @@ export interface OpcoesExecutor {
   medir: (arquivo: string) => Promise<Medidas>;
   /** Extrai um quadro de um vídeo para uma imagem nova (amostra estática). */
   extrairQuadro?: (video: string, destino: string, segundos: number) => Promise<void>;
+  /** Confere (e completa, sem sobrescrever) os pacotes oficiais no root de dados antes de a amostra subir o motor. Devolve as pendências. */
+  garantirCatalogo?: (estilo: string) => string[];
   /** FFmpeg do perfil 9:16 (padrão: `ffmpeg` do PATH) e o encoder de vídeo (padrão `libx264`; `h264_nvenc` onde houver GPU). */
   ffmpeg?: string;
   encoderVertical?: string;
@@ -395,6 +397,8 @@ export class ExecutorRender {
     if (!SEGMENTO.test(estilo)) throw new Definitivo('entradas.estilo inválido.');
     if (tipo !== 'animada' && tipo !== 'estatica') throw new Definitivo('entradas.tipo deve ser animada ou estatica.');
     if (tipo === 'estatica' && !this.o.extrairQuadro) throw new Definitivo('Este executor não sabe extrair quadros.');
+    const faltas = this.o.garantirCatalogo?.(estilo) ?? [];
+    if (faltas.length) throw new Definitivo(`Catálogo de motion ausente no root de dados do executor: ${faltas.join(' ')}`.slice(0, 400));
     await mkdir(this.o.saida, { recursive: true });
     const curto = job.id.slice(0, 8);
     const parcial = join(this.o.saida, `.amostra-${curto}-t${cerca}.parcial`);

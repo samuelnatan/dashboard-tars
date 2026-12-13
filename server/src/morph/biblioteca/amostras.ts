@@ -8,6 +8,8 @@ export interface FarmaDeAmostras {
   enfileirar(etapa: string, entradas: Record<string, unknown>): { job: JobRender; reaproveitado: boolean };
   listar(limite?: number): JobRender[];
   recebido(jobId: string): RecebidoRender | null;
+  /** Os dados oficiais do catálogo existem no root efetivo do executor? Ausente = o ambiente não precisa dessa conferência. */
+  conferirCatalogo?(estilos: readonly string[]): Promise<{ ok: boolean; problemas: string[] }>;
 }
 
 export type TipoAmostra = 'animada' | 'estatica';
@@ -88,18 +90,22 @@ export class Amostras {
   }
 
   /** Enfileira as duas amostras (animada e estática) de cada estilo de pacote disponível. Idempotente: repetir devolve os mesmos jobs. */
-  gerar(entradas: EntradaBiblioteca[]): { estilo: string; jobs: { tipo: TipoAmostra; jobId: string; estado: string; reaproveitado: boolean }[] }[] {
+  async gerar(entradas: EntradaBiblioteca[]): Promise<{ estilo: string; jobs: { tipo: TipoAmostra; jobId: string; estado: string; reaproveitado: boolean }[] }[]> {
     const farm = this.farmaOu();
     for (const e of entradas) {
       if (e.tipo !== 'estilo' || e.formato !== 'pacote-motion') throw new ErroAmostras(422, `${e.id} n\u00e3o \u00e9 um pacote de motion do motor.`);
       if (e.disponibilidade !== 'disponivel') throw new ErroAmostras(409, `${e.id} est\u00e1 indispon\u00edvel (travado pela vers\u00e3o paga): n\u00e3o \u00e9 renderizado.`);
       if (e.estado === 'falhou' || e.estado === 'incompativel') throw new ErroAmostras(409, `${e.id} est\u00e1 ${e.estado} na confer\u00eancia estrutural: nada a renderizar.`);
     }
+    // Fail-fast: sem os pacotes e o catálogo no root efetivo do executor, nenhum job é aceito (OCE-64).
+    if (farm.conferirCatalogo) {
+      let c: { ok: boolean; problemas: string[] };
+      try { c = await farm.conferirCatalogo(entradas.map(e => pacoteDoId(e.id))); }
+      catch (erro) { throw new ErroAmostras(503, `Não foi possível conferir o catálogo no executor; nenhum job foi enfileirado: ${(erro as Error).message}`.slice(0, 400)); }
+      if (!c.ok) throw new ErroAmostras(409, `Catálogo de motion ausente ou incompleto no executor; nenhum job foi enfileirado: ${c.problemas.join(' ')}`.slice(0, 600));
+    }
     const saida = [];
     for (const e of entradas) {
-      if (e.tipo !== 'estilo' || e.formato !== 'pacote-motion') throw new ErroAmostras(422, `${e.id} não é um pacote de motion do motor.`);
-      if (e.disponibilidade !== 'disponivel') throw new ErroAmostras(409, `${e.id} está indisponível (travado pela versão paga): não é renderizado.`);
-      if (e.estado === 'falhou' || e.estado === 'incompativel') throw new ErroAmostras(409, `${e.id} está ${e.estado} na conferência estrutural: nada a renderizar.`);
       const jobs = tiposAmostra.map(tipo => {
         const r = farm.enfileirar('amostra', { estilo: pacoteDoId(e.id), tipo, sem_audio: true, duracao_min_s: 2 });
         return { tipo, jobId: r.job.id, estado: r.job.estado, reaproveitado: r.reaproveitado };

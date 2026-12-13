@@ -128,6 +128,7 @@ export const amostrasBiblioteca = new Amostras(db, () => render.modo !== 'ssh' ?
   enfileirar: (etapa, entradas) => render.fila.enfileirar(etapa, entradas),
   listar: limite => render.fila.listar(limite),
   recebido: jobId => render.recebedor?.obter(jobId) ?? null,
+  conferirCatalogo: estilos => render.despachante?.verificarCatalogo(estilos) ?? Promise.resolve({ ok: true, problemas: [] }),
 }));
 export const qa = new Qa(db, canais, brainCanais, dna, execucao, conexoes, memoria, render.fila);
 producao.definirQa(qa);

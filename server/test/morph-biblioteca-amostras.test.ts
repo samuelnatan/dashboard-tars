@@ -9,7 +9,7 @@ import { catalogarPacotes } from '../src/morph/biblioteca/pacotes-motion.js';
 
 const motor = resolve('engine', 'motor-morph');
 
-test('estado funcional exige dois renders recebidos, ffprobe válido e QA visual preso aos hashes', () => {
+test('estado funcional exige dois renders recebidos, ffprobe válido e QA visual preso aos hashes', async () => {
   const db = new DatabaseSync(':memory:');
   const biblioteca = new BibliotecaCriativa(db, { raizMotor: motor });
   const estilo = biblioteca.obter('estilo:code2mp4.brutalist');
@@ -31,7 +31,7 @@ test('estado funcional exige dois renders recebidos, ffprobe válido e QA visual
     recebido: id => recebidos.get(id) ?? null,
   };
   const amostras = new Amostras(db, () => farm, () => '2026-12-13T00:00:00.000Z');
-  const enfileiradas = amostras.gerar([estilo]);
+  const enfileiradas = await amostras.gerar([estilo]);
   assert.equal(enfileiradas[0]!.jobs.length, 2);
   assert.equal(amostras.situacao(estilo.id).funcional, false);
 
