@@ -1,0 +1,413 @@
+/* ---------- MORPH Studio · Voz e narração (OCE-59) ---------- */
+.morph-tela[data-secao='voz'] {
+  max-width: 1120px;
+}
+
+.morph-voz {
+  display: grid;
+  gap: var(--e-5);
+  min-width: 0;
+}
+
+.morph-voz-topo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+}
+
+.morph-voz-regra {
+  color: var(--tinta-2);
+  font-size: var(--t-sm);
+}
+
+.morph-voz-provedores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: var(--e-3);
+}
+
+.morph-voz-provedor {
+  display: grid;
+  gap: var(--e-2);
+  align-content: start;
+  padding: var(--e-4);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-md);
+  min-width: 0;
+}
+
+.morph-voz-provedor[data-destaque='true'] {
+  border-color: var(--borda-forte);
+}
+
+.morph-voz-provedor-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+}
+
+.morph-voz-provedor-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  font-weight: 600;
+  font-size: var(--t-md);
+}
+
+.morph-voz-provedor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  align-items: center;
+}
+
+.morph-voz-provedor-obs {
+  color: var(--tinta-3);
+  font-size: var(--t-xs);
+  line-height: 1.45;
+}
+
+.morph-voz-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie-3);
+  color: var(--tinta-2);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.morph-voz-selo[data-estado='ok'] {
+  border-color: var(--acento-trilho);
+  background: var(--acento-suave);
+  color: var(--acento-texto);
+}
+
+.morph-voz-selo[data-estado='pendente'] {
+  border-color: oklch(0.84 0.14 80 / 0.35);
+  background: var(--alerta-suave);
+  color: var(--alerta);
+}
+
+.morph-voz-selo[data-estado='erro'] {
+  border-color: oklch(0.7 0.17 25 / 0.35);
+  background: var(--perigo-suave);
+  color: var(--perigo);
+}
+
+.morph-voz-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  gap: var(--e-5);
+  align-items: start;
+}
+
+.morph-voz-coluna {
+  display: grid;
+  gap: var(--e-5);
+  min-width: 0;
+}
+
+.morph-voz-cartao {
+  display: grid;
+  gap: var(--e-4);
+  min-width: 0;
+}
+
+.morph-voz-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+
+.morph-voz-aba {
+  min-height: 36px;
+  padding: 0 var(--e-4);
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie-3);
+  color: var(--tinta-2);
+  font-weight: 600;
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.morph-voz-aba:hover {
+  background: var(--superficie-4);
+  color: var(--tinta);
+}
+
+.morph-voz-aba[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+  color: var(--acento-texto);
+}
+
+.morph-voz-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px auto;
+  gap: var(--e-2);
+  align-items: end;
+}
+
+.morph-voz-campo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.morph-voz-campo label,
+.morph-voz-rotulo {
+  color: var(--tinta-2);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
+.morph-voz-ajuda {
+  color: var(--tinta-3);
+  font-size: var(--t-xs);
+}
+
+.morph-voz-campo input,
+.morph-voz-campo select,
+.morph-voz-campo textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: var(--raio-sm);
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie-3);
+  color: var(--tinta);
+  font: inherit;
+}
+
+.morph-voz-campo textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.morph-voz-campo input:focus-visible,
+.morph-voz-campo select:focus-visible,
+.morph-voz-campo textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--anel-foco);
+}
+
+.morph-voz-lista {
+  display: grid;
+  gap: var(--e-2);
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.morph-voz-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  padding: var(--e-3);
+  border-radius: var(--raio-md);
+  border: 1px solid var(--borda);
+  background: var(--superficie-3);
+  min-width: 0;
+}
+
+.morph-voz-item[data-selecionada='true'] {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.morph-voz-item-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.morph-voz-item-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.morph-voz-codigo {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--t-xs);
+  color: var(--tinta-3);
+  overflow-wrap: anywhere;
+}
+
+.morph-voz-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-2);
+  padding: var(--e-3);
+  border-radius: var(--raio-md);
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie-3);
+  color: var(--tinta-2);
+  font-size: var(--t-sm);
+}
+
+.morph-voz-aviso svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.morph-voz-aviso[data-tom='alerta'] {
+  border-color: oklch(0.84 0.14 80 / 0.35);
+  background: var(--alerta-suave);
+  color: var(--tinta);
+}
+
+.morph-voz-aviso[data-tom='alerta'] svg {
+  color: var(--alerta);
+}
+
+.morph-voz-aviso[data-tom='erro'] {
+  border-color: oklch(0.7 0.17 25 / 0.35);
+  background: var(--perigo-suave);
+  color: var(--tinta);
+}
+
+.morph-voz-aviso[data-tom='erro'] svg {
+  color: var(--perigo);
+}
+
+.morph-voz-aviso[data-tom='ok'] {
+  border-color: var(--acento-trilho);
+  background: var(--acento-suave);
+  color: var(--tinta);
+}
+
+.morph-voz-aviso[data-tom='ok'] svg {
+  color: var(--acento-texto);
+}
+
+.morph-voz-acoes-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+}
+
+.morph-voz-player {
+  display: grid;
+  gap: var(--e-3);
+  padding: var(--e-4);
+  border-radius: var(--raio-md);
+  border: 1px solid var(--acento-trilho);
+  background: var(--superficie-3);
+}
+
+.morph-voz-player audio {
+  width: 100%;
+  min-height: 40px;
+}
+
+.morph-voz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  font-size: var(--t-xs);
+  color: var(--tinta-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.morph-voz-canais-atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+
+.morph-voz-canal-busca {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--e-2);
+  align-items: end;
+}
+
+.morph-voz-oficial {
+  display: grid;
+  gap: var(--e-2);
+  padding: var(--e-4);
+  border-radius: var(--raio-md);
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie-3);
+  min-width: 0;
+}
+
+.morph-voz-oficial-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+}
+
+.morph-voz-ajustes-grade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--e-3);
+}
+
+.morph-voz-historico {
+  display: grid;
+  gap: var(--e-2);
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.morph-voz-historico-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+  padding: var(--e-3);
+  border-radius: var(--raio-sm);
+  border: 1px solid var(--borda);
+  background: var(--superficie-3);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.morph-voz-historico-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.morph-voz-locucao-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-3);
+}
+
+@media (max-width: 960px) {
+  .morph-voz-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .morph-voz-filtros,
+  .morph-voz-canal-busca,
+  .morph-voz-ajustes-grade,
+  .morph-voz-locucao-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
