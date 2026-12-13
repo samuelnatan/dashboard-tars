@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { RelatorioArquivo } from '../../../shared/morph.js';
+import { ALTURA_VERTICAL, DURACAO_MAX_VERTICAL_S, LARGURA_VERTICAL, ehVertical } from './vertical.js';
 
 // Parte pura (sem SQLite): o executor no SamPC usa a mesma política antes de pedir o arquivo.
 const CODECS_VIDEO = new Set(['h264', 'hevc', 'av1', 'vp9', 'prores']);
@@ -40,6 +41,11 @@ export function problemasDoRelatorio(r: RelatorioArquivo, entradas: Record<strin
   }
   const streams = Array.isArray(r.streams) ? r.streams : [];
   const videos = streams.filter(s => s?.tipo === 'video');
+  if (ehVertical(entradas)) {
+    // Perfil 9:16: resolução exata e duração curta; é o que impede um 16:9 de passar por vertical.
+    if (!videos.some(s => s.largura === LARGURA_VERTICAL && s.altura === ALTURA_VERTICAL)) p.push(`resolução fora do perfil 9:16 (${LARGURA_VERTICAL}x${ALTURA_VERTICAL})`);
+    if (Number.isFinite(r.duracao_s) && r.duracao_s > DURACAO_MAX_VERTICAL_S + 1) p.push(`duração ${r.duracao_s} s acima do máximo do perfil 9:16`);
+  }
   const audios = streams.filter(s => s?.tipo === 'audio');
   if (!videos.length) p.push('sem stream de vídeo');
   else if (!videos.some(s => CODECS_VIDEO.has(String(s.codec)) && (s.largura ?? 0) > 0 && (s.altura ?? 0) > 0)) p.push('codec ou dimensões de vídeo não aceitos');

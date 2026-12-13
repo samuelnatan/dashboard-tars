@@ -273,8 +273,16 @@ Estado inicial: todas as histórias têm pelo menos uma issue (126 de 126). As c
 
 | História | Issues | PR | Teste | Evidência |
 | --- | --- | --- | --- | --- |
-| 106 | OCE-70 | — | — | — |
-| 107 | OCE-70 | — | — | — |
+| 106 | OCE-70 | OCE-70 (este PR) | `server/test/render-vertical.test.ts` | [31-validacao-vertical-9x16.md](31-validacao-vertical-9x16.md): job `3c74c3ea` no SamPC recebido no Samnote (`ba71fc4f…`, `1080x1920`, `15,0 s`), sem chamar o motor pago |
+| 107 | OCE-70 | OCE-70 (este PR) | `server/test/render-vertical.test.ts` | Lista de capacidades verticais pendentes e limitações reais em [31-validacao-vertical-9x16.md](31-validacao-vertical-9x16.md) e [04-matriz-funcionalidades.md §7](04-matriz-funcionalidades.md#7-pendências-de-916-história-107) |
+
+Capacidades verticais pendentes (história 107, todas sem contornar travas da versão paga):
+
+1. Criação de projeto nativo 9:16 fora do motor importado (`projeto.py` segue recusando `9:16`).
+2. Cenas de motion em HTML em `1080x1920` e estilos compatíveis na Creative Library (pacotes atuais são `16:9`).
+3. Enquadramento inteligente (crop/pan por assunto) e posicionamento de legendas em *safe areas* verticais (hoje o reframe FFmpeg usa escala inteira 16:9 sobre fundo desfocado, mantendo legendas queimadas da fonte).
+4. Aceleração por GPU no perfil vertical em produção (`h264_nvenc` configurável via `encoder_vertical`, validado neste ciclo com `libx264`).
+5. Prévia `480x854` com narração e cortes/recorte de pessoas (fora da 1.0).
 
 ### Channel Intelligence (histórias 108 a 112)
 

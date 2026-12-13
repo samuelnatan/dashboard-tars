@@ -23,3 +23,4 @@ modelos neste repositório.
 | [27-review-center-esteira.md](27-review-center-esteira.md) | Review Center na esteira, parte servidor: entrada pela esteira, links exatos, prévia 480p, feedback preso ao hash (OCE-71) |
 | [28-qa-tecnico-e-criativo.md](28-qa-tecnico-e-criativo.md) | QA técnico e QA criativo separados: relatório com duas partes, veredito e integração à esteira (OCE-73) |
 | [29-engenharia-de-roteiro.md](29-engenharia-de-roteiro.md) | Engenharia de roteiro: skills do TARS-BRAIN por referência no passo de roteiro, QA criativo e leitura no Document Reader (OCE-61) |
+| [31-validacao-vertical-9x16.md](31-validacao-vertical-9x16.md) | Validação técnica curta em 9:16 com FFmpeg na Render Farm, sem contornar travas pagas, e capacidades verticais pendentes (OCE-70) |
