@@ -71,6 +71,10 @@ contingência, reconciliação e executor antigo; o contrato da volta do Orca ta
 `AdaptadorOrca` real com uma CLI injetada e sintética), `morph-standalone-http.test.ts` (rotas) e
 `morph-standalone-real.test.ts` (as CLIs instaladas no PC, só detecção: sem login e sem gasto).
 
+O runner manual `node scripts/morph-standalone-real-contingencia.mjs --confirm-real-cli` faz uma
+execução Codex real e isolada em pasta temporária, usando a assinatura existente; exige confirmação
+explícita porque consome cota da CLI.
+
 ## Checkpoint OCE-54 — continuação após PR #50
 
 - **Implementado:** a lógica de contingência, fencing e reconciliação permanece no código integrado
@@ -81,16 +85,20 @@ contingência, reconciliação e executor antigo; o contrato da volta do Orca ta
   perda da resposta depois do aceite sintético, retorno do Orca e retry. Verifica token de lease,
   Item e agente sintéticos, chave estável e instrução para não executar a etapa novamente. O stub
   nunca chama `orca orchestration send` e sua deduplicação representa o contrato esperado do receptor.
-- **Execução real:** não comprovada nesta continuação. Não foi criado dispatch/worker descartável nem
-  enviada mensagem a bot; a sessão ativa não foi tocada. O coordenador determinou não criar outro
-  worker e não havia alvo de teste Orca isolado. Também não foi chamada uma CLI de modelo, pois não
-  havia caminho local de custo zero verificável para executar a instrução reversível.
-- **Próximo passo:** disponibilizar um dispatch Orca descartável explicitamente isolado e uma CLI
-  oficial com execução local sem API paga; então rodar a prova real com IDs sintéticos e anexar os
-  recibos sem usar o Item 146 como alvo da reconciliação.
+- **Execução real parcial:** `node scripts/morph-standalone-real-contingencia.mjs --confirm-real-cli`
+  executou Codex `0.173.0` autenticado com assinatura existente, em SQLite em memória e pasta
+  temporária. Para o vídeo sintético `synthetic-oce54-2203af6e-8d4a-4d65-9ee2-9ef914587227`, a
+  contingência concluiu com executor `codex`, lease token `2` e saída
+  `VALIDADO_FALLBACK_LOCAL_OCE54`; a reconciliação fake retornou `1/0` e a repetição `0/0`.
+- **Limite real restante:** indisponibilidade/retorno do Orca foram simulados e `orca orchestration
+  send` não foi chamado. Não foi criado dispatch/worker descartável porque o coordenador determinou
+  não iniciar outro worker; nenhuma sessão ativa, bot ou Item de produção foi tocado.
+- **Próximo passo:** disponibilizar um dispatch Orca descartável explicitamente isolado e executar
+  a prova do envio/reconciliação com IDs sintéticos, sem usar o Item 146 como alvo.
 
 ## Não validado
 
-Uma etapa executada de verdade por CLI autenticada (consome assinatura): depende da autorização do
-Samuel. O efeito de `orchestration send` do servidor para o agente central segue sem prova real; a
-chave idempotente foi validada só no contrato automatizado com destinatário sintético.
+O fallback por Codex autenticado foi executado com um prompt sintético reversível e assinatura
+existente. O envio real de `orchestration send` para reconciliar ao voltar o Orca segue sem prova;
+a indisponibilidade/retorno e a deduplicação do receptor ainda estão cobertos por simulações e
+contrato automatizado com destinatário sintético.
