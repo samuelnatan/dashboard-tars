@@ -15,7 +15,7 @@ export function instalar(rot) {
   let campos = null;
   const tr = s => {
     if (typeof s !== "string" || !s.trim()) return s;
-    campos ??= new Set(textos((g.MOTOR MORPH || {}).campos).map(x => x.trim().toLowerCase()));
+    campos ??= new Set(textos((g.MOTOR_MORPH || {}).campos).map(x => x.trim().toLowerCase()));
     if (campos.has(s.trim().toLowerCase())) return s;  // veio do roteiro: já está no idioma do vídeo
     for (const [re, v] of regras) {
       const m = re.exec(s);

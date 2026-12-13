@@ -44,6 +44,7 @@ const executor = new ExecutorRender({
   log: texto => console.log(new Date().toISOString().slice(11, 19), texto),
 });
 for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sinal, () => executor.parar());
+console.log(`EXECUTOR-READY ${c.nome}`);
 try {
   const feitos = await executor.rodar();
   console.log(`Executor ${c.nome} encerrado: ${feitos} job(s) processado(s).`);

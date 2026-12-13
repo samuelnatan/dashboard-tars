@@ -48,23 +48,26 @@ export class ClienteFila {
 
 export interface Medidas { duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null }
 
-function executar(exe: string, args: string[], timeoutMs = 120_000): Promise<{ codigo: number | null; saida: string; erro: string }> {
+function executar(exe: string, args: string[], timeoutMs = 120_000): Promise<{ codigo: number | null; saida: string; erro: string; expirou: boolean }> {
   return new Promise((resolve, reject) => {
     const filho = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let saida = '';
     let erro = '';
-    filho.stdout.on('data', d => { saida += d; });
+    let expirou = false;
+    let prazoForcado: NodeJS.Timeout | undefined;
+    filho.stdout.on('data', d => { saida = (saida + d).slice(-2_000_000); });
     filho.stderr.on('data', d => { erro = (erro + d).slice(-20_000); });
-    const prazo = setTimeout(() => filho.kill(), timeoutMs);
-    filho.once('error', e => { clearTimeout(prazo); reject(e); });
-    filho.once('exit', codigo => { clearTimeout(prazo); resolve({ codigo, saida, erro }); });
+    const prazo = setTimeout(() => { expirou = true; filho.kill(); prazoForcado = setTimeout(() => filho.kill('SIGKILL'), 2000); }, timeoutMs);
+    const limpar = () => { clearTimeout(prazo); if (prazoForcado) clearTimeout(prazoForcado); };
+    filho.once('error', e => { limpar(); reject(e); });
+    filho.once('close', codigo => { limpar(); resolve({ codigo, saida, erro, expirou }); });
   });
 }
 
 /** Mede o arquivo com FFprobe (duração, streams, codecs) e FFmpeg `volumedetect` (áudio audível). */
 export async function medirComFfmpeg(arquivo: string, ffprobe = 'ffprobe', ffmpeg = 'ffmpeg'): Promise<Medidas> {
   const p = await executar(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', arquivo]);
-  if (p.codigo !== 0) throw new Error(`FFprobe não leu o arquivo: ${p.erro.trim().split(/\r?\n/).at(-1) ?? p.codigo}`);
+  if (p.expirou || p.codigo !== 0) throw new Error(`FFprobe ${p.expirou ? 'excedeu o prazo e foi encerrado' : 'não leu o arquivo'}: ${p.erro.trim().split(/\r?\n/).at(-1) ?? p.codigo}`);
   const j = JSON.parse(p.saida) as { format?: { duration?: string }; streams?: Record<string, unknown>[] };
   const streams: StreamRelatorio[] = [];
   for (const s of j.streams ?? []) {
@@ -82,6 +85,7 @@ export async function medirComFfmpeg(arquivo: string, ffprobe = 'ffprobe', ffmpe
   let volume: number | null = null;
   if (streams.some(s => s.tipo === 'audio')) {
     const v = await executar(ffmpeg, ['-hide_banner', '-nostats', '-i', arquivo, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], 600_000);
+    if (v.expirou || v.codigo !== 0) throw new Error(`FFmpeg volumedetect ${v.expirou ? 'excedeu o prazo e foi encerrado' : 'falhou'}: ${v.erro.trim().split(/\r?\n/).at(-1) ?? v.codigo}`);
     const m = /mean_volume:\s*(-?[\d.]+|-inf)\s*dB/.exec(v.erro);
     volume = m ? (m[1] === '-inf' ? -200 : Number(m[1])) : null;
   }
@@ -91,7 +95,7 @@ export async function medirComFfmpeg(arquivo: string, ffprobe = 'ffprobe', ffmpe
 /** Extrai um quadro do vídeo para uma imagem nova (`-n`: nunca sobrescreve). */
 export async function extrairQuadroComFfmpeg(video: string, destino: string, segundos: number, ffmpeg = 'ffmpeg'): Promise<void> {
   const r = await executar(ffmpeg, ['-hide_banner', '-nostats', '-n', '-ss', String(segundos), '-i', video, '-frames:v', '1', destino], 120_000);
-  if (r.codigo !== 0) throw new Error(`FFmpeg não extraiu o quadro: ${r.erro.trim().split(/\r?\n/).at(-1) ?? r.codigo}`);
+  if (r.expirou || r.codigo !== 0) throw new Error(`FFmpeg ${r.expirou ? 'excedeu o prazo e foi encerrado' : 'não extraiu o quadro'}: ${r.erro.trim().split(/\r?\n/).at(-1) ?? r.codigo}`);
 }
 
 async function sha256(arquivo: string): Promise<string> {

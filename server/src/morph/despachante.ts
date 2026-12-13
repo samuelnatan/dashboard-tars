@@ -40,6 +40,8 @@ export interface OpcoesLancadorComando {
   config: (base: { token: string; porta: number }) => ConfigExecutor;
   env?: NodeJS.ProcessEnv;
   sondaTimeoutMs?: number;
+  prepararTimeoutMs?: number;
+  inicioTimeoutMs?: number;
 }
 
 /** Lança o executor como processo filho: local (emergência, testes) ou por SSH (SamPC). Sem processo residente: o filho sai quando a fila esvazia. */
@@ -53,12 +55,22 @@ export class LancadorComando implements Lancador {
     return new Promise(resolve => {
       const filho = spawn(exe!, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let erro = '';
-      filho.stderr?.on('data', d => { erro = (erro + String(d)).slice(-300); });
-      const prazo = setTimeout(() => { filho.kill(); resolve({ ok: false, motivo: 'sem resposta no prazo' }); }, this.o.sondaTimeoutMs ?? 12_000);
-      filho.once('error', e => { clearTimeout(prazo); resolve({ ok: false, motivo: e.message }); });
-      filho.once('exit', codigo => {
+      let expirou = false;
+      let resolvido = false;
+      let forcar: NodeJS.Timeout | undefined;
+      const terminar = (resultado: { ok: boolean; motivo?: string }) => {
+        if (resolvido) return;
+        resolvido = true;
         clearTimeout(prazo);
-        resolve(codigo === 0 ? { ok: true } : { ok: false, motivo: `${this.nome} indisponível (código ${codigo})${erro ? `: ${erro.trim().split(/\r?\n/).at(-1)}` : ''}` });
+        if (forcar) clearTimeout(forcar);
+        resolve(resultado);
+      };
+      filho.stderr?.on('data', d => { erro = (erro + String(d)).slice(-300); });
+      const prazo = setTimeout(() => { expirou = true; filho.kill(); forcar = setTimeout(() => filho.kill('SIGKILL'), 2000); }, this.o.sondaTimeoutMs ?? 12_000);
+      filho.once('error', e => terminar({ ok: false, motivo: e.message }));
+      filho.once('close', codigo => {
+        terminar(expirou ? { ok: false, motivo: 'sem resposta no prazo' } :
+          codigo === 0 ? { ok: true } : { ok: false, motivo: `${this.nome} indisponível (código ${codigo})${erro ? `: ${erro.trim().split(/\r?\n/).at(-1)}` : ''}` });
       });
     });
   }
@@ -69,15 +81,39 @@ export class LancadorComando implements Lancador {
     const filho = spawn(exe!, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, ...this.o.env } });
     let saida = '';
     const guardar = (d: Buffer) => { saida = (saida + d.toString('utf8')).slice(-2000); };
-    filho.stdout?.on('data', guardar);
-    filho.stderr?.on('data', guardar);
     filho.stdin?.on('error', () => undefined);
     filho.stdin?.end(JSON.stringify(this.o.config(base)) + '\n');
     const encerrado = new Promise<{ codigo: number | null; saida: string }>(resolve => {
-      filho.once('error', e => resolve({ codigo: null, saida: e.message }));
-      filho.once('exit', codigo => resolve({ codigo, saida }));
+      let pronto = false;
+      let prazo: NodeJS.Timeout | undefined;
+      let prazoForcado: NodeJS.Timeout | undefined;
+      const limpar = () => { if (prazo) clearTimeout(prazo); if (prazoForcado) clearTimeout(prazoForcado); };
+      const iniciarPrazo = () => {
+        const limite = this.o.inicioTimeoutMs ?? 45_000;
+        prazo = setTimeout(() => {
+          saida = `${saida}\nExecutor não iniciou em ${limite} ms; processo encerrado.`.slice(-2000);
+          filho.kill();
+          prazoForcado = setTimeout(() => filho.kill('SIGKILL'), 2000);
+        }, limite);
+      };
+      filho.once('spawn', iniciarPrazo);
+      let marcador = '';
+      filho.stdout?.on('data', d => {
+        guardar(d);
+        marcador = (marcador + d.toString('utf8')).slice(-200);
+        if (!pronto && marcador.includes('EXECUTOR-READY ')) { pronto = true; if (prazo) clearTimeout(prazo); }
+      });
+      filho.stderr?.on('data', guardar);
+      filho.once('error', e => { limpar(); resolve({ codigo: null, saida: e.message }); });
+      filho.once('close', codigo => { limpar(); resolve({ codigo, saida }); });
     });
-    return { encerrado, parar: () => { try { filho.kill(); } catch { /* já saiu */ } } };
+    return { encerrado, parar: () => {
+      try {
+        filho.kill();
+        const forcar = setTimeout(() => filho.kill('SIGKILL'), 2000);
+        void encerrado.finally(() => clearTimeout(forcar));
+      } catch { /* já saiu */ }
+    } };
   }
 }
 
@@ -98,6 +134,7 @@ export interface OpcoesSsh {
   motor: { python: string; cwd: string; dados: string; script: string };
   saida: string;
   ocioso_s?: number;
+  prepararTimeoutMs?: number;
 }
 
 /**
@@ -117,12 +154,18 @@ export function lancadorSsh(o: OpcoesSsh, raizDist = join(dirname(fileURLToPath(
         copyFileSync(join(raizDist, f), join(area, f));
       }
       writeFileSync(join(area, 'package.json'), '{"type":"module"}\n');
-      const r = spawnSync('scp', [...opcoes, '-r', '.', `${o.alvo}:${o.pastaExecutor.replaceAll('\\', '/')}/`], { encoding: 'utf8', cwd: area }); // cwd evita "C:" ser lido como host
-      if (r.status !== 0) throw new Error(`Falha ao copiar o executor para ${o.alvo}: ${(r.stderr || '').trim().split(/\r?\n/).at(-1)}`);
+      const r = spawnSync('scp', [...opcoes, '-r', '.', `${o.alvo}:${o.pastaExecutor.replaceAll('\\', '/')}/`], {
+        encoding: 'utf8', cwd: area, timeout: o.prepararTimeoutMs ?? 120_000, killSignal: 'SIGTERM', windowsHide: true,
+      }); // cwd evita "C:" ser lido como host
+      if (r.error || r.status !== 0) {
+        const detalhe = r.error?.message ?? (r.stderr || '').trim().split(/\r?\n/).at(-1) ?? `código ${r.status}`;
+        throw new Error(`Falha ao copiar o executor para ${o.alvo}${(r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? ' (tempo esgotado)' : ''}: ${detalhe}`);
+      }
     } finally { rmSync(area, { recursive: true, force: true }); }
   };
   return new LancadorComando({
     nome: o.alvo,
+    inicioTimeoutMs: 45_000,
     sonda: ['ssh', ...opcoes, o.alvo, 'exit'],
     preparar,
     comando: base => ['ssh', ...opcoes, '-o', 'ExitOnForwardFailure=yes', '-R', `127.0.0.1:${o.tunelPorta}:127.0.0.1:${base.porta}`, o.alvo,
