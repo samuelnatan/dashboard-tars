@@ -1,0 +1,6 @@
+id,tipo,caminho,descricao,tags,duracao,resolucao,origem,licenca,fonte_url,credito,usado_em
+musica-suave-01,musica,recursos/musica/suave-01.mp3,Trilha suave de fundo,"calma,fundo",120,,Biblioteca de exemplo,CC0,,,exemplo-a
+sfx-pancada,sfx,recursos/sfx/pancada.wav,Pancada seca,impacto,1,,Biblioteca de exemplo,MIT,,,exemplo-b
+broll-horta,broll,recursos/broll/horta.mp4,Horta vertical em varanda,"jardim,vertical",8,1080x1920,Banco de exemplo,Licença do banco,,Autor Exemplo,exemplo-b
+fonte-serif,fonte,recursos/fontes/serif.ttf,Fonte serifada,tipografia,,,Projeto de fontes,SIL OFL 1.1,,,exemplo-a
+voz-omnivoice-01,voz,recursos/vozes/omnivoice-01.wav,Voz de exemplo do OmniVoice,voz,5,,Pacote de exemplo,MIT,,,exemplo-a

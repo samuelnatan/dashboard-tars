@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, isAbsolute, resolve, sep } from 'node:path';
+import { extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnvFile } from 'node:process';
 import { pastaDados, abrirBanco } from './banco.js';
@@ -34,6 +34,8 @@ import { Roteiros } from './morph/roteiro.js';
 import { tratarRoteiros } from './morph/roteiro-rotas.js';
 import { RoteiroSkills } from './morph/roteiro-skills.js';
 import { tratarProducao } from './morph/producao-rotas.js';
+import { BibliotecaCriativa } from './morph/biblioteca/biblioteca.js';
+import { tratarBiblioteca } from './morph/biblioteca/rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { Memoria } from './morph/memoria.js';
 import { tratarMemoria } from './morph/memoria-rotas.js';
@@ -114,6 +116,9 @@ export const roteiroSkills = new RoteiroSkills(arquivos, () => process.env.BRAIN
 const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
 const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
 const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira, roteiro: roteiroSkills });
+// Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
+const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
+export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -264,6 +269,7 @@ export const server = createServer(async (req, res) => {
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
       if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
+      if (await tratarBiblioteca(biblioteca, req, path, searchParams, json)) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {
           const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);
