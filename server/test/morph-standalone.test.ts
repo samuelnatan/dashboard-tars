@@ -21,7 +21,7 @@ const pedido = (etapa = 'roteiro', videoId = 'video-1'): PedidoDeEtapa => ({
   handoff: { ids: ['OCE-54'], caminhos: ['canais/beth/roteiro.md'], delta: 'Escrever o roteiro', criterioDePronto: 'Roteiro aprovado', limites: 'Sem gasto', destino: 'canais/beth' },
 });
 const pronta = (id: 'codex' | 'claude' | 'antigravity' = 'claude'): CliDetectada => ({
-  id, nome: id, instalado: true, executavel: `${id}.exe`, versao: '1.0.0', flagsPresentes: ['--print'], prontaParaExecutar: true, loginOficial: `${id} login`, login: 'nao_verificado',
+  id, nome: id, instalado: true, executavel: `${id}.exe`, versao: '1.0.0', flagsPresentes: [...CLIS.find(c => c.id === id)!.flagsDeExecucao], prontaParaExecutar: true, loginOficial: `${id} login`, login: 'nao_verificado',
 });
 const esperar = async (cond: () => boolean | Promise<boolean>, ms = 30_000) => {
   const limite = Date.now() + ms;
@@ -49,6 +49,23 @@ test('detectar lista o que está instalado sem fazer login e só devolve o nome 
   const codex = await detectar(CLIS.find(c => c.id === 'codex')!, env);
   assert.equal(codex.instalado, false);
   assert.match(codex.loginOficial, /codex login/);
+
+  const agyDef = CLIS.find(c => c.id === 'antigravity')!;
+  const agyEnv = { MORPH_ANTIGRAVITY_EXE: process.execPath, PATH: '' };
+  const agyPronta = await detectar(agyDef, agyEnv, async (_exe, args) => (
+    args[0] === '--version' ? '1.5.30\n' : 'Options:\n  --input-format <fmt>\n  --output-format <fmt> (stream-json)\n'
+  ));
+  assert.equal(agyPronta.instalado, true);
+  assert.equal(agyPronta.versao, '1.5.30');
+  assert.deepEqual(agyPronta.flagsPresentes, ['--input-format', '--output-format', 'stream-json']);
+  assert.equal(agyPronta.prontaParaExecutar, true);
+  assert.equal(agyPronta.login, 'nao_verificado');
+  assert.ok(!JSON.stringify(agyPronta).includes(tmpdir()), 'nenhum caminho completo vaza');
+
+  const agySemFlags = await detectar(agyDef, agyEnv);
+  assert.equal(agySemFlags.instalado, true);
+  assert.deepEqual(agySemFlags.flagsPresentes, []);
+  assert.equal(agySemFlags.prontaParaExecutar, false);
 });
 
 test('Antigravity recebe o prompt no protocolo stream-json de stdin', () => {
