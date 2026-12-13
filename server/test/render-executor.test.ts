@@ -41,8 +41,9 @@ class MotorQueGrava extends MotorFalso {
   }
 }
 
-async function ambiente(t: import('node:test').TestContext, env: Record<string, string> = {}) {
-  const b = await Backend.criar(t, { RENDER_LEASE_MS: '1500', RENDER_BACKOFF_BASE_MS: '200', ...env });
+/** `relogio: true` congela o tempo do lease no Dashboard filho: só o teste o avança, então heartbeat atrasado por carga não custa o lease. */
+async function ambiente(t: import('node:test').TestContext, env: Record<string, string> = {}, relogio = false) {
+  const b = await Backend.criar(t, { RENDER_LEASE_MS: '1500', RENDER_BACKOFF_BASE_MS: '200', ...env }, { relogio });
   await b.iniciar();
   const dados = join(b.pasta, 'motor-dados');
   const saida = join(b.pasta, 'saida');
@@ -54,7 +55,7 @@ async function ambiente(t: import('node:test').TestContext, env: Record<string, 
 }
 
 test('executor: renderiza numa cópia, grava com nome novo, valida e conclui — master intacto, sem sobrescrever', async t => {
-  const { b, dados, saida, cliente } = await ambiente(t);
+  const { b, dados, saida, cliente } = await ambiente(t, {}, true);
   const motor = new MotorQueGrava(dados, 'VIDEO-RENDERIZADO-1');
   const executor = new ExecutorRender({ cliente, nome: 'sampc-teste', motor: async () => motor, dados, saida, medir: async () => medidasBoas, ociosoMs: 200, pollMs: 50 });
   const job1 = await b.enfileirar({ projeto: 'baseline', ate: 'montagem', desde: 'render_cenas' });
@@ -95,7 +96,7 @@ test('executor: erro do motor volta o job para a fila; entrada inválida falha d
 });
 
 test('executor antigo: perde o lease durante o render e volta tarde — não grava resultado nem deixa arquivo', async t => {
-  const { b, dados, saida, cliente } = await ambiente(t, { RENDER_LEASE_MS: '600' });
+  const { b, dados, saida, cliente } = await ambiente(t, { RENDER_LEASE_MS: '600' }, true);
   const parado = new MotorQueGrava(dados, 'VELHO', 3000); // render lento
   // Executor velho: heartbeats bloqueados (SamPC "congelado") — simulados trocando o cliente por um que não bate.
   let congelado = false;
@@ -108,11 +109,13 @@ test('executor antigo: perde o lease durante o render e volta tarde — não gra
   const rodando = velho.rodar();
   await esperar(async () => (await b.job(job.id)).estado === 'executando');
   congelado = true;
+  b.avancar(601); // sem heartbeat, o relógio do teste passa do lease: ele vence sem depender da velocidade da máquina
 
   // Outro executor assume depois do vencimento e conclui.
   const novo = new MotorQueGrava(dados, 'NOVO');
   const executorNovo = new ExecutorRender({ cliente, nome: 'sampc-novo', motor: async () => novo, dados, saida, medir: async () => medidasBoas, ociosoMs: 1500, pollMs: 50 });
-  await esperar(async () => (await b.job(job.id)).estado === 'pendente', 8000);
+  await esperar(async () => (await b.job(job.id)).estado === 'pendente', 30_000);
+  b.avancar(1000); // passa o backoff (200 ms)
   await executorNovo.rodar();
   const feito = await b.job(job.id);
   assert.equal(feito.estado, 'concluido');

@@ -37,10 +37,23 @@ const numero = (v: string | undefined) => (v !== undefined && v !== '' && Number
  * RENDER_EXECUTOR: "desligado" (padrão: a fila existe, mas ninguém liga executor), "ssh" (SamPC por SSH a partir do Samnote)
  * ou "local" (processo local; testes e emergência). O Dashboard continua só em loopback nos três modos.
  */
+/**
+ * Relógio de teste: `RENDER_RELOGIO_ARQUIVO` aponta para um arquivo com o instante atual em ms, que o teste avança à mão.
+ * Sem a variável, vale o relógio real. Leitura inválida (arquivo sendo trocado) repete o último instante lido.
+ */
+function relogioDoArquivo(arquivo: string): () => number {
+  let ultimo = Date.now();
+  return () => {
+    try { const n = Number(readFileSync(arquivo, 'utf8').trim()); if (Number.isFinite(n) && n > 0) ultimo = n; } catch { /* mantém o último */ }
+    return ultimo;
+  };
+}
+
 export function criarRender(db: DatabaseSync, porta: number, pasta: string, env: NodeJS.ProcessEnv = process.env): Render {
   const fila = new FilaRender(db, {
     leaseMs: numero(env.RENDER_LEASE_MS), maxTentativas: numero(env.RENDER_MAX_TENTATIVAS),
     backoffBaseMs: numero(env.RENDER_BACKOFF_BASE_MS), backoffMaxMs: numero(env.RENDER_BACKOFF_MAX_MS),
+    ...(env.RENDER_RELOGIO_ARQUIVO ? { agora: relogioDoArquivo(env.RENDER_RELOGIO_ARQUIVO) } : {}),
   });
   const token = garantirToken(pasta, env);
   const modo = env.RENDER_EXECUTOR === 'ssh' || env.RENDER_EXECUTOR === 'local' ? env.RENDER_EXECUTOR : 'desligado';

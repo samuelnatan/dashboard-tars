@@ -50,12 +50,15 @@ test('o relatório de resíduos da importação está zerado', () => {
 test('importando o motor de verdade: sem módulo OmniVoice, voz local recusada e Fish só com reference_id (sem clonar)', t => {
   const candidatos = [process.env.MORPH_PYTHON, 'python3', 'python'].filter((x): x is string => Boolean(x));
   for (const py of candidatos) {
-    const r = spawnSync(py, ['-X', 'utf8', '-I', join(repo, 'server', 'test', 'fixtures', 'engine_sem_omnivoice.py'), motor], { encoding: 'utf8', timeout: 120_000 });
+    // Um "python" que não imprime a versão (ausente, atalho da loja do Windows, quebrado) não conta como Python instalado.
+    const sonda = spawnSync(py, ['--version'], { encoding: 'utf8', timeout: 60_000 });
+    if (sonda.error || sonda.status !== 0 || !/^Python 3\.\d+/.test(`${sonda.stdout}${sonda.stderr}`.trim())) continue;
+    const r = spawnSync(py, ['-X', 'utf8', '-I', join(repo, 'server', 'test', 'fixtures', 'engine_sem_omnivoice.py'), motor], { encoding: 'utf8', timeout: 300_000 }); // folga para a suíte inteira rodando em paralelo
     if (r.error) continue; // este Python não existe
     if (r.status === 3) { t.skip(`dependências do motor ausentes em ${py}: ${r.stdout.trim()}`); return; }
     assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
     assert.match(r.stdout, /"ok": true/);
     return;
   }
-  t.skip('nenhum Python disponível');
+  t.skip('nenhum Python 3 utilizável (defina MORPH_PYTHON); o teste exige o Python do motor');
 });
