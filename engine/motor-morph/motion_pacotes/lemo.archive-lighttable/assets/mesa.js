@@ -7,7 +7,7 @@
 // As marcas (anéis, linhas de chamada, placas de leitura) ficam num canvas 2D por cima, na cor-sinal laranja.
 // Diferença do demo: sem digitalizações reais — os objetos (fichas, folhas datilografadas, chapas) são gerados aqui com o
 // texto do roteiro. Relógio: window.render(t) + READY + DUR.
-const P = window.MOTOR MORPH || {};
+const P = window.MOTOR_MORPH || {};
 export const W = P.largura || 1920, H = P.altura || 1080, V = H > W, ALPHA = !!P.alpha, DUR = P.dur || 5, campos = P.campos || {};
 export const t = (n, d = '') => { const v = campos[n]; return v === undefined || v === null || v === '' ? d : String(v); };
 export const lista = n => { const v = campos[n]; return Array.isArray(v) ? v.filter(Boolean) : (v ? String(v).split(/\s*[;|]\s*/) : []); };

@@ -8,7 +8,7 @@
 // limita o zoom e o deslize de cada enquadramento para a caixa caber com margem. Sem isso o zoom de 10 a 12% comia a
 // margem das cenas (7% da largura) e o título saía colado ou cortado na borda (14/11).
 (function () {
-  const C = (window.MOTOR MORPH || {}).camera;
+  const C = (window.MOTOR_MORPH || {}).camera;
   if (!C) return;
   const MOVS = ["zoom_in", "pan_dir", "zoom_out", "pan_esq", "sobe", "desce"];
   const ESTATICA = {  // [escala, x %, y %] no início e no fim; escala >= 1,08 cobre o deslize sem mostrar borda
@@ -88,7 +88,7 @@
   let medida = null, medindo = false;  // a caixa do texto desta cena e os enquadramentos (estática e dinâmica) já limitados por ela
   window.__motorMorphCamera = async (t) => {
     if (medindo) return;  // a própria medição reposiciona a cena
-    const el = document.getElementById("root") || document.body, dur = (window.MOTOR MORPH || {}).dur || 5;
+    const el = document.getElementById("root") || document.body, dur = (window.MOTOR_MORPH || {}).dur || 5;
     el.style.transformOrigin = "50% 50%";
     if (!medida) {
       medindo = true;

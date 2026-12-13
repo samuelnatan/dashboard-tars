@@ -7,7 +7,7 @@
 // Moldura da edição: marcas de corte na cor-sinal nos quatro cantos (o quadro que a foto abre, como no demo) e o número de
 // catálogo em mono, discreto, no alto. Limpo e moderno, sem filtro de época. Laço de 2 s: as marcas respiram de leve.
 // Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
-const P = window.MOTOR MORPH || {}, W = P.largura || 1920, H = P.altura || 1080, DUR = P.dur || 2;
+const P = window.MOTOR_MORPH || {}, W = P.largura || 1920, H = P.altura || 1080, DUR = P.dur || 2;
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;inset:0;width:100vw;height:100vh';
 document.body.appendChild(cv); const g = cv.getContext('2d');
 await document.fonts.load('500 20px PM');

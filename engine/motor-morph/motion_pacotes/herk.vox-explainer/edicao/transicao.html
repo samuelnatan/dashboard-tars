@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<script>window.MOTOR MORPH = Object.assign(window.MOTOR MORPH || {}, { dur: 0.6, alpha: true }); document.documentElement.classList.add("alpha");</script>
+<script>window.MOTOR_MORPH = Object.assign(window.MOTOR_MORPH || {}, { dur: 0.6, alpha: true }); document.documentElement.classList.add("alpha");</script>
 <style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent}</style>
 </head><body>
 <script type="module">
@@ -8,7 +8,7 @@
 // cobre a tela da esquerda para a direita em 6 passadas secas, com a borda de tinta preta na frente e grão de meio-tom (o corte
 // acontece escondido quando ela fecha); depois descobre também em 6 passos, da esquerda para a direita, revelando o plano novo.
 // Técnica: herk-edit-kit · style-library/01-vox-explainer (MIT, nateherkai).
-const P = window.MOTOR MORPH, W = P.largura || 1920, H = P.altura || 1080, V = H > W, DUR = .6, k = V ? 1.12 : 1;
+const P = window.MOTOR_MORPH, W = P.largura || 1920, H = P.altura || 1080, V = H > W, DUR = .6, k = V ? 1.12 : 1;
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh'; document.body.appendChild(cv);
 const g = cv.getContext('2d');
 const cl = x => Math.max(0, Math.min(1, x)), N = 6;

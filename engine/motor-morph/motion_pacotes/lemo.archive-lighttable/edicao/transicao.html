@@ -7,7 +7,7 @@
 // fria da mesa (quase branca) e toma a tela inteira no meio — "entrar na lente" — e depois a lente se abre de novo
 // mostrando a imagem seguinte. As transições do estilo são feitas pela lupa e pelo deslize, nunca por cortes secos.
 // Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
-const P = window.MOTOR MORPH || {}, W = P.largura || 1920, H = P.altura || 1080, DUR = P.dur || .7;
+const P = window.MOTOR_MORPH || {}, W = P.largura || 1920, H = P.altura || 1080, DUR = P.dur || .7;
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;inset:0;width:100vw;height:100vh';
 document.body.appendChild(cv); const g = cv.getContext('2d');
 const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;

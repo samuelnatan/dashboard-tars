@@ -4,7 +4,7 @@
 // cortadas no eixo (slant), etiquetas em Space Mono sobre tinta, flash de 1 quadro, cintilação de filme, fibra de papel em multiply.
 // O MOTOR MORPH não tem material de arquivo nas cenas: as janelas recebem um "filme" de mar gerado aqui e impresso na mesma
 // gradação tinta → papel (S-curve), e a etiqueta diz que é ilustrativo. Relógio: window.render(t) + READY + DUR, grade de 120 BPM.
-const P = window.MOTOR MORPH || {};
+const P = window.MOTOR_MORPH || {};
 export const W = P.largura || 1920, H = P.altura || 1080, V = H > W, ALPHA = !!P.alpha, DUR = P.dur || 5;
 export const campos = P.campos || {};
 export const txtc = (n, d = '') => { const v = campos[n]; return v === undefined || v === null || v === '' ? d : String(v); };

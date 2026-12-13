@@ -87,3 +87,9 @@ contagem de remendos). O que mudam:
 
 Prova: `server/test/morph-omnivoice.test.ts` (grep em nomes e conteúdo, instalador, modelos e
 dependências, importação real do motor).
+
+## Overlay local OCE-64 (temporário)
+
+O PR #48 aplica um overlay mínimo sobre a importação fixada: troca apenas acessos JavaScript inválidos `window.MOTOR MORPH` por `window.MOTOR_MORPH` em `motor_html/render.mjs` e nos scripts de `_comum`, `hyperframes.vignelli`, `hyperframes.warm-grain`, `lemo.archive-lighttable`, `lemo.kino-montage`, `lemo.satellite-briefing`, `herk.vox-explainer` e `mg15.12-aurora-glass`. No mesmo `render.mjs`, preserva o diagnóstico de `error.cause` e redige erros das saídas auxiliares. Textos de apresentação, comentários, avisos legais e arquivos de licença não foram alterados.
+
+Este overlay ainda não está em `scripts/morph-import/remendos.py`: `MANIFESTO.json` continua descrevendo o produto da importação anterior e seus hashes de destino não cobrem estes arquivos. Uma reimportação apagaria o overlay; a reprodução byte a byte exige incorporar essas trocas pontuais aos remendos e regenerar o manifesto em uma etapa posterior com a fonte fixada. A hipótese de que o identificador inválido causou `Waiting failed` continua sem confirmação por render real.
