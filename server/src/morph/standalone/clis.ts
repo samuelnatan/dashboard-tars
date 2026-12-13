@@ -40,8 +40,8 @@ export const CLIS: CliDef[] = [
   },
   {
     id: 'antigravity', nome: 'Antigravity', argsAjuda: ['--help'], executaveis: ['agy'], variavel: 'MORPH_ANTIGRAVITY_EXE', loginOficial: 'agy  (entre com a conta pelo próprio Antigravity)',
-    flagsDeExecucao: ['--print', '--output-format'],
-    argsDeExecucao: ['--output-format', 'text', '--print='],
+    flagsDeExecucao: ['--input-format', '--output-format', 'stream-json'],
+    argsDeExecucao: ['--input-format', 'stream-json', '--output-format', 'stream-json'],
   },
 ];
 
@@ -84,14 +84,18 @@ async function saida(exe: string, args: string[]): Promise<string> {
 }
 
 /** Detecta e lista o que está instalado: roda só `--version` e `--help`. Nunca faz login nem abre conta. */
-export async function detectar(def: CliDef, env: NodeJS.ProcessEnv = process.env): Promise<CliDetectada> {
+export async function detectar(
+  def: CliDef,
+  env: NodeJS.ProcessEnv = process.env,
+  exec: (exe: string, args: string[]) => Promise<string> = saida,
+): Promise<CliDetectada> {
   const base = { id: def.id, nome: def.nome, loginOficial: def.loginOficial, login: 'nao_verificado' as const };
   const exe = localizar(def, env);
   if (!exe) return { ...base, instalado: false, executavel: null, versao: null, flagsPresentes: [], prontaParaExecutar: false };
   let versao: string | null = null;
-  try { versao = /\d+(\.\d+){1,3}[^\s]*/.exec(await saida(exe, ['--version']))?.[0] ?? null; } catch { /* sem --version */ }
+  try { versao = /\d+(\.\d+){1,3}[^\s]*/.exec(await exec(exe, ['--version']))?.[0] ?? null; } catch { /* sem --version */ }
   let ajuda = '';
-  try { ajuda = await saida(exe, def.argsAjuda); } catch { /* sem --help */ }
+  try { ajuda = await exec(exe, def.argsAjuda); } catch { /* sem --help */ }
   const flagsPresentes = def.flagsDeExecucao.filter(f => ajuda.includes(f));
   return { ...base, instalado: true, executavel: basename(exe), versao, flagsPresentes, prontaParaExecutar: flagsPresentes.length === def.flagsDeExecucao.length };
 }

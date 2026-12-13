@@ -25,8 +25,10 @@ um ambiente mínimo (sem as variáveis do Dashboard).
 - Descoberta do executável: variável de ambiente (como `codex_exe` e `claude_exe`), PATH,
   `~/.local/bin/claude` e `agy` em `LOCALAPPDATA`; o Claude Code de dentro do app desktop
   (`Claude-Data`) nunca é usado.
-- Execução não interativa com o pedido pela entrada padrão (`codex exec ... -`, `claude --print`,
-  `agy --print`), somente leitura no Codex.
+- Execução não interativa com o pedido pela entrada padrão:
+  - Codex: `codex exec --skip-git-repo-check --ephemeral --color never --sandbox read-only -` (prompt em texto puro e saída em texto, somente leitura).
+  - Claude Code: `claude --print --output-format text` (prompt em texto puro e saída em texto).
+  - Antigravity: `agy --input-format stream-json --output-format stream-json` (envia `{"event":"user","message":{"content":...}}` por `stdin` e lê incrementalmente linha a linha o último evento `result` em `stdout`, exigindo `status === "SUCCESS"`).
 - Detecção de login vencido pelo texto do erro.
 
 ## Adaptador Standalone
@@ -48,7 +50,7 @@ Trocar de modo só muda essa linha: canais, projetos, presets, estilos e revisõ
 | Um dono por etapa de um vídeo | `morph_lease` com token crescente (fencing) |
 | Dono vivo não é trocado | adquirir falha enquanto o lease está dentro do prazo (15 min). O Orca renova a cada leitura; a CLI direta renova por batida a cada 5 min enquanto roda |
 | Quem perdeu o lease não conclui | `concluir` e `renovar` só valem para o token atual, dentro do prazo e uma única vez; lease vencido não ressuscita |
-| Processo antigo não grava | a CLI confere o token no ponto de gravação: só escreve `saida.txt` depois de `concluir` aceitar; a batida que falha encerra o processo |
+| Processo antigo não grava | a CLI confere o token no ponto de gravação na ordem `renovar` -> `await writeFile` -> `concluir` e remove `saida.txt` se o fencing recusar (ou se houver cancelamento); a batida que falha encerra o processo |
 | Só etapas pré-autorizadas e reversíveis trocam de executor | `MORPH_ETAPAS_CONTINGENCIA` (vazia = nenhuma) |
 | Toda troca fica registrada | `morph_troca` (de, para, token, motivo), `GET /api/morph/execucao/trocas` |
 | Etapa concluída não roda de novo | novo lease é negado até alguém reabrir de propósito |
