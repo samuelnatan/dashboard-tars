@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -30,7 +30,15 @@ test('connections vault encrypts at rest, scopes access, survives restart, tombs
   await assert.rejects(ConnectionsVault.open(undefined, protector ? { protector } : {}), /must supply an isolated/);
   const oldLocalAppData = process.env.LOCALAPPDATA;
   process.env.LOCALAPPDATA = root;
-  try { await assert.rejects(ConnectionsVault.open(join(root, 'Dashboard-TARS'), protector ? { protector } : {}), /cannot open or nest under the production/); }
+  const productionRoot = join(root, 'Dashboard-TARS');
+  try {
+    await assert.rejects(ConnectionsVault.open(productionRoot, protector ? { protector } : {}), /cannot open or nest under the production/);
+    await assert.rejects(ConnectionsVault.open(root, protector ? { protector } : {}), /cannot open or nest under the production/, 'a test root cannot be an ancestor of production');
+    await mkdir(productionRoot, { recursive: true });
+    const alias = join(root, 'production-alias');
+    await symlink(productionRoot, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    await assert.rejects(ConnectionsVault.open(alias, protector ? { protector } : {}), /cannot open or nest under the production/, 'a symlink/junction alias to production is refused');
+  }
   finally { if (oldLocalAppData === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = oldLocalAppData; }
   const previewScript = "const { ConnectionsVault } = await import(process.env.VAULT_MODULE); try { await ConnectionsVault.open(process.env.VAULT_ROOT); process.stdout.write('opened'); } catch { process.stdout.write('blocked'); }";
   const previewEnv: NodeJS.ProcessEnv = { ...process.env, VAULT_MODULE: pathToFileURL(fileURLToPath(new URL('../src/morph/connections-vault.js', import.meta.url))).href, VAULT_ROOT: root, PAINEL_PREVIEW: '1', NODE_ENV: 'production' };
@@ -114,7 +122,7 @@ test('connections vault encrypts at rest, scopes access, survives restart, tombs
     t.after(() => rm(crashRoot, { recursive: true, force: true }));
     const normal = await ConnectionsVault.open(crashRoot, protector ? { protector } : {});
     await normal.update('fish', 's3-pro-free', ['morph-voice']);
-    const crashScript = "const { ConnectionsVault, testOnlyDpapiProtector } = await import(process.env.VAULT_MODULE); const options = process.platform === 'win32' ? { testOnlyCrashAt: process.env.CRASH_AT } : { protector: testOnlyDpapiProtector(), testOnlyCrashAt: process.env.CRASH_AT }; const v = await ConnectionsVault.open(process.env.VAULT_ROOT, options); await v.setSecret('fish', process.env.SYNTHETIC_VALUE);";
+    const crashScript = "const { ConnectionsVault, testOnlyDpapiProtector } = await import(process.env.VAULT_MODULE); const existsSync = (await import('node:fs')).existsSync; const proto = ConnectionsVault.prototype; if (process.env.CRASH_AT === 'after-journal') { const recover = proto.recoverPending; proto.recoverPending = async function() { if (existsSync(process.env.VAULT_ROOT + '/connections.pending')) process.exit(86); return recover.call(this); }; } else { const atomicWrite = proto.atomicWrite; proto.atomicWrite = async function(path, content) { const result = await atomicWrite.call(this, path, content); if ((process.env.CRASH_AT === 'after-secret' && path.endsWith('connections.dpapi')) || (process.env.CRASH_AT === 'after-config' && path.endsWith('connections.json'))) process.exit(86); return result; }; } const options = process.platform === 'win32' ? {} : { protector: testOnlyDpapiProtector() }; const v = await ConnectionsVault.open(process.env.VAULT_ROOT, options); await v.setSecret('fish', process.env.SYNTHETIC_VALUE);";
     await runNode(crashScript, { ...concurrentBase, VAULT_ROOT: crashRoot, CRASH_AT: crashAt, SYNTHETIC_VALUE: `crash-${randomUUID()}-synthetic` }, 86);
     const recovered = await ConnectionsVault.open(crashRoot, protector ? { protector } : {});
     assert.ok(recovered.secretFor('fish', 'morph-voice')?.startsWith('crash-'), `transaction recovers after ${crashAt}`);

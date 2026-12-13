@@ -62,7 +62,7 @@ export interface DpapiProtector {
   protect(plaintext: Buffer): Promise<Buffer>;
   unprotect(ciphertext: Buffer): Promise<Buffer>;
 }
-export interface ConnectionsVaultOptions { protector?: DpapiProtector; testOnlyCrashAt?: 'after-journal' | 'after-secret' | 'after-config' }
+export interface ConnectionsVaultOptions { protector?: DpapiProtector }
 
 class WindowsCurrentUserDpapi implements DpapiProtector {
   private async powershell(operation: 'Protect' | 'Unprotect', base64: string): Promise<string> {
@@ -117,19 +117,17 @@ export class ConnectionsVault {
   private readonly journalPath: string;
   private readonly lockDatabasePath: string;
   private readonly protector: DpapiProtector;
-  private readonly testOnlyCrashAt?: ConnectionsVaultOptions['testOnlyCrashAt'];
   private config: Config = { providers: {} };
   private secrets: Secrets = {};
   private mutationTail: Promise<unknown> = Promise.resolve();
 
-  private constructor(root: string, protector: DpapiProtector, testOnlyCrashAt?: ConnectionsVaultOptions['testOnlyCrashAt']) {
+  private constructor(root: string, protector: DpapiProtector) {
     this.root = root;
     this.configPath = join(root, 'connections.json');
     this.secretPath = join(root, 'connections.dpapi');
     this.journalPath = join(root, 'connections.pending');
     this.lockDatabasePath = join(root, 'connections.lock.db');
     this.protector = protector;
-    this.testOnlyCrashAt = testOnlyCrashAt;
   }
 
   static async open(root?: string, options: ConnectionsVaultOptions = {}): Promise<ConnectionsVault> {
@@ -139,14 +137,14 @@ export class ConnectionsVault {
     if (isolatedMode && !inTestRunner) throw new Error('Connections vault is disabled in preview/test mode.');
     if (inTestRunner && !root) throw new Error('Node tests must supply an isolated Connections vault root.');
     if (!inTestRunner && root !== undefined) throw new Error('Explicit Connections vault roots are restricted to Node tests.');
-    if ((options.protector || options.testOnlyCrashAt) && !inTestRunner) throw new Error('Connections vault test hooks are restricted to Node tests.');
+    if (options.protector && !inTestRunner) throw new Error('Custom secret protectors are restricted to Node tests.');
     const resolvedRoot = root ? resolve(root) : productionRoot;
     if (!resolvedRoot || !isAbsolute(resolvedRoot) || !productionRoot && !inTestRunner) throw new Error('Connections vault requires Windows CurrentUser DPAPI.');
     if (inTestRunner && productionRoot && await rootsOverlap(resolvedRoot, productionRoot)) throw new Error('Node tests cannot open or nest under the production Connections vault.');
     const protector = options.protector ?? (process.platform === 'win32' ? new WindowsCurrentUserDpapi() : undefined);
     if (!protector || (process.platform !== 'win32' && !options.protector)) throw new Error('Connections vault requires Windows CurrentUser DPAPI.');
     await mkdir(resolvedRoot, { recursive: true });
-    const store = new ConnectionsVault(await realpath(resolvedRoot), protector, options.testOnlyCrashAt);
+    const store = new ConnectionsVault(await realpath(resolvedRoot), protector);
     await store.secureDirectory();
     await store.withFileLock(async () => {
       await store.secureExistingFile(store.configPath);
@@ -180,7 +178,16 @@ export class ConnectionsVault {
       const wasPresent = await stat(this.lockDatabasePath).then(() => true).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? false : Promise.reject(e));
       const database = new DatabaseSync(this.lockDatabasePath);
       try {
-        database.exec('PRAGMA busy_timeout = 120000; BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS vault_lock (id INTEGER PRIMARY KEY CHECK (id = 1));');
+      database.exec('PRAGMA busy_timeout = 0;');
+      const deadline = Date.now() + 120_000;
+      while (true) {
+        try { database.exec('BEGIN IMMEDIATE;'); break; }
+        catch (error) {
+          if (!/database is locked|database is busy/i.test((error as Error).message) || Date.now() >= deadline) throw new Error('Unable to acquire Connections vault transaction lock.');
+          await new Promise(resolveWait => setTimeout(resolveWait, 25));
+        }
+      }
+      database.exec('CREATE TABLE IF NOT EXISTS vault_lock (id INTEGER PRIMARY KEY CHECK (id = 1));');
         if (!wasPresent) await this.secureFile(this.lockDatabasePath);
         try { return await operation(); }
         finally { database.exec('COMMIT;'); }
@@ -228,11 +235,8 @@ export class ConnectionsVault {
     if (!transaction.config.revision || transaction.config.revision !== envelope.revision) throw new Error('Connections vault journal revision mismatch.');
     const currentConfig: Config = await readFile(this.configPath, 'utf8').then(value => JSON.parse(value) as Config).catch(e => (e as NodeJS.ErrnoException).code === 'ENOENT' ? { providers: {} } : Promise.reject(e));
     if (currentConfig.revision !== transaction.previousRevision && currentConfig.revision !== transaction.config.revision) throw new Error('Connections vault journal base revision mismatch.');
-    if (this.testOnlyCrashAt === 'after-journal') process.exit(86);
     await this.atomicWrite(this.secretPath, encrypted);
-    if (this.testOnlyCrashAt === 'after-secret') process.exit(86);
     await this.atomicWrite(this.configPath, JSON.stringify(transaction.config, null, 2));
-    if (this.testOnlyCrashAt === 'after-config') process.exit(86);
     await rm(this.journalPath, { force: true });
   }
 
