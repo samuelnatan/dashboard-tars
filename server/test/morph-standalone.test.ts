@@ -23,7 +23,7 @@ const pedido = (etapa = 'roteiro', videoId = 'video-1'): PedidoDeEtapa => ({
 const pronta = (id: 'codex' | 'claude' | 'antigravity' = 'claude'): CliDetectada => ({
   id, nome: id, instalado: true, executavel: `${id}.exe`, versao: '1.0.0', flagsPresentes: ['--print'], prontaParaExecutar: true, loginOficial: `${id} login`, login: 'nao_verificado',
 });
-const esperar = async (cond: () => boolean | Promise<boolean>, ms = 8000) => {
+const esperar = async (cond: () => boolean | Promise<boolean>, ms = 30_000) => {
   const limite = Date.now() + ms;
   while (Date.now() < limite) { if (await cond()) return; await new Promise(r => setTimeout(r, 25)); }
   assert.fail('Condição não atendida a tempo.');
@@ -235,17 +235,32 @@ test('lease: vencido não conclui nem renova, mesmo sem outro executor ter assum
   assert.equal(l.concluir('v', 'roteiro', 'claude', a.token), false, 'conclusão fora do prazo é rejeitada');
 });
 
+/** Guarda do lease para os testes: conta as batidas e usa o relógio injetado, sem tempo fixo. */
+const guardaDe = (l: Leases, token: number, batidas: { n: number }) => ({
+  renovar: () => { batidas.n++; return l.renovar('v', 'roteiro', 'claude', token); },
+  finalizar: () => l.concluir('v', 'roteiro', 'claude', token),
+});
+
 test('CLI longa mantém o lease com a batida e conclui mesmo passando do prazo do lease', async t => {
   const dados = await dir(t);
-  const l = new Leases(new DatabaseSync(':memory:'), Date.now, 2000); // prazo menor que a execução (3,5 s)
-  const a = standalone(dados, 'medio', { batidaMs: 50 });
+  let agora = 1_000_000;
+  const l = new Leases(new DatabaseSync(':memory:'), () => agora, 1000);
+  const libera = join(dados, 'libera');
+  const a = standalone(dados, `segura:${libera}`, { batidaMs: 20 });
   const lease = l.adquirir('v', 'roteiro', 'claude');
   const ref = { id: 'longa', videoId: 'v', etapa: 'roteiro' };
-  await a.run(pedido('roteiro', 'v'), ref, {
-    renovar: () => l.renovar('v', 'roteiro', 'claude', lease.token),
-    finalizar: () => l.concluir('v', 'roteiro', 'claude', lease.token),
-  });
-  await esperar(async () => (await a.status(ref)).estado !== 'rodando', 10_000);
+  const batidas = { n: 0 };
+  await a.run(pedido('roteiro', 'v'), ref, guardaDe(l, lease.token, batidas));
+  // o relógio anda 3 s (três prazos do lease) em passos menores que o prazo; cada passo espera a batida que o renova
+  for (let i = 0; i < 5; i++) {
+    const antes = batidas.n;
+    agora += 600;
+    await esperar(() => batidas.n > antes);
+    assert.equal((await a.status(ref)).estado, 'rodando', 'a batida manteve o lease vivo');
+  }
+  assert.ok(agora - 1_000_000 > 2 * l.ttlMs, 'passou do prazo original várias vezes');
+  await writeFile(libera, '');
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando');
   assert.equal((await a.status(ref)).estado, 'concluida');
   assert.equal(l.atual('v', 'roteiro')?.estado, 'concluido');
   assert.equal(await existe(join(dados, 'standalone', 'longa', 'saida.txt')), true);
@@ -255,16 +270,15 @@ test('processo antigo barrado no ponto de gravação: com outro dono, a saída n
   const dados = await dir(t);
   let agora = 1_000_000;
   const l = new Leases(new DatabaseSync(':memory:'), () => agora, 60_000);
-  const a = standalone(dados, 'medio', { batidaMs: 60 * 60_000 }); // sem batida: só o ponto de gravação protege
+  const libera = join(dados, 'libera');
+  const a = standalone(dados, `segura:${libera}`, { batidaMs: 60 * 60_000 }); // sem batida: só o ponto de gravação protege
   const velho = l.adquirir('v', 'roteiro', 'claude');
   const ref = { id: 'velho', videoId: 'v', etapa: 'roteiro' };
-  await a.run(pedido('roteiro', 'v'), ref, {
-    renovar: () => l.renovar('v', 'roteiro', 'claude', velho.token),
-    finalizar: () => l.concluir('v', 'roteiro', 'claude', velho.token),
-  });
+  await a.run(pedido('roteiro', 'v'), ref, guardaDe(l, velho.token, { n: 0 }));
   agora += 61_000;
   const novo = l.adquirir('v', 'roteiro', 'orca', { autorizada: true, motivo: 'teste' });
-  await esperar(async () => (await a.status(ref)).estado !== 'rodando', 10_000);
+  await writeFile(libera, ''); // só agora o processo antigo termina, com o lease já de outro dono
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando');
   const s = await a.status(ref);
   assert.equal(s.estado, 'cancelada');
   assert.match(s.detalhe ?? '', /Lease perdido/);
@@ -277,17 +291,15 @@ test('a batida derruba a CLI quando o lease é perdido, sem esperar o fim do pro
   const dados = await dir(t);
   let agora = 1_000_000;
   const l = new Leases(new DatabaseSync(':memory:'), () => agora, 60_000);
-  const a = standalone(dados, 'lento', { batidaMs: 50 });
+  const a = standalone(dados, `segura:${join(dados, 'nunca')}`, { batidaMs: 20 }); // a CLI nunca é liberada: só a batida a encerra
   const velho = l.adquirir('v', 'roteiro', 'claude');
   const ref = { id: 'derrubada', videoId: 'v', etapa: 'roteiro' };
-  await a.run(pedido('roteiro', 'v'), ref, {
-    renovar: () => l.renovar('v', 'roteiro', 'claude', velho.token),
-    finalizar: () => l.concluir('v', 'roteiro', 'claude', velho.token),
-  });
+  await a.run(pedido('roteiro', 'v'), ref, guardaDe(l, velho.token, { n: 0 }));
   agora += 61_000;
   l.adquirir('v', 'roteiro', 'orca', { autorizada: true, motivo: 'teste' });
-  await esperar(async () => (await a.status(ref)).estado === 'cancelada', 5_000);
+  await esperar(async () => (await a.status(ref)).estado === 'cancelada');
   assert.match((await a.status(ref)).detalhe ?? '', /Lease perdido/);
+  assert.equal(await existe(join(dados, 'standalone', 'derrubada', 'saida.txt')), false);
 });
 
 test('reconciliação com resposta perdida reenvia a mesma chave e o Orca não cria trabalho novo', async t => {

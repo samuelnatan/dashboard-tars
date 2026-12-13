@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { CapacidadesExecucao, ComandoDescoberto, EstadoExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, RetomadaComModelo, StatusExecucao } from '../../../shared/morph-execucao.js';
-import { orca as cliOrca, lista, type Cli, type Linha } from '../fontes.js';
+import { orca as cliOrca, lista, timeoutOrcaMs, type Cli, type Linha } from '../fontes.js';
 
 export class OrcaIndisponivel extends Error {
   constructor(detalhe = 'O Orca não respondeu.') { super(detalhe); }
@@ -11,7 +11,7 @@ export class OrcaIndisponivel extends Error {
 export type CliTexto = (...args: string[]) => Promise<string>;
 export const orcaTexto: CliTexto = async (...args) => {
   const arquivo = process.env.PAINEL_ORCA || (process.platform === 'win32' ? 'orca.exe' : 'orca');
-  const { stdout } = await promisify(execFile)(arquivo, args, { timeout: 30000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
+  const { stdout } = await promisify(execFile)(arquivo, args, { timeout: timeoutOrcaMs(), maxBuffer: 4 * 1024 * 1024, windowsHide: true });
   return stdout;
 };
 

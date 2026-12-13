@@ -46,6 +46,8 @@ import { rotasMorph } from '../../shared/morph.js';
 import { criarVoz } from './morph/voz/index.js';
 import { Revisoes as RevisoesMorph } from './morph/revisoes.js';
 import { tratarRevisoes } from './morph/revisoes-rotas.js';
+import { ReviewEsteira } from './morph/review-esteira.js';
+import { tratarReviewEsteira } from './morph/review-esteira-rotas.js';
 import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
 import { tratarConexoes } from './morph/conexoes-rotas.js';
 import { tratarVoz } from './morph/voz/rotas.js';
@@ -110,7 +112,8 @@ export const memoria = new Memoria(brainCanais, arquivos, db,
   { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
 const roteiroSkills = new RoteiroSkills(arquivos, () => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''), resolve(fileURLToPath(import.meta.url), '../../..', '..'));
 const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
-const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), roteiro: roteiroSkills });
+const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
+const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira, roteiro: roteiroSkills });
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -246,7 +249,8 @@ export const server = createServer(async (req, res) => {
       }
       if (await tratarVoz(voz, req, path, searchParams, json)) return;
       if (await tratarInteligencia(inteligencia, req.method, path, searchParams, json)) return;
-      if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json)) return;
+      if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return;
+      if (await tratarReviewEsteira(reviewEsteira, req, res, path, json, req2 => identidadeAutenticada(req2, host))) return;
       try { if (await tratarConexoes(conexoes, req, path, searchParams, json,
         id => execucao.podeRetomar(id) ? i => execucao.retomar(id, i) : undefined)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message }); throw error; }
       if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
