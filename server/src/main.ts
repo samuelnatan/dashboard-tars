@@ -56,6 +56,8 @@ import { ReviewEsteira } from './morph/review-esteira.js';
 import { tratarReviewEsteira } from './morph/review-esteira-rotas.js';
 import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
 import { tratarConexoes } from './morph/conexoes-rotas.js';
+import { ConnectionsVault } from './morph/connections-vault.js';
+import { rotasConnections, tratarConnections } from './morph/connections-vault-routes.js';
 import { tratarVoz } from './morph/voz/rotas.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
@@ -93,7 +95,9 @@ if (reviewTest && (!isAbsolute(process.env.BRAIN_ROOT ?? '') || !isAbsolute(proc
 const db = abrirBanco();
 export const morph = criarMorph();
 const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
-const voz = criarVoz(db, morph);
+const connectionsRoot = process.env.NODE_TEST_CONTEXT ? process.env.PAINEL_DADOS : undefined;
+export const connectionsVault = await ConnectionsVault.open(connectionsRoot);
+const voz = criarVoz(db, morph, process.env, process.env.BRAIN_ROOT ?? null, () => connectionsVault.secretFor('fish', 'morph-voice'), () => connectionsVault.modelFor('fish', 'morph-voice'));
 const revisoesMorph = new RevisoesMorph(db, arquivos, { queda: process.env.MORPH_REVISOES_QUEDA });
 export const render = criarRender(db, porta, pastaDados());
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
@@ -195,6 +199,21 @@ export const server = createServer(async (req, res) => {
     if (req.url?.startsWith('/api/')) foco.verificar();
     const { pathname: path, searchParams } = new URL(req.url ?? '/', origin);
     if (path.startsWith('/api/')) {
+      if (path === rotasConnections.base || path.startsWith(`${rotasConnections.base}/`)) {
+        const localHost = host === `127.0.0.1:${porta}` || host === `localhost:${porta}`;
+        const ip = req.socket.remoteAddress ?? '';
+        const loopbackPeer = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+        const authenticated = localHost && loopbackPeer || Boolean(identidadeAutenticada(req, host));
+        const requestOrigin = req.headers.origin;
+        const expectedOrigin = publicUrl && host === publicUrl.host.toLowerCase() ? publicUrl.origin : `http://${host}`;
+        const sameOrigin = requestOrigin === undefined
+          ? localHost && loopbackPeer || host === publicUrl?.host.toLowerCase() && req.headers['sec-fetch-site'] === 'same-origin'
+          : requestOrigin === expectedOrigin;
+        if (!authenticated || !sameOrigin) return json(403, { erro: 'Acesso às conexões recusado.' });
+        if (req.method === 'POST' && (req.headers['x-painel'] !== '1' || req.headers['content-type']?.split(';')[0] !== 'application/json')) return json(403, { erro: 'Requisição de escrita recusada.' });
+        try { if (await tratarConnections(connectionsVault, req, path, json, undefined, conexoes.status().provedores.map(p => ({ id: p.id, nome: p.nome, autenticado: p.autenticado, estado: p.estado, testadoEm: p.testadoEm })))) return; }
+        catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); return json(503, { erro: 'Connections vault indisponível.' }); }
+      }
       const uploadRoute = path === '/api/youtube/upload';
       if (req.method === 'POST' && (
         req.headers['x-painel'] !== '1' ||

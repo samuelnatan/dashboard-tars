@@ -18,6 +18,7 @@ import { Home } from './telas/Home';
 import { Canais } from './telas/Canais';
 import { PaginaRevisao, PaginaVideo, RecentesRevisao, ReviewCenter } from './telas/Revisao';
 import { PaginaFilaMorph, PaginaRevisaoMorph } from './telas/ReviewEsteira';
+import { ConnectionsSettings } from './telas/ConnectionsSettings';
 
 function Conteudo() {
   const rota = useRota();
@@ -38,7 +39,8 @@ function Conteudo() {
   useAtalhos(alternarPausa);
 
   let tela;
-  if (modoMorph) tela = <Morph secao={secaoMorph} />;
+  if (rota === 'settings') tela = <ConnectionsSettings />;
+  else if (modoMorph) tela = <Morph secao={secaoMorph} />;
   else if (destino.tela === 'revisao_morph') {
     tela = <PaginaRevisaoMorph key={`${destino.canal}:${destino.episodio}:${destino.ref}:${destino.hash ?? ''}`} canal={destino.canal} episodio={destino.episodio} referencia={destino.ref} hashEsperado={destino.hash} />;
   }

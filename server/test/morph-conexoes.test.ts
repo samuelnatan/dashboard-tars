@@ -96,11 +96,11 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   });
   const porta = (server.address() as { port: number }).port;
   const host = `127.0.0.1:${PORTA}`;
-  const pedir = (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host) => new Promise<Resp>((resolve, reject) => {
+  const pedir = (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host, headersExtra: Record<string, string> = {}) => new Promise<Resp>((resolve, reject) => {
     const dado = corpo === undefined ? undefined : JSON.stringify(corpo);
     const req = request({
       host: '127.0.0.1', port: porta, path, method: metodo,
-      headers: { host: hostHeader, ...(dado ? { 'content-type': 'application/json', 'x-painel': '1', origin: `http://${host}`, 'content-length': Buffer.byteLength(dado) } : {}) },
+      headers: { host: hostHeader, ...(dado ? { 'content-type': 'application/json', 'x-painel': '1', origin: `http://${host}`, 'content-length': Buffer.byteLength(dado) } : {}), ...headersExtra },
     }, res => {
       let texto = '';
       res.setEncoding('utf8');
@@ -115,6 +115,18 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   const salvar = (corpo: Record<string, unknown>) => pedir('POST', `${b}/presets`, { autor: 'samuel', ...corpo });
 
   assert.equal((await pedir('GET', b, undefined, 'example.test:4436')).status, 403, 'Host estranho é recusado');
+
+  // Connections & Secrets: strict CSRF/origin rejection and API redaction.
+  const securityBase = '/api/settings/connections';
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' }, host, { 'x-painel': '0' })).status, 403);
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' }, host, { origin: 'http://attacker.test' })).status, 403);
+  const stored = await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' });
+  assert.equal(stored.status, 200);
+  assert.equal(JSON.stringify(stored.corpo).includes('synthetic-secret-for-test'), false);
+  const listed = await pedir('GET', securityBase);
+  assert.equal(JSON.stringify(listed.corpo).includes('synthetic-secret-for-test'), false);
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/test`, {})).status, 409, 'test route refuses absent module scope without contacting Fish');
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/remove`, {})).status, 200);
 
   // Status real por provedor: nada testado ainda; depois do teste, disponibilidade, login e modelos descobertos.
   const antes = (await pedir('GET', b)).corpo;
