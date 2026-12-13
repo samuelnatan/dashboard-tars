@@ -110,7 +110,7 @@ export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYou
 const dna = new DnaDosCanais(brainCanais, db, canais, execucao);
 export const memoria = new Memoria(brainCanais, arquivos, db,
   { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
-const roteiroSkills = new RoteiroSkills(arquivos, () => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''), resolve(fileURLToPath(import.meta.url), '../../..', '..'));
+export const roteiroSkills = new RoteiroSkills(arquivos, () => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''), resolve(fileURLToPath(import.meta.url), '../../..', '..'));
 const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
 const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
 const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira, roteiro: roteiroSkills });

@@ -60,7 +60,7 @@ async function montar(t: import('node:test').TestContext) {
   process.env.PAINEL_REVIEW_TEST = '0';
   process.env.MORPH_MOTOR = 'fake';
   process.env.MORPH_EXECUCAO = 'fake';
-  const { server, portaExecucao, conexoes } = await import('../src/main.js');
+  const { server, portaExecucao, conexoes, roteiroSkills } = await import('../src/main.js');
   conexoes.registrar({
     id: 'claude', nome: 'CLAUDE', cobranca: 'assinatura',
     async descobrir() {
@@ -105,11 +105,11 @@ async function montar(t: import('node:test').TestContext) {
   });
   assert.equal(dna.status, 201, JSON.stringify(dna.corpo));
   await pedir('POST', '/api/morph/conexoes/testes', {});
-  return { pedir, canal, escrever, episodio, brain, raizCanal, pasta, fake: portaExecucao as ExecucaoFalsa };
+  return { pedir, canal, escrever, episodio, brain, raizCanal, pasta, fake: portaExecucao as ExecucaoFalsa, roteiroSkills };
 }
 
 test('passo de roteiro: skills e DNA entram no handoff por referência, o hash acompanha as skills e nada é copiado', async t => {
-  const { pedir, canal, escrever, episodio, brain, fake } = await montar(t);
+  const { pedir, canal, escrever, episodio, brain, fake, roteiroSkills } = await montar(t);
   // Skills do TARS-BRAIN (fixture) e biblioteca narrativa do canal, só por referência.
   await mkdir(join(brain, '04-memoria', 'skills', 'copywriter'), { recursive: true });
   await writeFile(join(brain, '04-memoria', 'skills', 'copywriter', 'SKILL.md'), `# Copywriter\n${CORPO_SKILL}\n`);
@@ -143,6 +143,11 @@ test('passo de roteiro: skills e DNA entram no handoff por referência, o hash a
   assert.ok(pedido.handoff.caminhos.includes('repo:engine/motor-morph/guias/roteiro/humanizar.md'));
   assert.ok(pedido.handoff.caminhos.some(c => c.startsWith('brain:02-projetos/CANAIS/') && c.endsWith('/canal/narrativa/NEGADOS/neg-fixture.json')));
   assert.match(pedido.handoff.delta, /Skills e guias de roteiro \(por referência/);
+  // O handoff leva o SHA-256 completo de cada skill e o hash agregado, os mesmos do endpoint de referências.
+  assert.ok(pedido.handoff.delta.includes(`copywriter: brain:04-memoria/skills/copywriter/SKILL.md (sha256 ${por('copywriter').sha256})`));
+  assert.ok(pedido.handoff.delta.includes(`humanizer: repo:engine/motor-morph/guias/roteiro/humanizar.md (sha256 ${por('humanizer').sha256})`));
+  assert.ok(pedido.handoff.delta.includes(`Hash agregado das referências (fotografia usada neste pedido e no hash de entrada do passo): ${refs.hash}`));
+  assert.match(refs.hash, /^[a-f0-9]{64}$/);
   assert.match(pedido.handoff.delta, /Não encontradas.*gerador-de-ganchos/);
   assert.match(pedido.handoff.delta, /roteiro\/ROTEIRO-NARRADO\.md/);
   assert.match(pedido.handoff.delta, /roteiro\/ESTRUTURA-NARRATIVA\.md/);
@@ -215,4 +220,31 @@ test('QA do roteiro (puro): sem DNA a coerência fica não avaliada, metas do DN
   assert.deepEqual(duro.criterios.coerencia_dna.achados.map(a => a.regra).sort(), ['duracao_minima', 'termo_proibido']);
   const fecho = roteiroBom.replace('Até o próximo vídeo.', 'Confira de novo.').replace('espere mais um dia e confira de novo.', 'espere mais um dia. Confira de novo.');
   assert.equal(avaliarRoteiro({ canal: 'c', episodio: 'e', caminho: 'r.md', markdown: fecho }).criterios.naturalidade.achados.some(a => a.regra === 'mesmo_fecho_em_varios_blocos'), true);
+});
+
+test('uma só fotografia das skills por execução: o handoff e o hash de entrada usam a mesma, mesmo se um arquivo muda no meio', async t => {
+  const { pedir, canal, episodio, brain, fake, roteiroSkills } = await montar(t);
+  await mkdir(join(brain, '04-memoria', 'skills', 'copywriter'), { recursive: true });
+  const arq = join(brain, '04-memoria', 'skills', 'copywriter', 'SKILL.md');
+  await writeFile(arq, '# Copywriter v1\n');
+  await episodio('ep-003');
+  const B = `/api/morph/producao/canais/${canal}`;
+  const V = `${B}/videos/ep-003`;
+  fake.estado = 'concluida';
+  assert.equal((await pedir('POST', `${B}/esteiras/16x9`, { autor: 'Samuel', confirmado: true, versao: 0, modo: 'copilot', etapas: ['briefing', 'roteiro', 'publicacao'].map(id => ({ id })) })).status, 200);
+  await pedir('POST', `${V}/iniciar`, {});
+  await pedir('POST', `${V}/etapas/briefing/concluir`, { confirmado: true, referencia: 'briefing' }, 'aprovador-x');
+  const antes = (await pedir('GET', `/api/morph/roteiros/${canal}/ep-003/skills`)).corpo;
+  // A skill muda logo depois da fotografia desta execução (simula uma edição durante o pedido).
+  const original = roteiroSkills.paraHandoff.bind(roteiroSkills);
+  let chamadas = 0;
+  roteiroSkills.paraHandoff = async (c: string, v: string) => { chamadas++; const r = await original(c, v); await writeFile(arq, '# Copywriter v2 (editada durante o pedido)\n'); return r; };
+  t.after(() => { roteiroSkills.paraHandoff = original; });
+  assert.equal((await pedir('POST', `${V}/etapas/roteiro/rodar`, { confirmado: true })).corpo.resultado, 'em_execucao');
+  roteiroSkills.paraHandoff = original;
+  assert.equal(chamadas, 1, 'uma única fotografia por execução');
+  const pedido = fake.pedidos.at(-1)!;
+  assert.ok(pedido.handoff.delta.includes(`Hash agregado das referências (fotografia usada neste pedido e no hash de entrada do passo): ${antes.hash}`), 'o handoff carrega a fotografia da execução');
+  // O hash de entrada guardado é o da fotografia (v1): com o arquivo já na v2, o passo aparece desatualizado em vez de dar por boa a v2.
+  assert.equal((await pedir('GET', V)).corpo.passos.find((p: any) => p.id === 'roteiro').situacao, 'desatualizada');
 });

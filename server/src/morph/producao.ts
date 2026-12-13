@@ -170,9 +170,10 @@ export class Producao {
   }
 
   /** Hash da entrada de um passo: passo, executor, formato, DNA da etapa, saída do passo anterior, entrada pedida e blocos. */
-  private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto): Promise<string> {
+  /** `skills`: o hash da fotografia das skills já tirada para esta execução (a mesma que vai no handoff); `undefined` tira uma agora. */
+  private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto, skills?: string | null): Promise<string> {
     const preset = def.presetEtapa ? this.conexoes.resolver(v.canal_id, def.presetEtapa).preset : null;
-    const skillsHash = await this.hashSkills(v.canal_id, v.video_id, def.id);
+    const skillsHash = skills === undefined ? await this.hashSkills(v.canal_id, v.video_id, def.id) : skills;
     return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: await this.hashDna(v.canal_id, def.etapaMotor ?? def.id), ...(skillsHash ? { skills: skillsHash } : {}), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
   }
 
@@ -309,7 +310,9 @@ export class Producao {
     }
     this.exigirAnterior(anterior);
     const { ctx, blocos } = this.contexto(corpo, anterior?.saidaHash ?? null);
-    const hash = await this.entradaHash(v, def, anterior?.saidaHash ?? null, ctx);
+    // Uma só fotografia das skills por execução: o hash de entrada e o handoff usam exatamente a mesma.
+    const skills = etapa === 'roteiro' && this.opcoes.roteiro ? await this.opcoes.roteiro.paraHandoff(canalId, videoId) : null;
+    const hash = await this.entradaHash(v, def, anterior?.saidaHash ?? null, ctx, skills ? skills.hash : null);
     const l = this.linhas(videoId).get(etapa);
     const forcar = corpo.forcar === true;
     if (!forcar && l?.entrada_hash === hash && (l.estado === 'concluida' || l.estado === 'executando')) {
@@ -354,8 +357,7 @@ export class Producao {
       const efetivo = def.presetEtapa ? this.conexoes.resolver(canalId, def.presetEtapa) : null;
       const modelo = efetivo ? ` Modelo efetivo: ${efetivo.preset.provedor}/${efetivo.preset.modelo}, esforço ${efetivo.preset.esforco}.` : '';
       // Passo de roteiro: as skills do TARS-BRAIN e do motor entram por referência (caminho + hash); o DNA compilado é anexado por `dna.executarEtapa`.
-      const skills = etapa === 'roteiro' && this.opcoes.roteiro ? await this.opcoes.roteiro.paraHandoff(canalId, videoId) : null;
-      if (skills) this.registrar(videoId, etapa, 'skills_referenciadas', modo, `${skills.total} referências, hash ${skills.hash.slice(0, 12)}${skills.ausentes.length ? `, ausentes: ${skills.ausentes.join(' | ')}` : ''}`.slice(0, 480));
+      if (skills) this.registrar(videoId, etapa, 'skills_referenciadas', modo, `${skills.total} referências, hash ${skills.hash}${skills.ausentes.length ? `, ausentes: ${skills.ausentes.join(' | ')}` : ''}`.slice(0, 480));
       const pedido = { videoId, etapa, titulo: v.titulo, handoff: { ids: [videoId, canalId], caminhos: skills?.caminhos ?? [], delta: skills ? `${delta}\n\n${skills.delta}` : delta, criterioDePronto: `Etapa ${def.nome} entregue para revisão, sem aprovar portões.`, limites: `Sem publicar, sem gastar, sem aprovar portões em nome de ninguém.${modelo}`, destino: `episódio ${videoId}` } };
       const exec = Object.hasOwn(etapasDna, etapa) ? (await this.dna.executarEtapa(canalId, etapa, pedido)).execucao : await this.execucao.run(pedido);
       if (efetivo) this.conexoes.registrarEfetivo(exec.ref.id, canalId, efetivo.etapa);
