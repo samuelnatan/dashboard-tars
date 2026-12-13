@@ -22,3 +22,4 @@ modelos neste repositório.
 | [26-creative-library.md](26-creative-library.md) | Creative Library: catálogo único de estilos, schema, estados e migrador do legado (OCE-63) |
 | [27-review-center-esteira.md](27-review-center-esteira.md) | Review Center na esteira, parte servidor: entrada pela esteira, links exatos, prévia 480p, feedback preso ao hash (OCE-71) |
 | [29-engenharia-de-roteiro.md](29-engenharia-de-roteiro.md) | Engenharia de roteiro: skills do TARS-BRAIN por referência no passo de roteiro, QA criativo e leitura no Document Reader (OCE-61) |
+| [30-amostras-reais-da-biblioteca.md](30-amostras-reais-da-biblioteca.md) | Amostras reais da Creative Library, estado funcional por render, API e procedimento da Render Farm (OCE-64) |

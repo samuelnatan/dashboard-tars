@@ -40,15 +40,19 @@ test('API da Creative Library: lista, filtra, conta por estado, aplica estado co
   const todos = await pedir('GET', B);
   assert.equal(todos.status, 200);
   assert.equal(todos.corpo.itens.length, 18);
-  assert.equal((await pedir('GET', `${B}?formato=9:16&estado=funcional`)).corpo.itens.length, 18);
+  assert.equal((await pedir('GET', `${B}?formato=9:16&estado=funcional`)).corpo.itens.length, 0, 'nenhum pacote sem amostra real vira funcional');
   assert.equal((await pedir('GET', `${B}?familia=herk`)).corpo.itens.length, 1);
   const c = await pedir('GET', `${B}/contagem`);
-  assert.deepEqual([c.corpo.total, c.corpo.porEstado.funcional, c.corpo.porEstado.falhou, c.corpo.indisponiveis], [18, 18, 0, 0]);
+  assert.deepEqual([c.corpo.total, c.corpo.porEstado.importado, c.corpo.porEstado.funcional, c.corpo.porEstado.falhou, c.corpo.indisponiveis], [18, 18, 0, 0, 0]);
 
   const id = encodeURIComponent('estilo:code2mp4.brutalist');
   const um = await pedir('GET', `${B}/${id}`);
   assert.equal(um.status, 200);
   assert.equal(um.corpo.licenca.texto, 'Apache-2.0');
+  assert.equal(um.corpo.estado, 'importado');
+  assert.equal(um.corpo.amostrasRender.funcional, false);
+  assert.equal((await pedir('POST', `${B}/${id}/estado`, { estado: 'funcional', detalhe: 'forçado', autor: 'Revisor' })).status, 409, 'sem amostras o estado não pode ser forçado');
+  assert.equal((await pedir('POST', `${B}/amostras`, { estilos: ['estilo:code2mp4.brutalist'] })).status, 503, 'amostras reais exigem o executor SSH');
   assert.equal((await pedir('GET', `${B}/${encodeURIComponent('estilo:nao-existe')}`)).status, 404);
 
   assert.equal((await pedir('POST', `${B}/${id}/estado`, { estado: 'falhou', detalhe: 'render cortou o texto' })).status, 400, 'sem autor');
@@ -57,5 +61,5 @@ test('API da Creative Library: lista, filtra, conta por estado, aplica estado co
   assert.equal(ap.status, 200);
   assert.equal(ap.corpo.estado, 'falhou');
   const c2 = (await pedir('GET', `${B}/contagem`)).corpo;
-  assert.deepEqual([c2.porEstado.funcional, c2.porEstado.falhou], [17, 1]);
+  assert.deepEqual([c2.porEstado.importado, c2.porEstado.funcional, c2.porEstado.falhou], [17, 0, 1]);
 });

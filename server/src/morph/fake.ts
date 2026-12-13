@@ -15,6 +15,18 @@ export class MotorFalso implements PortaMotor {
     return { versao: 'fake', etapas: etapasMotor, estilos: this.estilos, formatos: ['16:9'], omnivoice: false };
   }
   async listarEstilos() { return this.estilos; }
+  /** Conteúdo da prévia fake: bytes fixos por estilo (o executor mede com a função injetada nos testes). */
+  async previaDoEstilo(estilo: string): Promise<{ caminho: string }> {
+    this.chamadas.push(`previa:${estilo}`);
+    if (!this.estilos.some(e => e.id === estilo)) throw new MotorRecusou(404, 'Estilo não existe.');
+    const h = Buffer.from(estilo).toString('hex').padEnd(16, '0').slice(0, 16);
+    return { caminho: `/previa/pacote-${h}.mp4` };
+  }
+  async baixarPrevia(caminho: string, destino: string): Promise<void> {
+    this.chamadas.push(`baixar:${caminho}`);
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(destino, `PREVIA-FAKE ${caminho}`, { flag: 'wx' });
+  }
   async criarProjeto(entrada: EntradaProjetoMotor): Promise<ProjetoMotor> {
     this.chamadas.push('criar');
     if (!entrada.titulo.trim()) throw new MotorRecusou(400, 'Título obrigatório.');

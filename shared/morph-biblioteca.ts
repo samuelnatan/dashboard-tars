@@ -62,7 +62,7 @@ export interface EntradaBiblioteca {
   estado: EstadoBiblioteca;
   motivoEstado: string | null;
   /** Nível da evidência do estado: `estrutural` não significa que houve render. */
-  evidencia: 'nenhuma' | 'estrutural';
+  evidencia: 'nenhuma' | 'estrutural' | 'render';
   /** `indisponivel` para o que é exclusivo da versão paga ou está travado; o MORPH nunca destrava. */
   disponibilidade: 'disponivel' | 'indisponivel';
   motivoIndisponibilidade: string | null;

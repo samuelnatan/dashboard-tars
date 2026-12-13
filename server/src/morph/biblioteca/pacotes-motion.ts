@@ -73,8 +73,8 @@ export function catalogarPacotesComExclusoes(raizMotor: string): { entradas: Ent
     }
     const licencaTexto = texto(p.licenca);
     const semLicenca = !licencaTexto.trim();
-    let estado: EntradaBiblioteca['estado'] = 'funcional';
-    let motivo: string | null = 'Conferência estrutural: pacote, cenas e arquivos de edição presentes. Sem render nesta conferência.';
+    let estado: EntradaBiblioteca['estado'] = 'importado';
+    let motivo: string | null = 'Pacote estruturalmente presente; aguardando amostras reais e QA visual.';
     if (problemas.length) { estado = 'falhou'; motivo = problemas.join('; '); }
     else if (semLicenca) { estado = 'incompativel'; motivo = 'Sem licença registrada: não entra em uso até a proveniência estar completa.'; }
     saida.push({

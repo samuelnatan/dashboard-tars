@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { MotorHttp } from './motor-http.js';
-import { ClienteFila, ExecutorRender, medirComFfmpeg } from './executor.js';
+import { ClienteFila, ExecutorRender, extrairQuadroComFfmpeg, medirComFfmpeg } from './executor.js';
 import { SupervisorMotor } from './supervisor.js';
 
 /**
@@ -39,6 +39,7 @@ const executor = new ExecutorRender({
   pararMotor: () => supervisor.parar(),
   dados: c.motor.dados, saida: c.saida,
   medir: arquivo => medirComFfmpeg(arquivo, c.ffprobe, c.ffmpeg),
+  extrairQuadro: (video, destino, seg) => extrairQuadroComFfmpeg(video, destino, seg, c.ffmpeg),
   ociosoMs: (c.ocioso_s ?? 30) * 1000, pollMs: c.poll_ms,
   log: texto => console.log(new Date().toISOString().slice(11, 19), texto),
 });

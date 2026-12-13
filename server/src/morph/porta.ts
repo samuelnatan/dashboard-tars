@@ -15,6 +15,13 @@ export interface PortaMotor {
   importarLocucao(id: string, nome: string, bytes: Buffer): Promise<void>;
   estado(id: string): Promise<ProjetoMotor | null>;
   cancelar(id: string): Promise<boolean>;
+  /**
+   * Prévia animada do estilo de motion, renderizada pelo motor local (sem IA e sem custo). Devolve o caminho da prévia no
+   * servidor do motor (`/previa/<arquivo>.mp4`), pronto para `baixarPrevia`.
+   */
+  previaDoEstilo(estilo: string): Promise<{ caminho: string }>;
+  /** Baixa a prévia (caminho devolvido por `previaDoEstilo`) para um arquivo novo; recusa sobrescrever. */
+  baixarPrevia(caminho: string, destino: string): Promise<void>;
 }
 
 export class MotorIndisponivel extends Error {

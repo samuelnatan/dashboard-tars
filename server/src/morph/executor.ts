@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
-import { copyFile, cp, mkdir, rm, stat } from 'node:fs/promises';
+import { copyFile, cp, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { request } from 'node:http';
 import { basename, join } from 'node:path';
 import { etapasMotor, type EtapaMotor, type JobRender, type RelatorioArquivo, type StreamRelatorio } from '../../../shared/morph.js';
@@ -88,6 +88,12 @@ export async function medirComFfmpeg(arquivo: string, ffprobe = 'ffprobe', ffmpe
   return { duracao_s: Number(j.format?.duration) || 0, streams, volume_medio_db: volume };
 }
 
+/** Extrai um quadro do vídeo para uma imagem nova (`-n`: nunca sobrescreve). */
+export async function extrairQuadroComFfmpeg(video: string, destino: string, segundos: number, ffmpeg = 'ffmpeg'): Promise<void> {
+  const r = await executar(ffmpeg, ['-hide_banner', '-nostats', '-n', '-ss', String(segundos), '-i', video, '-frames:v', '1', destino], 120_000);
+  if (r.codigo !== 0) throw new Error(`FFmpeg não extraiu o quadro: ${r.erro.trim().split(/\r?\n/).at(-1) ?? r.codigo}`);
+}
+
 async function sha256(arquivo: string): Promise<string> {
   const h = createHash('sha256');
   for await (const pedaco of createReadStream(arquivo)) h.update(pedaco as Buffer);
@@ -105,6 +111,8 @@ export interface OpcoesExecutor {
   /** Pasta das saídas validadas. Só recebe arquivos novos. */
   saida: string;
   medir: (arquivo: string) => Promise<Medidas>;
+  /** Extrai um quadro de um vídeo para uma imagem nova (amostra estática). */
+  extrairQuadro?: (video: string, destino: string, segundos: number) => Promise<void>;
   /** Sai quando a fila fica sem trabalho por este tempo. */
   ociosoMs?: number;
   pollMs?: number;
@@ -192,6 +200,11 @@ export class ExecutorRender {
     let arquivoFinal: string | null = null;
     try {
       const entradas = job.entradas as { projeto?: unknown; ate?: unknown; desde?: unknown; arquivo?: unknown; timeout_s?: unknown };
+      if (job.etapa === 'amostra') {
+        arquivoFinal = await this.amostra(job, cerca, base, estado, registrar, bater);
+        if (arquivoFinal) arquivoFinal = null; // concluído e aceito: fica
+        return;
+      }
       if (job.etapa !== 'render') throw new Definitivo(`Etapa de job desconhecida: ${job.etapa}.`);
       const projeto = String(entradas.projeto ?? '');
       const ate = String(entradas.ate ?? 'montagem');
@@ -280,6 +293,69 @@ export class ExecutorRender {
       }
     } finally {
       clearInterval(batimento);
+    }
+  }
+
+  /**
+   * Amostra de um estilo de motion (OCE-64): o motor local renderiza a prévia (animada) e, para `tipo: estatica`, o executor
+   * extrai um quadro. Só motor local, sem IA e sem custo. Devolve o arquivo declarado (para limpeza em caso de queda) ou null.
+   */
+  private async amostra(job: JobRender, cerca: number, base: string, estado: { progresso: number; mensagem: string; perdido: boolean }, registrar: (t: string, n?: 'info' | 'aviso' | 'erro') => Promise<unknown>, bater: () => Promise<void>): Promise<string | null> {
+    const entradas = job.entradas as { estilo?: unknown; tipo?: unknown };
+    const estilo = String(entradas.estilo ?? '');
+    const tipo = entradas.tipo;
+    if (!SEGMENTO.test(estilo)) throw new Definitivo('entradas.estilo inválido.');
+    if (tipo !== 'animada' && tipo !== 'estatica') throw new Definitivo('entradas.tipo deve ser animada ou estatica.');
+    if (tipo === 'estatica' && !this.o.extrairQuadro) throw new Definitivo('Este executor não sabe extrair quadros.');
+    await mkdir(this.o.saida, { recursive: true });
+    const curto = job.id.slice(0, 8);
+    const parcial = join(this.o.saida, `.amostra-${curto}-t${cerca}.parcial`);
+    const quadro = join(this.o.saida, `.amostra-${curto}-t${cerca}.quadro.png`);
+    let final: string | null = null;
+    try {
+      estado.mensagem = `renderizando a prévia de ${estilo}`;
+      await bater();
+      const motor = await this.o.motor();
+      const { caminho } = await motor.previaDoEstilo(estilo);
+      await registrar(`Motor MORPH renderizou a prévia de ${estilo}.`);
+      if (estado.perdido) throw new Abortado();
+      await rm(parcial, { force: true });
+      await motor.baixarPrevia(caminho, parcial);
+      let origem = parcial;
+      let ext = '.mp4';
+      if (tipo === 'estatica') {
+        await rm(quadro, { force: true });
+        await this.o.extrairQuadro!(parcial, quadro, 1.5);
+        origem = quadro;
+        ext = '.png';
+      }
+      estado.mensagem = 'validando a amostra';
+      estado.progresso = 0.9;
+      const hash = await sha256(origem);
+      const nome = `amostra-${estilo.slice(0, 60).replace(/[^A-Za-z0-9._-]/g, '-')}-${tipo}-${curto}-t${cerca}-${hash.slice(0, 8)}${ext}`;
+      final = join(this.o.saida, nome);
+      await copyFile(origem, final, constants.COPYFILE_EXCL);
+      const medidas = await this.o.medir(final);
+      const relatorio: RelatorioArquivo = { nome, caminho: final, bytes: (await stat(final)).size, sha256: await sha256(final), ...medidas };
+      const problemas = problemasDoRelatorio(relatorio, job.entradas);
+      if (problemas.length) throw new Error(`A amostra não passou na validação local: ${problemas.join('; ')}.`);
+      if (relatorio.sha256 !== hash) throw new Error('A amostra mudou durante a cópia (hash diferente).');
+      if (estado.perdido) throw new Abortado();
+      await registrar(`Amostra ${nome} medida: ${relatorio.streams.map(s => `${s.tipo}/${s.codec}${s.largura ? ` ${s.largura}x${s.altura}` : ''}`).join(' + ')}, ${relatorio.duracao_s.toFixed(1)} s.`);
+      const r = await this.o.cliente.chamar(`${base}/concluir`, { cerca, saida: relatorio });
+      if (r.status !== 200) {
+        await rm(final, { force: true });
+        final = null;
+        if (r.status === 409) throw new Abortado();
+        throw new Error(`O Dashboard reprovou a amostra (${r.status}): ${String(r.corpo.erro ?? '')}`.slice(0, 300));
+      }
+      return null;
+    } catch (erro) {
+      if (final) await rm(final, { force: true }).catch(() => undefined);
+      throw erro;
+    } finally {
+      await rm(parcial, { force: true }).catch(() => undefined);
+      await rm(quadro, { force: true }).catch(() => undefined);
     }
   }
 }

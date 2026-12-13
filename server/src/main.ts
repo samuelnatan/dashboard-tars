@@ -36,6 +36,7 @@ import { RoteiroSkills } from './morph/roteiro-skills.js';
 import { tratarProducao } from './morph/producao-rotas.js';
 import { BibliotecaCriativa } from './morph/biblioteca/biblioteca.js';
 import { tratarBiblioteca } from './morph/biblioteca/rotas.js';
+import { Amostras } from './morph/biblioteca/amostras.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { Memoria } from './morph/memoria.js';
 import { tratarMemoria } from './morph/memoria-rotas.js';
@@ -119,6 +120,11 @@ const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dn
 // Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
 const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
 export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
+export const amostrasBiblioteca = new Amostras(db, () => render.modo !== 'ssh' ? null : ({
+  enfileirar: (etapa, entradas) => render.fila.enfileirar(etapa, entradas),
+  listar: limite => render.fila.listar(limite),
+  recebido: jobId => render.recebedor?.obter(jobId) ?? null,
+}));
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -269,7 +275,7 @@ export const server = createServer(async (req, res) => {
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
       if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
-      if (await tratarBiblioteca(biblioteca, req, path, searchParams, json)) return;
+      if (await tratarBiblioteca(biblioteca, amostrasBiblioteca, req, path, searchParams, json)) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {
           const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);
