@@ -196,8 +196,27 @@ export class Memoria {
     }, { tipo: origemTipo, por });
   }
 
-  private async inserir(escopo: Escopo, e: Estado, origem: Aprendizado['origem'], promovidoDe?: Aprendizado['promovidoDe']): Promise<Aprendizado> {
-    const rel = await this.arquivoDe(escopo);
+  /**
+   * Feedback do Studio Lab (OCE-65) no escopo de estilo SEM canal: fica em `04-memoria/morph/lab/`, nunca dentro de uma pasta de
+   * canal, e por isso nenhum canal lê esse aprendizado como contexto. Só chega a um escopo mais amplo pelo fluxo de promoção.
+   */
+  async registrarFeedbackLab(d: { estilo: string; autor: string; texto: string; tipo?: TipoAprendizado; evidencia: Evidencia; chave: string }): Promise<Aprendizado> {
+    const estilo = this.id(d.estilo, 'estilo');
+    const por = this.autor(d.autor);
+    return this.inserir({ tipo: 'estilo', estilo }, {
+      texto: this.textoValido(d.texto), tipo: this.tipo(d.tipo ?? 'explicito'), evidencia: this.evidencia(d.evidencia), ativo: true, desfeito: false,
+    }, { tipo: 'feedback', por, chave: d.chave }, undefined, `04-memoria/morph/lab/estilo-${estilo}.json`);
+  }
+
+  /** Aprendizados do estilo registrados pelo Lab (sem canal). */
+  async listarFeedbackLab(estiloId: string, incluirInativos = false) {
+    const estilo = this.id(estiloId, 'estilo');
+    const arq = await this.ler(`04-memoria/morph/lab/estilo-${estilo}.json`);
+    return { escopo: { tipo: 'estilo' as const, estilo }, aprendizados: arq.aprendizados.filter(a => !a.desfeito && (incluirInativos || a.ativo)) };
+  }
+
+  private async inserir(escopo: Escopo, e: Estado, origem: Aprendizado['origem'], promovidoDe?: Aprendizado['promovidoDe'], arquivo?: string): Promise<Aprendizado> {
+    const rel = arquivo ?? await this.arquivoDe(escopo);
     return this.serializar(rel, async () => {
       const arq = await this.ler(rel);
       if (origem.chave && arq.aprendizados.some(a => a.origem.chave === origem.chave)) return arq.aprendizados.find(a => a.origem.chave === origem.chave)!;

@@ -3,6 +3,7 @@ import {
   estadosBiblioteca, tiposBiblioteca, type ContagemBiblioteca, type EntradaBiblioteca, type EstadoBiblioteca, type FormatoBiblioteca, type TipoBiblioteca,
 } from '../../../../shared/morph-biblioteca.js';
 import { catalogarPacotesComExclusoes } from './pacotes-motion.js';
+import { motivoDeExclusao } from './escopo.js';
 import { migrarLegado } from './migrador.js';
 import { validarEntrada } from './schema.js';
 
@@ -31,6 +32,8 @@ export class BibliotecaCriativa {
 
   constructor(private readonly db: DatabaseSync, private readonly fontes: FontesBiblioteca, private readonly agora: () => string = () => new Date().toISOString()) {
     db.exec('CREATE TABLE IF NOT EXISTS morph_biblioteca_estado (id TEXT PRIMARY KEY, estado TEXT NOT NULL, detalhe TEXT NOT NULL, autor TEXT NOT NULL, atualizado_em TEXT NOT NULL)');
+    // Itens promovidos do Studio Lab (OCE-65): a entrada inteira, congelada na promoção; entram no catálogo junto com as fontes.
+    db.exec('CREATE TABLE IF NOT EXISTS morph_biblioteca_promovidos (id TEXT PRIMARY KEY, entrada TEXT NOT NULL, promovido_por TEXT NOT NULL, promovido_em TEXT NOT NULL)');
     this.carregar();
   }
 
@@ -41,6 +44,7 @@ export class BibliotecaCriativa {
     this.excluidos = [];
     if (this.fontes.raizMotor) { const c = catalogarPacotesComExclusoes(this.fontes.raizMotor); lista.push(...c.entradas); this.excluidos.push(...c.excluidos.map(x => `${x.pasta}: ${x.motivo}`)); }
     if (this.fontes.raizLegado) { const m = migrarLegado(this.fontes.raizLegado); lista.push(...m.entradas); this.avisos.push(...m.avisos); this.excluidos.push(...m.excluidos.map(x => `${x.arquivo} linha ${x.ordem + 1}: ${x.motivo}`)); }
+    for (const r of this.db.prepare('SELECT entrada FROM morph_biblioteca_promovidos ORDER BY promovido_em, id').all() as { entrada: string }[]) lista.push(JSON.parse(r.entrada) as EntradaBiblioteca);
     const novo = new Map<string, EntradaBiblioteca>();
     for (const e of lista) {
       const erros = validarEntrada(e);
@@ -89,6 +93,22 @@ export class BibliotecaCriativa {
     this.db.prepare('INSERT INTO morph_biblioteca_estado (id, estado, detalhe, autor, atualizado_em) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET estado = excluded.estado, detalhe = excluded.detalhe, autor = excluded.autor, atualizado_em = excluded.atualizado_em')
       .run(id, estado as string, detalhe.trim(), autor.trim(), this.agora());
     return this.obter(id);
+  }
+
+  /**
+   * Promove ao catálogo oficial uma entrada vinda do Studio Lab. Síncrono de ponta a ponta: o chamador pode agrupar esta escrita
+   * com a sua numa transação. A entrada nunca nasce funcional e nunca declara render (`evidencia: nenhuma`); id repetido não sobrescreve.
+   */
+  promoverDoLab(entrada: EntradaBiblioteca, por: string): EntradaBiblioteca {
+    const erros = validarEntrada(entrada);
+    if (erros.length) throw new BibliotecaErro(400, `Entrada inválida: ${erros.join('; ')}`);
+    const excluido = motivoDeExclusao(entrada.id, entrada.nome, JSON.stringify(entrada.parametros));
+    if (excluido) throw new BibliotecaErro(422, `Item excluído do catálogo: ${excluido}.`);
+    if (entrada.proveniencia.fonte !== 'studio-lab' || entrada.estado === 'funcional' || entrada.evidencia !== 'nenhuma') throw new BibliotecaErro(400, 'Item promovido do Lab entra como importado, sem evidência de render.');
+    if (this.achar(entrada.id) || entrada.aliases.some(a => this.achar(a))) throw new BibliotecaErro(409, 'Já existe um item com este id na Creative Library.');
+    this.db.prepare('INSERT INTO morph_biblioteca_promovidos (id, entrada, promovido_por, promovido_em) VALUES (?, ?, ?, ?)').run(entrada.id, JSON.stringify(entrada), por, this.agora());
+    this.entradas.set(entrada.id, entrada);
+    return this.obter(entrada.id);
   }
 
   contagem(): ContagemBiblioteca {
