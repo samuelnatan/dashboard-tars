@@ -1,12 +1,14 @@
 import { ChevronRight, Coffee } from 'lucide-react';
 import { usePainel } from '../dados/painel';
-import { caminhos, type Rota } from '../lib/rota';
+import { appDaRota } from '../lib/apps';
+import { caminhos, type Rota, useSecaoMorph } from '../lib/rota';
+import { secoesInfo } from '../lib/morph';
 import { formatarCronometro } from '../lib/tempo';
 import { useFoco } from '../lib/useFoco';
 import { BotoesFoco } from './BotoesFoco';
 import { IndicadorConexao } from './IndicadorConexao';
 
-const titulos: Record<Rota, string> = { home: 'Home', foco: 'Foco', canais: 'Canais', lowticket: 'LowTicket', revisao: 'Review Center', recentes: 'Recentes', video: 'Vídeo' };
+const titulos: Record<Rota, string> = { home: 'Home', foco: 'Foco', canais: 'Canais', lowticket: 'LowTicket', revisao: 'Review Center', recentes: 'Recentes', video: 'Vídeo', morph: 'MORPH Studio' };
 
 function FocoNoTopo({ rota }: { rota: Rota }) {
   const { sessao, tarefa, pausada, restanteS, intervaloRestanteS } = useFoco();
@@ -36,12 +38,14 @@ function FocoNoTopo({ rota }: { rota: Rota }) {
 
 export function Topo({ rota }: { rota: Rota }) {
   const { conexao, fonte } = usePainel();
+  const morph = appDaRota(rota) === 'morph';
+  const secao = useSecaoMorph();
   return (
     <header className="topo">
       <nav aria-label="Você está em" className="migalhas">
-        <a href={caminhos.home}>Painel</a>
+        <a href={morph ? '#/morph' : caminhos.home}>{morph ? 'MORPH Studio' : 'Painel'}</a>
         <ChevronRight size={14} aria-hidden />
-        <span aria-current="page">{titulos[rota]}</span>
+        <span aria-current="page">{morph ? secoesInfo[secao].titulo : titulos[rota]}</span>
       </nav>
       <div className="topo-direita">
         <FocoNoTopo rota={rota} />

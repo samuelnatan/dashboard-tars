@@ -8,7 +8,8 @@ import { PrecisaDeVoce } from './componentes/PrecisaDeVoce';
 import { Topo } from './componentes/Topo';
 import type { FonteDados } from './dados/fonte';
 import { ProvedorPainel, usePainel } from './dados/painel';
-import { useDetalhe, useParametrosRota, useRota } from './lib/rota';
+import { useDetalhe, useParametrosRota, useRota, useSecaoMorph } from './lib/rota';
+import { Morph } from './telas/Morph';
 import { useAtalhos } from './lib/useAtalhos';
 import { ProvedorFoco, useFoco } from './lib/useFoco';
 import { CanaisResumo, LowTicket } from './telas/Areas';
@@ -21,6 +22,8 @@ function Conteudo() {
   const rota = useRota();
   const detalhe = useDetalhe();
   const destino = useParametrosRota();
+  const secaoMorph = useSecaoMorph();
+  const modoMorph = rota === 'morph';
   const { status, acaoFoco, ocupado } = usePainel();
   const { sessao, pausada } = useFoco();
   const modoRevisao = destino.tela === 'revisao' || destino.tela === 'recentes' || destino.tela === 'video';
@@ -34,7 +37,8 @@ function Conteudo() {
   useAtalhos(alternarPausa);
 
   let tela;
-  if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') {
+  if (modoMorph) tela = <Morph secao={secaoMorph} />;
+  else if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') {
     tela = <PaginaRevisao id={destino.id} artefato={destino.artefato} />;
   }
   else if (destino.tela === 'revisao') tela = <ReviewCenter />;
@@ -47,7 +51,8 @@ function Conteudo() {
   else tela = rota === 'foco' ? <Foco /> : <Home />;
 
   return (
-    <div className={`casca${modoRevisao ? ' casca-revisao' : ''}`}>
+    <div data-app={modoMorph ? 'morph' : 'tars'}
+      className={`casca${modoRevisao || modoMorph ? ' casca-revisao' : ''}`}>
       <a
         className="pular"
         href="#conteudo"
@@ -66,7 +71,7 @@ function Conteudo() {
           {tela}
         </main>
       </div>
-      {!modoRevisao && <aside className="trilho" aria-label="Precisa de você e agents">
+      {!modoRevisao && !modoMorph && <aside className="trilho" aria-label="Precisa de você e agents">
         {status === 'pronto' && (
           <div className="trilho-interno">
             <PrecisaDeVoce />

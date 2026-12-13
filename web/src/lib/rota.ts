@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Rotas da v0.1.0. Hash para funcionar servido como estático pelo servidor. */
-export type Rota = 'home' | 'foco' | 'canais' | 'lowticket' | 'revisao' | 'recentes' | 'video';
+export type Rota = 'home' | 'foco' | 'canais' | 'lowticket' | 'revisao' | 'recentes' | 'video' | 'morph';
 
 export const caminhos: Record<Rota, string> = {
   home: '#/',
@@ -11,12 +11,13 @@ export const caminhos: Record<Rota, string> = {
   revisao: '#/revisao',
   recentes: '#/recentes',
   video: '#/canais',
+  morph: '#/morph',
 };
 
 function lerRota(): Rota {
   const hash = window.location.hash.replace(/^#\/?/, '').split(/[/?]/);
   if (hash[0] === 'canais' && hash.includes('videos')) return 'video';
-  return hash[0] === 'foco' || hash[0] === 'canais' || hash[0] === 'lowticket' || hash[0] === 'revisao' || hash[0] === 'recentes'
+  return hash[0] === 'foco' || hash[0] === 'canais' || hash[0] === 'lowticket' || hash[0] === 'revisao' || hash[0] === 'recentes' || hash[0] === 'morph'
     ? hash[0] as Rota : 'home';
 }
 
@@ -60,4 +61,23 @@ export function useParametrosRota() {
     return { tela: 'video' as const, canalId: partes[1] ?? '', videoId: partes[3] };
   }
   return { tela: lerRota() };
+}
+
+/** Seções do MORPH Studio: `#/morph/<seção>`. Seção desconhecida cai na visão geral. */
+export const secoesMorph = ['estudio', 'roteiro', 'voz', 'cenas', 'render', 'biblioteca'] as const;
+export type SecaoMorph = (typeof secoesMorph)[number];
+
+export function caminhoMorph(secao: SecaoMorph): string {
+  return secao === 'estudio' ? '#/morph' : `#/morph/${secao}`;
+}
+
+export function lerSecaoMorph(hash: string): SecaoMorph {
+  const m = /^#\/morph\/([^/?]+)/.exec(hash);
+  const s = m?.[1];
+  return (secoesMorph as readonly string[]).includes(s ?? '') ? (s as SecaoMorph) : 'estudio';
+}
+
+export function useSecaoMorph(): SecaoMorph {
+  const hash = useSyncExternalStore(assinar, () => window.location.hash, () => '#/');
+  return lerSecaoMorph(hash);
 }
