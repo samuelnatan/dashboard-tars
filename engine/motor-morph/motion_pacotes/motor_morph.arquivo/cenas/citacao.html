@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/motor_morph.arquivo/assets/dossie.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/motor_morph.webdoc/assets/webdoc.js"></script><script src="/motor_morph.arquivo/assets/dossie.js"></script>
+<style>
+  /* livro antigo aberto: a página da direita abre, a frase aparece em itálico e o autor entra no pé */
+  #livro { position: absolute; left: 10%; right: 10%; top: 12%; bottom: 26%; display: flex; perspective: calc(var(--u) * 2400); }
+  html.vertical #livro { left: 5%; right: 5%; top: 14%; bottom: 40%; }
+  .pg { flex: 1; background: #ece0c4; position: relative; box-shadow: 0 calc(var(--u) * 20) calc(var(--u) * 46) #00000080; }
+  #pe { background: linear-gradient(90deg, #e4d5b4, #ece0c4 18%, #ece0c4 85%, #c9b68f); }
+  #pd { background: linear-gradient(90deg, #c9b68f, #ece0c4 15%); transform-origin: left center;
+        display: flex; flex-direction: column; justify-content: center; padding: 0 9%; }
+  html.vertical #livro { flex-direction: column; } html.vertical #pe { flex: 0 0 18%; } html.vertical #pd { transform-origin: center top; }
+  .linhas { position: absolute; inset: 14% 12%; background: repeating-linear-gradient(transparent 0 calc(var(--u) * 30), #6d5a3a33 calc(var(--u) * 30) calc(var(--u) * 32)); }
+  #q { font-size: calc(var(--u) * 60); line-height: 1.25; }
+  #a { font-size: calc(var(--u) * 30); margin-top: calc(var(--u) * 36); color: #6d5a3a; letter-spacing: .08em; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="livro"><div class="pg" id="pe"><div class="linhas"></div></div><div class="pg" id="pd"><div class="ita" id="q"></div><div class="maq" id="a"></div></div></div>
+</div>
+<script>
+  PX.cores(); DS.mesa();
+  const q = document.getElementById("q"), autor = PX.t("autor", ""), pd = document.getElementById("pd");
+  q.textContent = "“" + PX.t("texto", "") + "”";
+  PX.caber(q, pd.clientWidth * 0.82, pd.clientHeight * 0.66);
+  const tl = gsap.timeline({ paused: true });
+  DS.pousar(tl, "#livro", 0.05, 0, 0.5);
+  tl.from(pd, PX.vertical ? { rotationX: -100, duration: 0.7, ease: "power3.out" } : { rotationY: -100, duration: 0.7, ease: "power3.out" }, 0.45);
+  tl.from(q, { opacity: 0, duration: 0.6, ease: "power2.out" }, 1.0);
+  if (autor) WD.datilografar(tl, document.getElementById("a"), "— " + autor, 1.5, 30, false);
+  DS.fechar(tl, "#livro");
+</script></body></html>

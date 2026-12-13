@@ -1,0 +1,3 @@
+id,nome,versao,descricao,caminho,formato
+tpl-capa-16x9,Capa 16:9,1.0.0,Capa de vídeo horizontal,templates/capa-16x9.json,json
+tpl-capa-9x16,Capa 9:16,1.0.0,Capa de vídeo vertical,templates/capa-9x16.json,json

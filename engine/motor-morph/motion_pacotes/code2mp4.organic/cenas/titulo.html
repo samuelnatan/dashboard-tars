@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.organic/assets/organico.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.organic/assets/organico.js"></script>
+<style>
+  #texto { position: absolute; inset: 0; }
+  #bloco { position: absolute; left: 0; right: 0; margin: 0 auto; text-align: center; }
+  #t { font-size: calc(var(--u) * 136); }
+  #s { display: inline-block; letter-spacing: .04em; font-size: calc(var(--u) * 47); margin-top: calc(var(--u) * 36); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="papel"></div><div id="grao"></div>
+  <div id="texto"><div id="bloco"><div class="titulo" id="t"></div><div class="legenda" id="s"></div></div></div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  G.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H, cy = H * (V ? 0.36 : 0.46);
+    const t = document.getElementById("t"), s = document.getElementById("s"), bloco = document.getElementById("bloco");
+    const larg = W * (V ? 0.84 : 0.72);
+    bloco.style.width = larg + "px";
+    const em = G.palavras(t, G.caixa(PX.t("titulo", "")));
+    s.textContent = PX.t("subtitulo", "");
+    PX.caber(t, larg, H * (V ? 0.26 : 0.38), 30);
+    PX.caber(s, larg, H * 0.08, 12);
+    bloco.style.top = cy - bloco.offsetHeight / 2 + "px";
+
+    // atrás do título: uma forma verde que respira e um contorno "curva de nível" que anda no mesmo ruído
+    const svg = G.svg(), root = document.getElementById("root");
+    root.insertBefore(svg, document.getElementById("texto"));
+    const R = V ? W * 0.42 : H * 0.36;
+    const formas = [
+      G.blob(svg, { cx: W * (V ? 0.56 : 0.56), cy, r: R, fill: G.cor("acento"), opac: 0.11, amp: 0.16, semente: 3, sx: V ? 1 : 1.35 }),
+      G.blob(svg, { cx: W * (V ? 0.44 : 0.42), cy: cy + R * 0.12, r: R * 1.18, stroke: G.cor("acento"), sw: Math.max(1, PX.u(1.5)), sop: 0.22, amp: 0.13, semente: 9, fase: 2, sx: V ? 1 : 1.35 }),
+      G.blob(svg, { cx: W * (V ? 0.44 : 0.42), cy: cy + R * 0.12, r: R * 1.32, stroke: G.cor("acento"), sw: 1, sop: 0.12, amp: 0.13, semente: 9, fase: 2.4, sx: V ? 1 : 1.35 })
+    ];
+    // raminho: caule desenhado + folhas que se abrem uma a uma
+    const base = V ? [W * 0.86, H * 0.6] : [W * 0.88, H * 0.74], topo = V ? [W * 0.62, H * 0.5] : [W * 0.73, H * 0.56];
+    const pts = [base, [base[0] - (base[0] - topo[0]) * 0.35, base[1] - (base[1] - topo[1]) * 0.55], [topo[0] + (base[0] - topo[0]) * 0.2, topo[1] + PX.u(10)], topo];
+    const caule = G.el("path", { d: G.curva(pts), fill: "none", stroke: G.cor("acento"), "stroke-width": Math.max(1.5, PX.u(3)), "stroke-linecap": "round", "stroke-opacity": 0.8 }, svg);
+    const folhas = [];
+    for (let k = 0; k < 4; k++) {
+      const f = 0.25 + k * 0.22, x = base[0] + (topo[0] - base[0]) * f, y = base[1] + (topo[1] - base[1]) * f;
+      folhas.push(G.folha(svg, x, y, PX.u(70 - k * 8), (k % 2 ? -150 : -50) + k * 6));
+    }
+
+    const tl = gsap.timeline({ paused: true });
+    G.luz(tl, 0.5, -0.25);
+    formas.forEach((f, i) => tl.fromTo(f, { cresce: 0.6 }, { cresce: 1, duration: 2.2, ease: "power3.out" }, i * 0.15));
+    G.mover(tl, formas);
+    tl.fromTo(svg, { opacity: 0 }, { opacity: 1, duration: 1.0, ease: "sine.inOut" }, 0);
+    tl.fromTo(caule, { drawSVG: "0%" }, { drawSVG: "100%", duration: 1.6, ease: "sine.inOut" }, 0.4);
+    G.abrirFolhas(tl, folhas, 0.8, 0.25);
+    G.sublinhado(tl, em, 1.4);
+    G.entrar(tl, t.querySelectorAll(".palavra"), 0.2, 0.12);
+    tl.fromTo(s, { opacity: 0, x: -PX.u(6) }, { opacity: 1, x: 0, duration: 0.6, ease: "power2.out" }, 1.0);
+    tl.to(bloco, { y: -PX.u(10), duration: PX.dur - 1.0, ease: "sine.inOut" }, 0.9);   // deriva de folha caindo, ao contrário
+    G.sair(tl, "#texto, svg.org");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

@@ -1,16 +1,24 @@
 # Revisão audiovisual por versão
 
-Esta primeira fatia indexa entregas do Jardim Vertical sem mudar `episodio.json`, publicar vídeos ou registrar decisões humanas. O arquivo `episodio.json` continua sendo a fonte de verdade do episódio; cada revisão é um manifesto aditivo e imutável que aponta para uma versão e para artefatos já validados.
+O `episodio.json` é a fonte de verdade do episódio. Cada revisão é um
+manifesto imutável que aponta para uma versão e seus artefatos. Na página do
+episódio, a revisão mais recente de cada linha abre expandida. Documentos
+Markdown abrem no leitor com Preview, RAW, índice e comentários por versão.
 
 ## Contrato para MORPH e workers
 
 Grave um manifesto por revisão em:
 
 ```text
-TARS-BRAIN/02-projetos/CANAIS/<canal>/episodios/<episodio>/revisoes/rev-<review_id>.json
+TARS-BRAIN/02-projetos/CANAIS/<canal>/episodios/<episodio>/DOCS/revisoes/<review_id>/rev-<review_id>.json
 ```
 
 O índice detecta `rev-*.json` automaticamente a cada cinco segundos. Use um `review_id` novo para cada entrega. Não altere um manifesto que já foi indexado, não sobrescreva o artefato de uma versão anterior e não derive aprovação de um worker concluído. Grave primeiro os artefatos permanentes, valide-os, calcule SHA-256 e só então publique o JSON por renomeação atômica de um `.tmp` para `.json`.
+
+O layout legado `<episodio>/revisoes/rev-<review_id>.json` continua disponível.
+Trabalhos fora de canal usam
+`02-projetos/<projeto>/<trabalho>/DOCS/revisoes/<review_id>/rev-<review_id>.json`
+e caminhos relativos à pasta do projeto.
 
 Contrato mínimo (todos os caminhos são relativos à pasta do canal; caminhos absolutos, `..`, MIME incompatível ou arquivo fora da raiz são recusados):
 
@@ -70,7 +78,52 @@ Em seguida, o worker envia `$review.url` diretamente pelo mecanismo Orca para Sa
 orca orchestration send --to orca_session_id:<sessão Orca do Samuel> --subject "Revisão EP04 · previa-v001" --body "<URL retornada pela API>"
 ```
 
-O retorno de feedback continua no Orca. O dashboard não envia notificações e não grava comentários, pins, timecodes nem decisões. Pins/timecodes por versão ficam no backlog.
+## Registro e entrega de decisões
+
+O Dashboard grava nova decisão em
+`<trabalho>/DOCS/revisoes/decisoes/<decision_id>.json` antes de enviar a
+notificação. A decisão contém os hashes do manifesto e do artefato e incorpora
+os comentários da versão. Revisão substituída ou artefato alterado retorna 409.
+
+`ORCA_REVIEW_WEBHOOK_URL` é uma variável do backend. No Windows, a configuração
+local padrão fica em `%LOCALAPPDATA%/Dashboard-TARS/review.env`, fora do checkout.
+`PAINEL_REVIEW_ENV_FILE` pode apontar para outro arquivo absoluto. Reinicie o
+backend pelo comando habitual. `GET /api/saude/review-webhook` informa somente
+`{"configurado":true}` ou `{"configurado":false}`.
+
+Para escrita, configure `PAINEL_REVIEW_OWNER` com o login autorizado do
+Tailscale, use `PAINEL_PUBLIC_URL` com a origem privada e mantenha o Node
+vinculado ao loopback. A identidade de escrita vem do Tailscale Serve.
+
+O POST leva o discriminante `event: "review.decision"`, o `decision_id`, o
+`decision_path` relativo ao BRAIN e o `decision_sha256`. A outbox SQLite repete
+falhas com backoff e o mesmo ID.
+HTTP 2xx marca a decisão como enviada. O recebimento e o resultado vêm de
+`<decision_id>.ack.json`, escrito pelo TARS. Após cinco minutos sem ack, a
+interface oferece reenvio com o mesmo ID. Ajuste o prazo com
+`PAINEL_REVIEW_ACK_TIMEOUT_MS`.
+
+### Fixture local do Document Reader
+
+No checkout isolado, rode `npm run review:fixture` e abra o link impresso pelo
+comando. O padrão é a porta `45392`. Para escolher outra porta, rode
+`npm run review:fixture -- 45393`. O comando gera roteiro e estrutura de
+exemplo em um `BRAIN_ROOT` temporário, usa SQLite separado e recebe o POST em
+um webhook simulado em `127.0.0.1`. Encerre com Ctrl+C para remover o ambiente
+temporário.
+
+Uma fixture manual também pode usar uma cópia dos artefatos em
+`STUDIO/contratos/fixtures`, preservando os arquivos e hashes originais.
+Configure `BRAIN_ROOT` e `PAINEL_DADOS` absolutos e isolados,
+`PAINEL_REVIEW_TEST=1` e `PAINEL_REVIEW_TEST_PROJECT` com o projeto da fixture.
+Decisões de teste são gravadas com `test:true` e prefixo `e2e-`.
+
+Testes comuns, `npm run dev` e o servidor local de fixture ignoram
+`review.env` e `ORCA_REVIEW_WEBHOOK_URL`. Para testar o envio, use
+`PAINEL_REVIEW_TEST_WEBHOOK_URL` com uma URL HTTP em `127.0.0.1`.
+O webhook real só entra no modo de teste em um E2E autorizado da automação,
+iniciado separadamente com `PAINEL_REVIEW_TEST=1` e
+`PAINEL_REVIEW_E2E_REAL=1`.
 
 ## Piloto e limites preservados
 

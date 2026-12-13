@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Transição do Orgânico (0,8 s): o VAZAMENTO DE LUZ. Uma onda de luz dourada atravessa a tela na diagonal, de baixo à esquerda
+// para cima à direita, e a imagem se dissolve numa névoa creme-dourada com folhas grandes e desfocadas à deriva; o corte fica
+// escondido na névoa, que se levanta devagar. Tudo em seno, sem borda dura. Origem: code2mp4 · motion-systems/organic (light leak).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical;
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const cl = x => Math.max(0, Math.min(1, x)), ss = x => { x = cl(x); return x * x * (3 - 2 * x); };
+const R = PX.aleatorio(8);
+const folhas = Array.from({ length: 9 }, () => ({ x: R(), y: R(), len: (0.22 + R() * 0.22) * M, rot: R() * 6.283, v: (R() - 0.5) * 0.5, cor: ["#6B9A4E", "#85AA5C", "#4E7A3B"][Math.floor(R() * 3)] }));
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const p = t / D, a = ss(1 - Math.abs(p - 0.5) / 0.3);    // névoa: cheia em p=0,5, some em 0,2 e 0,8
+  if (a <= 0) return;
+  g.fillStyle = `rgba(250,234,184,${0.93 * a})`; g.fillRect(0, 0, W, H);
+  // onda de luz dourada na diagonal
+  const c = -0.25 + 1.5 * p, dx = W * 0.5, dy = H * 0.5, L = Math.hypot(W, H);
+  g.save(); g.translate(W / 2, H / 2); g.rotate(-0.55); g.translate(-W / 2, -H / 2);
+  const gr = g.createLinearGradient(W * (c - 0.45), 0, W * (c + 0.45), 0);
+  gr.addColorStop(0, "rgba(255,200,90,0)"); gr.addColorStop(0.5, `rgba(255,213,110,${0.75 * Math.min(1, a * 1.6)})`); gr.addColorStop(1, "rgba(255,200,90,0)");
+  g.fillStyle = gr; g.fillRect(-L, -L, 3 * L, 3 * L); g.restore();
+  // folhas grandes e desfocadas à deriva
+  g.save(); g.filter = `blur(${Math.round(M * 0.012)}px)`;
+  for (const f of folhas) {
+    g.save(); g.translate(f.x * W + (p - 0.5) * W * 0.12, f.y * H - (p - 0.5) * H * 0.1); g.rotate(f.rot + f.v * p); g.globalAlpha = 0.5 * a; g.fillStyle = f.cor;
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(f.len * 0.3, -f.len * 0.4, f.len * 0.75, -f.len * 0.3, f.len, 0); g.bezierCurveTo(f.len * 0.75, f.len * 0.3, f.len * 0.3, f.len * 0.4, 0, 0); g.fill(); g.restore();
+  }
+  g.restore();
+};
+window.__ready = true;
+</script></body></html>

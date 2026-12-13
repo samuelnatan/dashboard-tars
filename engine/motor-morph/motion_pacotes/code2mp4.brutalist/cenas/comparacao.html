@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.brutalist/assets/brut.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.brutalist/assets/brut.js"></script>
+<style>
+  /* A × B como gráfico cru: duas barras chapadas saindo da borda esquerda (preta e vermelha), crescendo em catraca
+     (steps) junto com a contagem; no meio, um corte seco crava o fio da diferença */
+  #t { position: absolute; left: 5%; top: 9%; white-space: nowrap; transform-origin: 0 50%; }
+  #fio { position: absolute; left: 0; height: calc(var(--u) * 8); background: var(--extra2); transform-origin: 0 50%; }
+  .rot { position: absolute; left: 5%; font-size: calc(var(--u) * 50); white-space: nowrap; }
+  .bar { position: absolute; left: 0; transform-origin: 0 50%; }
+  .val { position: absolute; white-space: nowrap; letter-spacing: -0.05em; }
+  .val .leve { font-size: .5em; margin-left: .05em; }
+  #dl { position: absolute; width: calc(var(--u) * 8); background: var(--extra2); transform-origin: 50% 0; }
+  #dt { position: absolute; font-size: calc(var(--u) * 34); padding: calc(var(--u) * 8) calc(var(--u) * 16); white-space: nowrap; }
+  .m1 { right: calc(var(--u) * 60); top: calc(var(--u) * 90); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="palco">
+  <div class="letreiro" id="let"></div>
+  <i class="marca m1"></i>
+  <div class="grot" id="t"></div>
+  <div id="fio"></div>
+  <div class="mono rot" id="ra"></div><div class="bar laje" id="ba"></div><div class="grot val" id="va"><span class="n"></span><span class="leve"></span></div>
+  <div class="mono rot" id="rb"></div><div class="bar vermelho" id="bb"></div><div class="grot val" id="vb"><span class="n"></span><span class="leve"></span></div>
+  <div id="dl"></div><div class="caixa mono" id="dt"></div>
+</div><div class="estrobo" id="estrobo"></div></div>
+<script>
+BR.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const titulo = PX.t("titulo", ""), A = PX.t("a", "A"), B = PX.t("b", "B"), va = PX.t("valor_a", ""), vb = PX.t("valor_b", "");
+  const t = $("t");
+  t.textContent = titulo;
+  t.style.fontSize = PX.u(100) + "px";
+  PX.caber(t, W * (V ? 0.88 : 0.7), H * (V ? 0.06 : 0.1));
+  if (!titulo) t.style.display = "none";
+  const yFio = titulo ? t.offsetTop + t.offsetHeight + PX.u(16) : H * 0.1;
+  $("fio").style.top = yFio + "px";
+  $("fio").style.width = (titulo ? t.offsetLeft + t.offsetWidth + PX.u(40) : W * 0.4) + "px";
+  const ea = PX.numero(va), eb = PX.numero(vb);
+  const na = ea ? ea.n : 1, nb = eb ? eb.n : 1, mx = Math.max(na, nb, 1e-9);
+  const barMax = W * (V ? 0.5 : 0.6), altBar = PX.u(V ? 120 : 130);
+  const linhas = [[ $("ra"), $("ba"), $("va"), A, va, ea, na ], [ $("rb"), $("bb"), $("vb"), B, vb, eb, nb ]];
+  let y = yFio + PX.u(V ? 90 : 70);
+  linhas.forEach(([r, b, v, nome, txt, e, n]) => {
+    r.textContent = nome;
+    PX.caber(r, W * 0.88, PX.u(80), PX.u(20));
+    r.style.top = y + "px";
+    y += r.offsetHeight + PX.u(10);
+    b.style.top = y + "px"; b.style.height = altBar + "px";
+    const larg = Math.max(PX.u(60), barMax * n / mx) + W * 0.05;
+    b.style.width = larg + "px";
+    v.querySelector(".n").textContent = e ? PX.formatar(e.n, { ...e, suf: "" }) : txt;
+    v.querySelector(".leve").textContent = e ? e.suf.trim() : "";
+    v.style.fontSize = altBar * 1.05 + "px";
+    v.style.left = (larg + PX.u(24)) + "px";
+    PX.caber(v, W * 0.95 - larg - PX.u(24), altBar * 1.1);
+    v.style.top = (y + altBar - v.offsetHeight * 0.96) + "px";
+    y += altBar + PX.u(V ? 70 : 54);
+  });
+  // diferença (só quando as unidades batem)
+  const dif = ea && eb && ea.suf.trim() === eb.suf.trim() ? Math.abs(nb - na) : null;
+  const menor = na <= nb ? linhas[0] : linhas[1];
+  const xDif = parseFloat(menor[1].style.width);
+  const yTop = parseFloat(linhas[0][1].style.top), yBot = parseFloat(linhas[1][1].style.top) + altBar;
+  Object.assign($("dl").style, { left: (xDif - PX.u(4)) + "px", top: (yTop - PX.u(16)) + "px", height: (yBot - yTop + PX.u(40)) + "px" });
+  const dt = $("dt");
+  dt.textContent = dif !== null ? "Δ " + PX.formatar(dif, { ...ea, pre: "", casas: Math.max(ea.casas, eb.casas) }) : "";
+  dt.style.top = (yBot + PX.u(30)) + "px";
+  dt.style.left = Math.min(xDif + PX.u(20), W * 0.94 - dt.offsetWidth) + "px";
+  gsap.set(["#dl", dt], { autoAlpha: 0 });
+
+  const tl = gsap.timeline({ paused: true });
+  BR.estrobo(tl, 0);
+  BR.letreiro(tl, $("let"), `${A} ${va}  ■  ${B} ${vb}`);
+  BR.pancada(tl, t, 0.06, { duration: 0.26 });
+  tl.fromTo("#fio", { scaleX: 0 }, { scaleX: 1, duration: 0.24, ease: "steps(6)" }, 0.28);
+  linhas.forEach(([r, b, v, nome, txt, e], i) => {
+    const t0 = 0.4 + i * 0.22;
+    tl.fromTo(r, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01, ease: "none" }, t0);
+    tl.fromTo(b, { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: "steps(12)" }, t0);
+    tl.fromTo(v, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01, ease: "none" }, t0);
+    if (e) {
+      const o = { n: 0 }, el = v.querySelector(".n"), f = { ...e, suf: "" };
+      el.textContent = PX.formatar(0, f);
+      tl.to(o, { n: e.n, duration: 0.6, ease: "steps(12)", onUpdate: () => { el.textContent = PX.formatar(o.n, f); } }, t0);
+    }
+  });
+  if (dif !== null) {
+    tl.set("#dl", { autoAlpha: 1 }, PX.dur * 0.42).set(dt, { autoAlpha: 1 }, PX.dur * 0.42);
+    BR.estrobo(tl, PX.dur * 0.42 - 2 * BR.Q);
+  }
+  tl.to(["#va", "#vb"], { x: PX.u(16), duration: PX.dur - 1.6, ease: "none" }, 1.2);
+  BR.inverter(tl, PX.dur * 0.7);
+  BR.fim(tl);
+});
+</script></body></html>

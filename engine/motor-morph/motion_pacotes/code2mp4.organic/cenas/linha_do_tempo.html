@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.organic/assets/organico.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.organic/assets/organico.js"></script>
+<style>
+  #texto { position: absolute; inset: 0; }
+  #t { position: absolute; font-size: calc(var(--u) * 66); }
+  .marco { position: absolute; }
+  .marco .ano { display: block; font-size: calc(var(--u) * 78); white-space: nowrap; line-height: 1; }
+  .marco .txt { display: block; font-size: calc(var(--u) * 47); line-height: 1.35; color: var(--texto); }
+  .h .marco { text-align: center; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="papel"></div><div id="grao"></div>
+  <div id="texto"><div class="titulo" id="t"></div><div id="marcos"></div></div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  G.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    if (!V) document.getElementById("texto").classList.add("h");
+    const t = document.getElementById("t");
+    G.palavras(t, G.caixa(PX.t("titulo", "")));
+    t.style.width = W * 0.8 + "px";
+    PX.caber(t, W * 0.8, H * (V ? 0.07 : 0.1), 18);
+    t.style.left = W * (V ? 0.08 : 0.07) + "px";
+    t.style.top = H * (V ? 0.06 : 0.09) + "px";
+    const itens = PX.lista("itens").slice(0, 4).map(x => typeof x === "object" ? x : { data: String(x).split(/\s*[—–-]\s*/)[0], texto: String(x).split(/\s*[—–-]\s*/).slice(1).join(" — ") });
+    const n = Math.max(1, itens.length);
+
+    // trepadeira: caule ondulado que cresce (DrawSVG), uma flor por data, folhinhas entre as flores
+    const svg = G.svg(), root = document.getElementById("root");
+    root.insertBefore(svg, document.getElementById("texto"));
+    const fundo = [G.blob(svg, { cx: W * 0.5, cy: H * (V ? 0.4 : 0.47), r: V ? W * 0.5 : H * 0.36, fill: G.cor("acento"), opac: 0.06, amp: 0.2, semente: 61, sx: V ? 1 : 2.1 })];
+    const A = V ? H * 0.19 : W * 0.06, B = V ? H * 0.63 : W * 0.94, eixo = V ? W * 0.15 : H * 0.44, onda = V ? W * 0.025 : H * 0.03;
+    const P = s => { const a = A + (B - A) * s, o = Math.sin(s * Math.PI * 2 * (n === 4 ? 1.75 : 1.5) + 0.6) * onda; return V ? [eixo + o, a] : [a, eixo + o]; };
+    const pts = [];
+    for (let k = 0; k <= 32; k++) pts.push(P(k / 32));
+    const caule = G.el("path", { d: G.curva(pts), fill: "none", stroke: G.cor("acento"), "stroke-width": Math.max(1.5, PX.u(3.2)), "stroke-linecap": "round", "stroke-opacity": 0.75 }, svg);
+    const ss = itens.map((_, i) => n === 1 ? 0.5 : 0.1 + i * 0.8 / (n - 1));
+    const folhas = [];
+    for (let k = 0; k < (n - 1) * 2 + 2; k++) {
+      const s = 0.04 + k * 0.92 / ((n - 1) * 2 + 1), [x, y] = P(s);
+      if (ss.some(q => Math.abs(q - s) < 0.05)) continue;
+      folhas.push({ s, el: G.folha(svg, x, y, PX.u(44), (V ? 0 : -90) + (k % 2 ? 40 : -40) + (V ? (k % 2 ? 0 : 180) : 0), G.cor("acento"), 0.6) });
+    }
+    const caixa = document.getElementById("marcos"), flores = [];
+    itens.forEach((it, i) => {
+      const [x, y] = P(ss[i]);
+      // flor: cinco pétalas que abrem girando + miolo de ouro (o ouro da cena)
+      const g = G.el("g", { transform: `translate(${x},${y})` }, svg), pet = G.el("g", {}, g), rp = PX.u(V ? 20 : 24);
+      for (let k = 0; k < 5; k++) G.el("ellipse", { cx: 0, cy: -rp, rx: rp * 0.55, ry: rp, transform: `rotate(${k * 72})`, fill: G.cor("acento"), "fill-opacity": 0.78 }, pet);
+      const miolo = G.el("circle", { r: rp * 0.42, fill: G.cor("extra1") }, g);
+      const d = document.createElement("div");
+      d.className = "marco";
+      d.innerHTML = '<span class="titulo ano"></span><span class="corpo txt"></span>';
+      d.querySelector(".ano").textContent = it.data || "";
+      d.querySelector(".txt").textContent = it.texto || "";
+      caixa.appendChild(d);
+      if (V) {
+        const larg = W * 0.62;
+        d.style.width = larg + "px";
+        PX.caber(d.querySelector(".ano"), larg, H * 0.045, 14);
+        PX.caber(d.querySelector(".txt"), larg, H * 0.09, 12);
+        d.style.left = W * 0.27 + "px";
+        d.style.top = y - d.offsetHeight / 2 + "px";
+      } else {
+        const larg = Math.min(W * 0.26, W * 0.92 / n);
+        d.style.width = larg + "px";
+        PX.caber(d.querySelector(".ano"), larg, H * 0.085, 14);
+        PX.caber(d.querySelector(".txt"), larg, H * 0.17, 12);
+        const ano = d.querySelector(".ano"), txt = d.querySelector(".txt");
+        d.style.left = Math.min(W * 0.96 - larg, Math.max(W * 0.04, x - larg / 2)) + "px";
+        // data acima do caule, texto abaixo: a flor fica entre os dois
+        d.style.top = y - rp * 1.6 - ano.offsetHeight - PX.u(10) + "px";
+        txt.style.marginTop = rp * 3.2 + PX.u(20) + "px";
+      }
+      flores.push({ s: ss[i], pet, miolo, d });
+    });
+
+    const tl = gsap.timeline({ paused: true });
+    G.luz(tl, 0.2, -0.3);
+    G.mover(tl, fundo);
+    tl.fromTo(fundo[0].el, { opacity: 0 }, { opacity: 1, duration: 1.2, ease: "sine.inOut" }, 0);
+    G.entrar(tl, t.querySelectorAll(".palavra"), 0.1, 0.1);
+    const ini = 0.3, cresc = Math.min(2.6, PX.dur - 2.0);
+    tl.fromTo(caule, { drawSVG: "0%" }, { drawSVG: "100%", duration: cresc, ease: "sine.inOut" }, ini);
+    // sine.inOut: o caule passa pelo ponto s no instante em que (1 - cos(πu))/2 = s
+    const quando = s => ini + cresc * Math.acos(1 - 2 * s) / Math.PI;
+    folhas.forEach(f => G.abrirFolhas(tl, [f.el], quando(f.s), 0));
+    flores.forEach(f => {
+      const p = quando(f.s);
+      tl.fromTo(f.pet, { scale: 0, rotation: -90, transformOrigin: "50% 50%" }, { scale: 1, rotation: 0, duration: 1.2, ease: "power3.out" }, p - 0.05);
+      tl.fromTo(f.miolo, { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: 0.9, ease: "power3.out" }, p + 0.15);
+      tl.to(f.pet, { rotation: 18, duration: Math.max(0.5, PX.dur - p - 1.6), ease: "sine.inOut" }, p + 1.15);
+      G.entrar(tl, f.d.children, p + 0.05, 0.15, 12);
+    });
+    G.sair(tl, "#texto, svg.org");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

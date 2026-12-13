@@ -1,0 +1,6 @@
+/* Oswald e Space Mono (OFL, Google Fonts), as do demo kino-montage */
+@font-face{font-family:Osw;src:url(/lemo.kino-montage/assets/Oswald-500.ttf);font-weight:500 600}
+@font-face{font-family:Osw;src:url(/lemo.kino-montage/assets/Oswald-700.ttf);font-weight:700}
+@font-face{font-family:Mono;src:url(/lemo.kino-montage/assets/SpaceMono-700.ttf);font-weight:700}
+html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#141210}
+html.alpha,html.alpha body{background:transparent}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.editorial/assets/ed.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/SplitText.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.editorial/assets/ed.js"></script>
+<style>
+  /* cronologia em colunas de revista: fios de coluna que descem, ano em Playfair, fio curto e o fato em Source Serif;
+     lidas na ordem de leitura (esquerda→direita; no 9:16, de cima para baixo); o ano mais recente em ferrugem */
+  #t { position: absolute; left: 9%; top: 19%; }
+  html.vertical #t { left: 8%; top: 14%; }
+  #r { position: absolute; left: 9%; }
+  html.vertical #r { left: 8%; }
+  .col { position: absolute; }
+  .col .ano { white-space: nowrap; font-variant-numeric: lining-nums; }
+  .col .f { width: calc(var(--u) * 60); margin: .35em 0 .4em; }
+  .col .tx { font-size: calc(var(--u) * 46); }
+  .col .vr { position: absolute; left: calc(var(--u) * -36); top: 0; bottom: 0; }
+  html.vertical .col .vr { display: none; }
+  .col .hr { position: absolute; left: 0; right: 0; top: calc(var(--u) * -18); display: none; }
+  html.vertical .col .hr { display: block; }
+  .col:last-child .ano { color: var(--acento); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="pagina">
+  <div class="titulo" id="t"></div>
+  <div class="fio escuro" id="r"></div>
+  <div id="cols"></div>
+</div></div>
+<script>
+ED.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const t = $("t"), larg = W * (V ? 0.84 : 0.82), x0 = W * (V ? 0.08 : 0.09);
+  t.textContent = PX.t("titulo", "");
+  t.style.width = larg + "px";
+  t.style.fontSize = PX.u(V ? 100 : 90) + "px";
+  PX.caber(t, larg, H * (V ? 0.1 : 0.12));
+  const base = t.offsetTop + t.offsetHeight;
+  Object.assign($("r").style, { top: (base + PX.u(26)) + "px", width: larg + "px" });
+  const itens = PX.lista("itens").slice(0, 4).map(x => typeof x === "object" ? x : { data: String(x), texto: "" }), n = itens.length;
+  const topo = base + PX.u(V ? 70 : 80), fundo = H * (V ? 0.63 : 0.74);
+  const colW = V ? larg : (larg - PX.u(36) * (n - 1)) / n, altC = V ? (fundo - topo) / n - PX.u(24) : fundo - topo;
+  let tam = PX.u(V ? 110 : 120);
+  const cols = itens.map((it, i) => {
+    const c = document.createElement("div"); c.className = "col";
+    c.innerHTML = '<i class="vfio vr"></i><i class="fio hr"></i><div class="cont"><div class="titulo ano"></div><div class="fio escuro f"></div><div class="corpo tx"></div></div>';
+    c.querySelector(".ano").textContent = it.data; c.querySelector(".tx").textContent = it.texto;
+    $("cols").appendChild(c);
+    c.style.width = colW + "px";
+    const ct = c.querySelector(".cont");  // mede só o conteúdo (o fio de coluna fica fora da caixa)
+    ct.style.fontSize = tam + "px";
+    tam = Math.min(tam, PX.caber(ct, colW, altC));
+    return c;
+  });
+  cols.forEach((c, i) => {
+    c.querySelector(".cont").style.fontSize = tam + "px";
+    if (V) Object.assign(c.style, { left: x0 + "px", top: (topo + i * (altC + PX.u(24))) + "px" });
+    else Object.assign(c.style, { left: (x0 + i * (colW + PX.u(36))) + "px", top: topo + "px" });
+    if (i === 0) { c.querySelector(".vr").style.display = "none"; c.querySelector(".hr").style.display = "none"; }
+  });
+
+  const tl = gsap.timeline({ paused: true });
+  ED.cabeca(tl, "Cronologia", "Nº 06");
+  ED.camera(tl);
+  ED.manchete(tl, ED.linhas(t), 0.1);
+  ED.fio(tl, "#r", 0.4, 0.7);
+  cols.forEach((c, i) => {
+    const t0 = 0.5 + i * 0.3;
+    ED.vfio(tl, c.querySelector(".vr"), t0 - 0.1, 0.7);
+    ED.fio(tl, c.querySelector(".hr"), t0 - 0.1, 0.6);
+    ED.apoio(tl, c.querySelector(".ano"), t0);
+    ED.fio(tl, c.querySelector(".f"), t0 + 0.2, 0.5, "expo.out");
+    ED.corpo(tl, ED.linhas(c.querySelector(".tx")), t0 + 0.3);
+  });
+  ED.fim(tl);
+});
+</script></body></html>

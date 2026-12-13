@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Transição do Tecnológico (0,33 s): a DISSOLUÇÃO EM GRADE 4×3 (3×4 no 9:16). Cada ladrilho liga num instante próprio (sorteado)
+// com um clarão azul e vira um painel escuro de 1 px com um código hexadecimal; no meio todos estão ligados (o corte fica
+// escondido) e depois cada um desliga também no seu instante. Origem: code2mp4 · motion-systems/tech (grid dissolve, power2.inOut).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.25 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const cl = x => Math.max(0, Math.min(1, x)), R = PX.aleatorio(33);
+const cols = V ? 3 : 4, rows = V ? 4 : 3, tw = W / cols, th = H / rows;
+const tiles = Array.from({ length: cols * rows }, () => ({ a: R() * 0.75, b: R() * 0.75, hex: "0x" + Math.floor(R() * 256).toString(16).toUpperCase().padStart(2, "0") }));
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const p = t / D, cin = cl(p / 0.4), cout = cl((p - 0.5) / 0.4);
+  g.font = `500 ${Math.round(30 * u)}px TechMonoT`; g.textAlign = "center"; g.textBaseline = "middle";
+  tiles.forEach((k, i) => {
+    const x = (i % cols) * tw, y = Math.floor(i / cols) * th;
+    const ligado = p < 0.5 ? cin > k.a : cout <= k.b, ref = p < 0.5 ? cin - k.a : k.b - cout + 0.05;
+    if (!ligado) return;
+    g.fillStyle = "#0D1117"; g.fillRect(x, y, tw + 1, th + 1);
+    g.fillStyle = `rgba(31,111,235,${0.45 * cl(1 - ref / 0.18)})`; g.fillRect(x, y, tw + 1, th + 1);    // clarão azul ao ligar/desligar
+    g.strokeStyle = "rgba(88,166,255,0.7)"; g.lineWidth = 2 * u; g.strokeRect(x + u, y + u, tw - 2 * u, th - 2 * u);
+    g.fillStyle = "rgba(88,166,255,0.55)"; g.fillText(k.hex, x + tw / 2, y + th / 2);
+    g.fillStyle = "rgba(88,166,255,0.18)"; g.fillRect(x, y + (th * ((p * 3 + i * 0.17) % 1)), tw, 2 * u);   // varredura
+  });
+};
+(async () => {
+  const ff = new FontFace("TechMonoT", "url(/code2mp4.tech/assets/JetBrainsMono-500.ttf)"); await ff.load(); document.fonts.add(ff);
+  window.__ready = true;
+})();
+</script></body></html>

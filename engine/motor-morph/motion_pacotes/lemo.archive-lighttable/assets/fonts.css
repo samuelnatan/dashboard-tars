@@ -1,0 +1,7 @@
+/* Fontes OFL (licenças OFL-*.txt nesta pasta): IBM Plex Mono para identificadores e leituras, Plex Sans para rótulos,
+   Plex Serif só para títulos — os papéis tipográficos do estilo archive-lighttable do lemo-opuscar */
+@font-face{font-family:'PM';src:url(IBMPlexMono-400.ttf);font-weight:400}
+@font-face{font-family:'PM';src:url(IBMPlexMono-500.ttf);font-weight:500}
+@font-face{font-family:'PS';src:url(IBMPlexSans-400.ttf);font-weight:400}
+@font-face{font-family:'PS';src:url(IBMPlexSans-500.ttf);font-weight:500}
+@font-face{font-family:'SS';src:url(IBMPlexSerif-500.ttf);font-weight:500}

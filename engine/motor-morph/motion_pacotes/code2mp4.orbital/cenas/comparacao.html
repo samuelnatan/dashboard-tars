@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.orbital/assets/orbital.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.orbital/assets/orbital.js"></script>
+<style>
+  #mundo, #texto { position: absolute; inset: 0; }
+  #t { position: absolute; left: 0; right: 0; text-align: center; font-size: calc(var(--u) * 47); white-space: nowrap; }
+  .lado { position: absolute; text-align: center; }
+  .lado .val { display: block; font-size: calc(var(--u) * 150); white-space: nowrap; }
+  .lado .nom { display: block; font-size: calc(var(--u) * 47); letter-spacing: .06em; white-space: nowrap; margin-top: calc(var(--u) * 14); }
+  #x { position: absolute; font-family: "BSC", sans-serif; font-weight: 500; color: var(--extra2); font-size: calc(var(--u) * 40); }
+  #rel { position: absolute; left: 7%; top: 8%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="espaco"></div>
+  <div id="mundo"></div>
+  <div id="texto">
+    <div class="sub" id="t"></div>
+    <div class="lado" id="la"><span class="titulo valor val"></span><span class="sub nom"></span></div>
+    <div class="lado" id="lb"><span class="titulo valor val"></span><span class="sub nom"></span></div>
+    <div id="x">×</div>
+    <div class="tele" id="rel"></div>
+  </div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  O.pronto().then(() => {
+    const V = PX.vertical;
+    const va = PX.t("valor_a", "0"), vb = PX.t("valor_b", "0");
+    const na = PX.numero(va), nb = PX.numero(vb), A = na ? Math.abs(na.n) : 1, B = nb ? Math.abs(nb.n) : 1, M = Math.max(A, B, 1e-9);
+    const t = document.getElementById("t");
+    t.textContent = PX.t("titulo", "");
+    PX.caber(t, PX.W * 0.8, PX.H * 0.08, 12);
+    t.style.top = PX.H * (V ? 0.07 : 0.1) + "px";
+    // cada lado é um sistema: o raio da órbita segue o valor (área visual comparável), o maior leva o corpo SOP laranja
+    const centros = V ? [[PX.W / 2, PX.H * 0.24], [PX.W / 2, PX.H * 0.49]] : [[PX.W * 0.29, PX.H * 0.47], [PX.W * 0.71, PX.H * 0.47]];
+    const Rmax = V ? PX.W * 0.4 : PX.W * 0.2, achat = V ? 0.3 : 0.42;
+    const camadas = O.ceu(71), svg = O.svg(), sistemas = [];
+    [["#la", va, PX.t("a", ""), A], ["#lb", vb, PX.t("b", ""), B]].forEach(([sel, val, nome, x], i) => {
+      const L = document.querySelector(sel), [cx, cy] = centros[i], R = Rmax * Math.max(0.3, Math.sqrt(x / M));
+      L.querySelector(".val").textContent = val;
+      L.querySelector(".nom").textContent = nome;
+      const larg = V ? PX.W * 0.8 : PX.W * 0.38;
+      PX.caber(L.querySelector(".val"), larg, PX.H * (V ? 0.07 : 0.14), 20);
+      PX.caber(L.querySelector(".nom"), larg, PX.H * 0.09, 12);
+      L.style.left = cx - L.offsetWidth / 2 + "px";
+      L.style.top = cy - L.offsetHeight / 2 + "px";
+      const maior = x === M;
+      sistemas.push(O.sistema(svg, { cx, cy, inc: -8, achat, aneis: [R, R * 1.18],
+        corpos: [{ orb: 0, a0: 0.8 + i * 2, vel: 0.7 - i * 0.12, r: maior ? 7 : 5, sop: maior && A !== B }, { orb: 1, a0: 3.9 + i, vel: 0.5 - i * 0.1, r: 3 }] }));
+    });
+    const x = document.getElementById("x");
+    x.style.left = (centros[0][0] + centros[1][0]) / 2 - x.offsetWidth / 2 + "px";
+    x.style.top = (centros[0][1] + centros[1][1]) / 2 - x.offsetHeight / 2 + "px";
+    // eixo fantasma ligando os dois focos
+    const eixo = O.el("line", { x1: centros[0][0], y1: centros[0][1], x2: centros[1][0], y2: centros[1][1], stroke: O.cor("texto"), "stroke-opacity": 0.1, "stroke-width": 1, "stroke-dasharray": `${PX.u(3)} ${PX.u(9)}` }, svg);
+
+    const tl = gsap.timeline({ paused: true });
+    O.entrada(tl, "#mundo", 0, 1.0);
+    O.derivaCeu(tl, camadas, 40, 20);
+    O.mover(tl, sistemas);
+    tl.fromTo(eixo, { drawSVG: "50% 50%" }, { drawSVG: "0% 100%", duration: 1.2, ease: "expo.out" }, 0.3);
+    sistemas.forEach((s, i) => s.orbitas.forEach((o, k) => tl.fromTo(o.el, { drawSVG: "0%" }, { drawSVG: "100%", duration: 1.6, ease: "expo.out" }, 0.35 + i * 0.25 + k * 0.15)));
+    tl.fromTo(t, { opacity: 0, x: -PX.u(10) }, { opacity: 1, x: 0, duration: 0.5, ease: "power2.out" }, 0.3);
+    ["#la", "#lb"].forEach((sel, i) => {
+      const L = document.querySelector(sel), val = i ? vb : va;
+      tl.fromTo(L.querySelector(".val"), { scale: 0.95, opacity: 0 }, { scale: 1, opacity: 0.9, duration: 0.5, ease: "power4.out" }, 0.5 + i * 0.25);
+      PX.contar(tl, L.querySelector(".val"), val, 0.5 + i * 0.25, 1.8, "expo.out");
+      tl.fromTo(L.querySelector(".nom"), { opacity: 0, x: -PX.u(10) }, { opacity: 1, x: 0, duration: 0.4, ease: "power2.out" }, 0.9 + i * 0.25);
+    });
+    tl.fromTo(x, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 1.0);
+    O.relogio(tl, document.getElementById("rel"));
+    O.telemetria(tl, ["#rel"], 0.6);
+    O.saida(tl, "#texto", PX.dur - 0.4);
+    tl.to("#mundo", { opacity: 0, duration: 0.38, ease: "power3.in" }, PX.dur - 0.4);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

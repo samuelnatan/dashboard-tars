@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>window.MOTOR MORPH = Object.assign(window.MOTOR MORPH || {}, { dur: 0.6, alpha: true }); document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Transição (0,6 s): a passagem do satélite. Uma frente de varredura suave (nunca uma linha dura) desce de norte a sul
+// cobrindo a tela com a placa escura do analista (azul-preto, graticulado fino); no meio tudo está coberto e o corte
+// acontece; a segunda passagem continua para o sul revelando a imagem nova. Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { g, W, H, DUR } = S;
+const B = 170;
+function faixa(ya, yb, a0, a1) { const gr = g.createLinearGradient(0, ya, 0, yb); gr.addColorStop(0, `rgba(7,11,14,${a0})`); gr.addColorStop(.5, `rgba(60,70,76,${Math.max(a0, a1) * .9})`); gr.addColorStop(1, `rgba(7,11,14,${a1})`); g.fillStyle = gr; g.fillRect(0, ya, W, yb - ya); }
+window.DUR = DUR;
+window.render = async t => {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  const meio = DUR / 2;
+  // frente de baixo (y1) desce até cobrir; depois a frente de cima (y0) desce liberando a imagem
+  const y1 = t < meio ? S.ss(t / meio) * (H + 2 * B) - B : H + B, y0 = t < meio ? -B : S.ss((t - meio) / meio) * (H + 2 * B) - B;
+  const s0 = y0 + B, s1 = y1 - B;
+  if (s1 > s0) {
+    g.fillStyle = '#070B0E'; g.fillRect(0, s0, W, s1 - s0);
+    g.strokeStyle = 'rgba(242,245,246,.09)'; g.lineWidth = 1; g.beginPath();
+    for (let x = 60; x < W; x += 120) { g.moveTo(x, Math.max(0, s0)); g.lineTo(x, Math.min(H, s1)); }
+    for (let y = 60; y < H; y += 120) if (y > s0 && y < s1) { g.moveTo(0, y); g.lineTo(W, y); }
+    g.stroke();
+  }
+  if (y1 < H + B) faixa(Math.max(s0, y1 - B), y1, 1, 0);
+  if (y0 > -B) faixa(y0, Math.min(s1, y0 + B), 0, 1);
+};
+await window.render(0);
+window.READY = true;
+</script></body></html>

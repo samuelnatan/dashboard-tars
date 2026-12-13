@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Transição da Aurora e vidro: o fim do demo 12-aurora-glass, em que o vidro se abre como cortina. Duas lâminas de
+// vidro fosco iluminadas pela aurora (índigo com manchas violeta/azul/ciano, 7% de branco, traço de 1 px aceso e brilho
+// no chanfro) deslizam devagar das laterais em curva de seno, fecham no meio e depois se abrem de novo. Nada rápido.
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const cl = x => Math.max(0, Math.min(1, x));
+const seno = x => 0.5 - 0.5 * Math.cos(Math.PI * cl(x));
+// a aurora é pintada uma vez num quadro do tamanho da tela; cada lâmina mostra o seu pedaço
+const au = document.createElement("canvas"); au.width = W; au.height = H;
+(() => {
+  const a = au.getContext("2d");
+  a.fillStyle = "#0c0a24"; a.fillRect(0, 0, W, H);
+  a.globalCompositeOperation = "lighter";
+  for (const [c, x, y, r] of [["124,92,255", 0.25, 0.3, 0.7], ["61,123,255", 0.75, 0.25, 0.6], ["63,224,232", 0.7, 0.8, 0.5], ["192,76,245", 0.2, 0.85, 0.55]]) {
+    const gr = a.createRadialGradient(W * x, H * y, 0, W * x, H * y, M * r);
+    gr.addColorStop(0, `rgba(${c},0.75)`); gr.addColorStop(1, `rgba(${c},0)`); a.fillStyle = gr; a.fillRect(0, 0, W, H);
+  }
+  a.globalCompositeOperation = "source-over"; a.fillStyle = "rgba(255,255,255,0.07)"; a.fillRect(0, 0, W, H);
+  const r = PX.aleatorio(12), im = a.getImageData(0, 0, W, H), d = im.data;  // 3% de ruído contra faixas
+  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 8; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  a.putImageData(im, 0, 0);
+})();
+function lamina(x, w, lado) {
+  if (w <= 0) return;
+  g.save(); g.beginPath(); g.rect(x, 0, w, H); g.clip(); g.drawImage(au, 0, 0); g.restore();
+  // borda viva: traço de 1 px e brilho no chanfro que encosta no meio
+  const xb = lado < 0 ? x + w : x;
+  const gr = g.createLinearGradient(xb, 0, xb - lado * M * 0.08, 0);
+  gr.addColorStop(0, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(lado < 0 ? xb - M * 0.08 : xb, 0, M * 0.08, H);
+  g.fillStyle = "rgba(255,255,255,0.6)"; g.fillRect(xb - (lado < 0 ? 1.5 : 0), 0, 1.5, H);
+}
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const p = cl(t / D);
+  const fecha = p < 0.5 ? seno(p / 0.5) : 1 - seno((p - 0.5) / 0.5);
+  const w = (W / 2 + 2) * fecha;
+  lamina(0, w, -1); lamina(W - w, w, 1);
+  if (fecha >= 0.999) g.drawImage(au, 0, 0);
+};
+window.__ready = true;
+</script></body></html>

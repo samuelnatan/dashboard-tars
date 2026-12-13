@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.cinematic/assets/cine.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.cinematic/assets/cine.js"></script>
+<style>
+  /* dado sobre a filmagem: penumbra oval, flare anamórfico cruzando o número, o número chega pela lente e conta
+     devagar, brilho especular passa uma vez; rótulo em Inter leve espaçada */
+  #sombra { position: absolute; left: 0; right: 0; background: radial-gradient(ellipse 42% 50% at 50% 50%, rgba(0,0,0,.6), rgba(0,0,0,.25) 55%, transparent 80%); }
+  html.vertical #sombra { background: radial-gradient(ellipse 70% 50% at 50% 50%, rgba(0,0,0,.6), rgba(0,0,0,.25) 55%, transparent 82%); }
+  #v { font-variant-numeric: lining-nums; white-space: nowrap; }
+  #r { font-size: calc(var(--u) * 47); }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="cam">
+  <div id="sombra"></div>
+  <div class="centro serifa brilha" id="v"></div>
+  <div class="centro corpo" id="r"></div>
+</div></div>
+<script>
+CN.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const valor = PX.t("valor", ""), v = $("v"), r = $("r");
+  v.textContent = valor; r.textContent = PX.t("rotulo", "");
+  v.style.fontSize = PX.u(V ? 220 : 230) + "px";
+  PX.caber(v, W * (V ? 0.84 : 0.6), H * (V ? 0.15 : 0.26));
+  const larg = W * (V ? 0.86 : 0.6);
+  r.style.cssText += `;width:${larg}px;left:${(W - larg) / 2}px;right:auto`;
+  PX.caber(r, larg, PX.u(110), PX.u(16));
+  const cy = H * (V ? 0.36 : 0.4), alt = v.offsetHeight + PX.u(40) + r.offsetHeight, topo = cy - alt / 2;
+  v.style.top = topo + "px";
+  r.style.top = (topo + v.offsetHeight + PX.u(40)) + "px";
+  Object.assign($("sombra").style, { top: (topo - H * 0.14) + "px", height: (alt + H * 0.28) + "px" });
+
+  const tl = gsap.timeline({ paused: true });
+  CN.atmosfera(tl, { halo: false });
+  tl.fromTo("#sombra", { opacity: 0 }, { opacity: 1, duration: 0.9, ease: "power2.out" }, 0);
+  CN.flare(tl, 0.05, topo + v.offsetHeight * 0.55, { dur: 1.4, de: -0.6, ate: 0.6 });
+  CN.foco(tl, v, 0.15, 1.3);
+  PX.contar(tl, v, valor, 0.15, 2.2, "power4.out");
+  tl.fromTo(r, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power3.out" }, 0.8);
+  CN.brilho(tl, v, 2.3, 1.3);
+  tl.to(v, { letterSpacing: "0.07em", duration: PX.dur - 1, ease: "power1.out" }, 0.6);
+  CN.fim(tl, "#cam");
+});
+</script></body></html>

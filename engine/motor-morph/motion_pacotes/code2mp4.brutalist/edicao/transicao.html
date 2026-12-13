@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Transição do Brutalista (0,2 s): a laje preta bate da esquerda para a direita sem aceleração nem desfoque, cobre a tela
+// inteira por um instante (faixa de perigo em diagonal no meio, quadrado vermelho na ponta) e sai pela direita do mesmo jeito.
+// O corte acontece escondido na laje. Origem: code2mp4 · motion-systems/brutalist (corte seco, "whip" e estrobo).
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.2 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const INK = "#141414", PAPER = "#EBE5D9", RED = "#E53935";
+const cl = x => Math.max(0, Math.min(1, x));
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const p = t / D;
+  const b = W * cl(p / 0.3), a = W * cl((p - 0.5) / 0.3);   // entra por p=0,3; sai a partir de p=0,5
+  if (b <= a || b <= 0) return;
+  g.save(); g.beginPath(); g.rect(a, 0, b - a, H); g.clip();
+  g.fillStyle = INK; g.fillRect(0, 0, W, H);
+  // faixa de perigo em diagonal no meio da laje
+  const y0 = H * 0.44, hh = H * 0.12;
+  g.save(); g.beginPath(); g.rect(0, y0, W, hh); g.clip();
+  g.fillStyle = PAPER;
+  for (let x = -hh * 2; x < W + hh * 2; x += 46 * u) { g.beginPath(); g.moveTo(x, y0 + hh); g.lineTo(x + 22 * u, y0 + hh); g.lineTo(x + 22 * u + hh, y0); g.lineTo(x + hh, y0); g.fill(); }
+  g.restore();
+  g.fillStyle = PAPER; g.textBaseline = "alphabetic"; g.textAlign = "left"; g.font = `900 ${Math.round(Math.min(H * 0.2, W * 0.2))}px BrutInter`; g.letterSpacing = `${-0.035 * 0.2 * M}px`;
+  g.fillText("CORTE", W * 0.07, H * 0.3);
+  g.restore();
+  // pontas: fio de papel e quadrado vermelho
+  if (b < W) { g.fillStyle = PAPER; g.fillRect(b - 10 * u, 0, 10 * u, H); g.fillStyle = RED; g.fillRect(b - 10 * u - 0.07 * H, H * 0.12, 0.07 * H, 0.07 * H); }
+  if (a > 0) { g.fillStyle = PAPER; g.fillRect(a, 0, 10 * u, H); }
+};
+(async () => {
+  const f = new FontFace("BrutInter", "url(/code2mp4.brutalist/assets/InterTight-900.ttf)"); await f.load(); document.fonts.add(f);
+  window.__ready = true;
+})();
+</script></body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent}</style>
+</head><body>
+<script type="module">
+// Transição da edição: a lupa. O aro preto com bisel da lupa entra e cresce a partir do centro; por dentro dele vem a luz
+// fria da mesa (quase branca) e toma a tela inteira no meio — "entrar na lente" — e depois a lente se abre de novo
+// mostrando a imagem seguinte. As transições do estilo são feitas pela lupa e pelo deslize, nunca por cortes secos.
+// Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
+const P = window.MOTOR MORPH || {}, W = P.largura || 1920, H = P.altura || 1080, DUR = P.dur || .7;
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;inset:0;width:100vw;height:100vh';
+document.body.appendChild(cv); const g = cv.getContext('2d');
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const RMAX = Math.hypot(W, H) / 2 * 1.08;
+window.DUR = DUR;
+window.render = tt => {
+  const u = tt / DUR;
+  g.clearRect(0, 0, W, H);
+  // primeira metade: a lente cresce com a mesa clara dentro; segunda: um furo cresce no meio mostrando a próxima imagem
+  const R = (u < .5 ? eio(u / .5) : 1) * RMAX, furo = u < .5 ? 0 : eio((u - .5) / .5) * RMAX;
+  if (R <= 1) return;
+  const aro = Math.min(W, H) * .028;
+  g.save(); g.beginPath(); g.arc(W / 2, H / 2, R, 0, 7); if (furo > 0) g.arc(W / 2, H / 2, furo, 0, 7, true); g.clip('evenodd');
+  const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, RMAX); gr.addColorStop(0, '#f7f9fb'); gr.addColorStop(1, '#e3e7ec');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();
+  // aro preto com bisel (o anel da lupa), na borda que se move
+  for (const r of [R, furo]) {
+    if (r <= 1 || r >= RMAX * .99) continue;
+    g.lineWidth = aro; g.strokeStyle = '#0b0c0e'; g.beginPath(); g.arc(W / 2, H / 2, r, 0, 7); g.stroke();
+    g.lineWidth = aro * .18; g.strokeStyle = 'rgba(190,195,200,.8)'; g.beginPath(); g.arc(W / 2, H / 2, Math.max(1, r - aro * .3), Math.PI * 1.05, Math.PI * 1.55); g.stroke();
+  }
+};
+window.render(0); window.READY = true;
+</script></body></html>

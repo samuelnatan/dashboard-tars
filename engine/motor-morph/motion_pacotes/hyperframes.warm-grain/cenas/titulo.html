@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.warm-grain/assets/grain.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.warm-grain/assets/grain.js"></script>
+<style>
+  /* o cartão de apresentação do original: verde-floresta, raio 30, título creme e subtítulo ocre, entra pela esquerda */
+  #card { position: absolute; left: 0; top: 0; background: var(--fundo2); border-radius: calc(var(--u) * 34); padding: calc(var(--u) * 56) calc(var(--u) * 80);
+    box-shadow: 0 calc(var(--u) * 15) calc(var(--u) * 40) rgba(0, 0, 0, 0.2); z-index: 5; }
+  #t { font-weight: 600; color: var(--fundo1); font-size: calc(var(--u) * 140); line-height: 1.05; letter-spacing: calc(var(--u) * -3); }
+  #s { font-weight: 400; color: var(--acento); font-size: calc(var(--u) * 58); line-height: 1.2; margin-top: calc(var(--u) * 16); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="papel" id="papel"></div>
+  <div id="card"><div class="inter" id="t"></div><div class="inter" id="s"></div></div>
+</div>
+<script>
+  PX.cores();
+  WG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical;
+    const cor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const card = document.getElementById("card"), t = document.getElementById("t"), s = document.getElementById("s");
+    t.textContent = PX.t("titulo", "Título");
+    s.textContent = PX.t("subtitulo", "");
+    if (!s.textContent) s.style.display = "none";
+    const larg = (V ? W * 0.9 : W * 0.62) - u(160);
+    t.style.maxWidth = larg + "px"; s.style.maxWidth = larg + "px";
+    PX.caber(t, larg, H * (V ? 0.22 : 0.4));
+    PX.caber(s, larg, H * 0.12, 16);
+    const cr = card.getBoundingClientRect();
+    const x0 = V ? W * 0.05 : W * 0.05, y0 = (V ? H * 0.3 : H * 0.42) - cr.height / 2;
+    gsap.set(card, { x: x0, y: y0 });
+    // folha de papel (o quadro da filmagem) e formas orgânicas à direita / embaixo
+    const papel = document.getElementById("papel");
+    if (!V) WG.pos(papel, W * 0.5, H * 0.1, W * 0.44, H * 0.58); else WG.pos(papel, W * 0.08, H * 0.36, W * 0.84, H * 0.26);
+    const D = V ? W * 0.32 : H * 0.34;
+    const circ = WG.pos(WG.el("div", "forma circulo ocre sombra"), V ? W * 0.6 : W * 0.78, V ? H * 0.06 : H * 0.06, D, D);
+    const pil = WG.pos(WG.el("div", "forma pilula terracota sombra"), V ? W * 0.12 : W * 0.66, V ? H * 0.5 : H * 0.6, D * 1.3, D * 0.42);
+    WG.icone(pil, D * 0.2);
+    const gota = WG.el("div", "forma");
+    WG.pos(gota, V ? W * 0.62 : W * 0.86, V ? H * 0.47 : H * 0.42, D * 0.5, D * 0.5);
+    WG.icone(gota, D * 0.5, cor("--extra2"));
+    const grao = WG.grao();
+
+    const tl = gsap.timeline({ paused: true });
+    WG.tremer(tl, grao);
+    tl.fromTo(papel, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 0.8, duration: 1.0, ease: "power2.inOut" }, 0);
+    tl.to(papel, { scale: 1, x: V ? 0 : -u(30), duration: 0.5, ease: "power2.inOut" }, 1.8);
+    tl.to(papel, { x: V ? 0 : u(10), y: V ? u(16) : u(20), scale: 0.94, duration: 0.5, ease: "power2.inOut" }, 3.2);
+    // o cartão desliza da esquerda (xPercent -120 → 0, power2.out 0,8 s)
+    tl.fromTo(card, { opacity: 0, xPercent: -120 }, { opacity: 1, xPercent: 0, duration: 0.8, ease: "power2.out" }, 0.15);
+    tl.from(s, { opacity: 0, y: u(14), duration: 0.6, ease: "power2.out" }, 0.6);
+    WG.chegar(tl, circ, u(40), u(15), 0.35);
+    WG.chegar(tl, pil, -u(10), u(40), 0.5);
+    WG.chegar(tl, gota, u(30), -u(20), 0.62);
+    WG.boiar(tl, circ, -u(16), u(10), 1.5);
+    WG.boiar(tl, pil, u(18), -u(6), 1.65);
+    tl.to(gota, { rotation: -16, y: u(10), duration: PX.dur - 2.2, ease: "sine.inOut" }, 1.8);
+    tl.to(card, { y: "-=" + u(10), duration: PX.dur - 1.5, ease: "sine.inOut" }, 1.0);
+    // saída: o cartão volta pela esquerda (power2.in), as formas encolhem
+    tl.to(card, { xPercent: -120, opacity: 0, duration: 0.4, ease: "power2.in" }, PX.dur - 0.45);
+    WG.sair(tl, [circ, pil, gota, papel]);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Transição do Desenho em linha: a caneta dourada desenha o horizonte de ponta a ponta (desacelerando,
+// cubic-bezier(0.65,0,0.35,1)) e a linha vira superfície: o azul-meia-noite cresce a partir dela e cobre a tela.
+// Na segunda metade a superfície se abre a partir do fio, que se divide em dois e esmaece para ~35%.
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const NOITE = "#0B1320", OURO = "233,215,165", lw = Math.max(2, M / 360), cy = H / 2;
+const cl = x => Math.max(0, Math.min(1, x));
+const io = x => (x = cl(x)) < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+// leve tremor de mão no traço (fixo, semeado)
+const rnd = PX.aleatorio(23), ond = Array.from({ length: 6 }, () => [rnd() * 6.28, 0.5 + rnd() * 2]);
+const yLinha = x => cy + M * 0.004 * ond.reduce((s, [f, k]) => s + Math.sin(f + k * x / W * 6.28), 0) / 3;
+function fio(x0, x1, dy, a) {
+  g.lineCap = "round";
+  for (const [larg, al] of [[lw * 7, 0.12 * a], [lw, a]]) {
+    g.strokeStyle = `rgba(${OURO},${al})`; g.lineWidth = larg; g.beginPath();
+    for (let x = x0; x <= x1; x += 12) (x === x0 ? g.moveTo : g.lineTo).call(g, x, yLinha(x) + dy);
+    g.lineTo(x1, yLinha(x1) + dy); g.stroke();
+  }
+}
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  const p = cl(t / D);
+  if (p < 0.5) {
+    const u = p / 0.5, xp = -lw + (W + 2 * lw) * io(u / 0.7);
+    const meia = (H / 2 + 4) * io((u - 0.45) / 0.55);  // linha → superfície
+    if (meia > 0) { g.fillStyle = NOITE; g.fillRect(0, cy - meia, W, 2 * meia); }
+    fio(0, Math.max(0, xp), 0, 1);
+    if (u < 0.72) {  // ponta acesa
+      const b = g.createRadialGradient(xp, yLinha(xp), 0, xp, yLinha(xp), M * 0.05);
+      b.addColorStop(0, "rgba(255,248,226,1)"); b.addColorStop(0.2, `rgba(${OURO},0.6)`); b.addColorStop(1, `rgba(${OURO},0)`);
+      g.fillStyle = b; g.beginPath(); g.arc(xp, yLinha(xp), M * 0.05, 0, 6.29); g.fill();
+    }
+    if (u >= 0.999) { g.fillStyle = NOITE; g.fillRect(0, 0, W, H); fio(0, W, 0, 1); }
+  } else {
+    const u = (p - 0.5) / 0.5, ab = (H / 2 + 8) * io(u);
+    g.fillStyle = NOITE;
+    g.fillRect(0, 0, W, Math.max(0, cy - ab)); g.fillRect(0, cy + ab, W, H);
+    const a = 1 - 0.65 * cl(u / 0.6) - 0.35 * cl((u - 0.6) / 0.4);
+    if (ab < 1) fio(0, W, 0, 1); else { fio(0, W, -ab, a); fio(0, W, ab, a); }
+  }
+};
+window.__ready = true;
+</script></body></html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Linha do tempo: a linha única atravessa o quadro (no 9:16, desce) e em cada marco dá um laço de mão; a câmera
+// virtual acompanha a ponta acesa de perto e, no fim, recua para revelar a linha inteira como um pôster (a assinatura
+// do original). Cada laço vira um pequeno disco de ouro quando a ponta passa; a data entra em Cormorant e o fato
+// entra espaçado, de fora para dentro.
+import * as L from '/mg15.02-line-art/assets/linha.js';
+const { W, H, V, U, ctx, clamp, lerp, smooth } = L;
+
+L.iniciar(() => {
+  const tit = PX.t('titulo', ''), itens = (PX.campos.itens || []).filter(Boolean).slice(0, 4).map((x) => (typeof x === 'string' ? { data: x, texto: '' } : x));
+  const n = Math.max(1, itens.length), r = (V ? 30 : 40) * U;
+  const dir = V ? [0, 1] : [1, 0];
+  const ax = V ? W * 0.14 : H * 0.5;   // 16:9: altura da linha; 9:16: x da linha
+  const pos = itens.map((_, i) => lerp(V ? H * 0.2 : W * 0.14, V ? H * 0.56 : W * 0.86, n > 1 ? i / (n - 1) : 0.5));
+  const P = (s) => (V ? [ax, s] : [s, ax]);
+  const pecas = [{ n: 'entra', a: 0.14, d: `M${V ? `${ax},${H * 0.1}` : `${-60 * U},${ax}`} L${P(pos[0] - 1.8 * r)}` }];
+  pos.forEach((s, i) => {
+    pecas.push({ n: 'l' + i, a: 0.3, d: L.laco(...P(s), r, dir, 1) });
+    pecas.push({ n: 'c' + i, a: 0.14, d: `L${P(i < n - 1 ? pos[i + 1] - 1.8 * r : (V ? H * 0.62 : W + 60 * U))}` });
+  });
+  const chaves = [[0, 0]], passo = 2.6 / n;
+  pos.forEach((_, i) => { chaves.push([0.25 + passo * (i + 0.7), 'l' + i + '>']); chaves.push([0.25 + passo * (i + 0.7) + 0.12, 'l' + i + '>']); });
+  chaves.push([0.25 + passo * n + 0.35, 1]);
+  const pen = L.caneta(pecas, { chaves });
+  // centro de cada laço (para o disco de ouro): o laço sobe ~1.2r para o lado
+  const centro = pos.map((s) => (V ? [ax + 1.2 * r, s - 0.25 * r] : [s - 0.25 * r, ax - 1.2 * r]));
+  const tL = pos.map((_, i) => pen.tempoDe(pen.fim['l' + i]));
+  const espaco = V ? (pos[1] ?? H) - pos[0] : W / n;
+  const fits = itens.map((it) => ({
+    d: L.caber(it.data || '', { peso: 600, size: (V ? 92 : 120) * U, maxW: V ? W * 0.7 : espaco * 0.9, linhas: 1 }),
+    x: L.caber(it.texto || '', { peso: 500, size: (V ? 50 : 54) * U, min: 14 * U, maxW: V ? W * 0.7 : espaco * 0.86, maxH: V ? espaco * 0.5 : H * 0.2, linhas: 3, lh: 1.25 }),
+  }));
+  const ftt = tit ? L.caber(tit.toUpperCase(), { peso: 600, size: (V ? 52 : 48) * U, maxW: W * 0.84, linhas: 2, track: 0.28, lh: 1.35 }) : null;
+
+  return (t) => {
+    const c = L.seguir(pen, Math.min(t, 3.4), { z0: V ? 1.35 : 1.6, tSolta: [2.5, 3.6], lead: 0.12, sigma: 0.3 });
+    L.fundo(c, t);
+    // discos de ouro nos laços
+    centro.forEach((q, i) => { const a = smooth(tL[i] + 0.02, tL[i] + 0.35, t); if (a <= 0) return;
+      const pts = Array.from({ length: 28 }, (_, k) => [q[0] + Math.cos((k / 28) * 6.283) * r * 0.62, q[1] + Math.sin((k / 28) * 6.283) * r * 0.62]);
+      L.ouro(c, pts, 0.92 * a, { flash: 0.6 * Math.exp(-(((t - tL[i] - 0.1) / 0.1) ** 2)) }); });
+    const lg = L.linhaInicio(); L.aplicar(lg, c); pen.desenhar(lg, t, c); L.linhaCompor();
+    L.ponta(c, pen.ponta(t), pen.ponta(t - 1 / 120), { vis: 1 - smooth(pen.T1, pen.T1 + 0.4, t), t });
+    ctx.save(); L.aplicar(ctx, c);
+    fits.forEach((f, i) => {
+      if (V) { const x0 = ax + 0.12 * W, yd = pos[i] - 0.004 * H;
+        L.letreiro(ctx, f.d, { x: x0, y: yd, alinhar: 'esq', t0: tL[i] - 0.1, t, stag: 0.03, dur: 0.8 });
+        L.letreiro(ctx, f.x, { x: x0, y: yd + f.d.s * 0.55 + f.x.s * 0.9, alinhar: 'esq', t0: tL[i] + 0.05, t, stag: 0.012, dur: 0.8, abre: 0.1, cor: L.GOLD, alpha: 0.85 });
+      } else { const x = pos[i];
+        L.letreiro(ctx, f.d, { x, y: ax - 2.6 * r - 0.03 * H, t0: tL[i] - 0.1, t, stag: 0.03, dur: 0.8 });
+        L.letreiro(ctx, f.x, { x, y: ax + 0.075 * H + f.x.s * 0.5, t0: tL[i] + 0.05, t, stag: 0.012, dur: 0.8, abre: 0.1, cor: L.GOLD, alpha: 0.85 }); }
+    });
+    if (ftt) { const yt = H * (V ? 0.065 : 0.12); L.letreiro(ctx, ftt, { x: W / 2, y: yt, t0: 0.15, t, stag: 0.02, dur: 1 });
+      L.fios(ctx, c, { cx: W / 2, y: yt - ftt.s * 0.33, meio: ftt.larg / 2 + ftt.s, comp: 46 * U, t0: 0.8, t1: 1.4, t }); }
+    ctx.restore();
+    L.acabamento(t);
+  };
+});
+</script></body></html>

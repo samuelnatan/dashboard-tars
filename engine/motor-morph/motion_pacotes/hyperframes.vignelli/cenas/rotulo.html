@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.vignelli/assets/vignelli.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.vignelli/assets/vignelli.js"></script>
+<style>
+  /* o "47%" do original: caixa branca encostada na borda esquerda, barra vermelha de 20 px, entra a própria largura */
+  #c { left: 0; top: 0; align-items: stretch; }
+  #c .bar { width: calc(var(--u) * 24); background: var(--acento); flex: none; }
+  #c .in { padding: calc(var(--u) * 40) calc(var(--u) * 54) calc(var(--u) * 40) calc(var(--u) * 44); display: flex; flex-direction: column; justify-content: center; }
+  #t { font-size: calc(var(--u) * 96); white-space: nowrap; color: var(--texto); }
+  html.vertical #s { font-size: calc(var(--u) * 48); }
+  #s { font-size: calc(var(--u) * 42); white-space: nowrap; margin-top: calc(var(--u) * 16); color: var(--texto); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="caixa-branca" id="c"><div class="bar"></div><div class="in"><div class="mascara"><div class="pesado" id="t"></div></div><div class="mascara"><div class="negrito" id="s"></div></div></div></div>
+</div>
+<script>
+  PX.cores();
+  VG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical, col = VG.col;
+    const c = document.getElementById("c"), t = document.getElementById("t"), s = document.getElementById("s");
+    t.textContent = PX.t("titulo", "");
+    s.textContent = PX.t("subtitulo", "");
+    if (!s.textContent) s.parentNode.style.display = "none";
+    const max = (V ? col * 5 : col * 3) - u(24 + 98);
+    PX.caber(t, max, H * 0.12);
+    PX.caber(s, max, H * 0.05);
+    const r = c.getBoundingClientRect();
+    // largura arredondada para cima até a coluna seguinte (a caixa respeita a grade)
+    const larg = Math.min(W - col * 0.5, Math.ceil((r.width + 1) / (col / 2)) * (col / 2));
+    c.style.width = larg + "px";
+    const base = V ? H * 0.6 : H * 0.74;
+    gsap.set(c, { y: base - r.height });
+
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(c, { x: -larg }, { x: 0, duration: 0.8, ease: "expo.out" }, 0.05);
+    tl.from(t, { yPercent: 100, duration: 0.9, ease: "expo.out" }, 0.25);
+    tl.from(s, { yPercent: 100, duration: 0.9, ease: "expo.out" }, 0.38);
+    // a barra vermelha engrossa devagar (deriva linear; o texto fica parado)
+    tl.to("#c .bar", { width: u(40), duration: PX.dur - 1.4, ease: "none" }, 0.9);
+    tl.to(c, { x: -larg, duration: 0.45, ease: "expo.in" }, PX.dur - 0.5);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.orbital/assets/orbital.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.orbital/assets/orbital.js"></script>
+<style>
+  #mundo, #texto { position: absolute; inset: 0; }
+  #v { position: absolute; left: 0; right: 0; text-align: center; font-size: calc(var(--u) * 230); white-space: nowrap; letter-spacing: 0.03em; }
+  #r { position: absolute; left: 0; right: 0; margin: 0 auto; text-align: center; font-size: calc(var(--u) * 47); letter-spacing: .06em; line-height: 1.4; text-wrap: balance; }
+  #rel { position: absolute; left: 7%; top: 8%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="espaco"></div>
+  <div id="mundo"></div>
+  <div id="texto">
+    <div class="titulo valor" id="v"></div>
+    <div class="sub" id="r"></div>
+    <div class="tele" id="rel"></div>
+  </div>
+</div>
+<script>
+  gsap.registerPlugin(DrawSVGPlugin);
+  PX.cores();
+  O.pronto().then(() => {
+    const V = PX.vertical, cx = PX.W / 2, cy = PX.H * (V ? 0.35 : 0.45), R = V ? PX.W * 0.4 : PX.H * 0.31;
+    const valor = PX.t("valor", "0"), v = document.getElementById("v"), r = document.getElementById("r");
+    v.textContent = valor;
+    r.textContent = PX.t("rotulo", "");
+    PX.caber(v, (V ? PX.W * 0.84 : R * 1.9), R * 0.62, 30);
+    r.style.width = R * 1.7 + "px";
+    PX.caber(r, R * 1.7, R * 0.5, 12);
+    const hv = v.offsetHeight, hr = r.offsetHeight, gap = PX.u(18), topo = cy - (hv + gap + hr) / 2 + PX.u(6);
+    v.style.top = topo + "px";
+    r.style.top = topo + hv + gap + "px";
+
+    const camadas = O.ceu(31), svg = O.svg();
+    // mostrador: anel principal (fecha junto com a contagem), anel fantasma interno e 72 marcas
+    const g = O.el("g", {}, svg);
+    const anel = O.el("circle", { cx, cy, r: R, fill: "none", stroke: O.cor("texto"), "stroke-opacity": 0.32, "stroke-width": Math.max(1, PX.u(1.6)), transform: `rotate(-90 ${cx} ${cy})` }, g);
+    O.el("circle", { cx, cy, r: R * 0.9, fill: "none", stroke: O.cor("texto"), "stroke-opacity": 0.07, "stroke-width": 1 }, g);
+    const marcas = O.el("g", {}, g);
+    for (let i = 0; i < 72; i++) {
+      const a = i / 72 * Math.PI * 2, l = i % 6 ? 0.035 : 0.075;
+      O.el("line", { x1: cx + Math.cos(a) * R * 1.05, y1: cy + Math.sin(a) * R * 1.05, x2: cx + Math.cos(a) * R * (1.05 + l), y2: cy + Math.sin(a) * R * (1.05 + l),
+        stroke: O.cor(i % 6 ? "extra2" : "extra1"), "stroke-opacity": i % 6 ? 0.5 : 0.8, "stroke-width": Math.max(1, PX.u(1.4)) }, marcas);
+    }
+    // satélite SOP no próprio anel + órbita inclinada que cruza o mostrador (profundidade)
+    const sat = O.sistema(svg, { cx, cy, inc: 0, achat: 1, aneis: [R], corpos: [{ orb: 0, a0: -Math.PI / 2, vel: 0.5, r: 6, sop: true }] });
+    sat.orbitas[0].el.remove();
+    const cruz = O.sistema(svg, { cx, cy, inc: -20, achat: 0.24, aneis: [R * 1.6, R * 2.15],
+      corpos: [{ orb: 0, a0: 1.2, vel: 0.45, r: 4 }, { orb: 1, a0: 4.0, vel: 0.3, r: 3 }, { orb: 1, a0: 0.6, vel: 0.3, r: 5 }] });
+
+    const tl = gsap.timeline({ paused: true });
+    O.entrada(tl, "#mundo", 0, 1.0);
+    O.derivaCeu(tl, camadas, 50, -20);
+    O.mover(tl, [sat, cruz]);
+    cruz.orbitas.forEach((o, i) => tl.fromTo(o.el, { drawSVG: "0%" }, { drawSVG: "100%", duration: 1.3, ease: "power2.out" }, 0.2 + i * 0.2));
+    tl.fromTo(anel, { drawSVG: "0%" }, { drawSVG: "100%", duration: 2.0, ease: "expo.out" }, 0.4);
+    tl.fromTo(marcas.children, { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.012, ease: "power2.out" }, 0.4);
+    tl.to(marcas, { rotation: 10, svgOrigin: `${cx} ${cy}`, duration: PX.dur, ease: "sine.inOut" }, 0);
+    tl.fromTo(v, { scale: 0.95, opacity: 0 }, { scale: 1, opacity: 0.9, duration: 0.5, ease: "power4.out" }, 0.4);   // sequência de contagem
+    PX.contar(tl, v, valor, 0.4, 2.0, "expo.out");
+    tl.fromTo(r, { opacity: 0, y: PX.u(10) }, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.9);
+    O.relogio(tl, document.getElementById("rel"));
+    O.telemetria(tl, ["#rel"], 0.6);
+    O.saida(tl, "#texto", PX.dur - 0.4);
+    tl.to("#mundo", { opacity: 0, duration: 0.38, ease: "power3.in" }, PX.dur - 0.4);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

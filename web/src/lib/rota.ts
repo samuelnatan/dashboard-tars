@@ -37,14 +37,16 @@ export function rotaVideo(canalId: string, videoId: string) {
   return `#/canais/${encodeURIComponent(canalId)}/videos/${encodeURIComponent(videoId)}`;
 }
 
-export function rotaRevisao(id: string) {
-  return `#/revisao/${encodeURIComponent(id)}`;
+export function rotaRevisao(id: string, artefato?: string) {
+  return `#/revisao/${encodeURIComponent(id)}${artefato ? `/artefato/${encodeURIComponent(artefato)}` : ''}`;
 }
 
 export function useParametrosRota() {
   const hash = useSyncExternalStore(assinar, () => window.location.hash, () => '#/');
   const partes = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  if (partes[0] === 'revisao' && partes[1]) return { tela: 'revisao' as const, id: partes[1] };
+  if (partes[0] === 'revisao' && partes[1]) return {
+    tela: 'revisao' as const, id: partes[1], artefato: partes[2] === 'artefato' ? partes[3] : undefined,
+  };
   if (partes[0] === 'canais' && partes[2] === 'videos' && partes[3]) {
     return { tela: 'video' as const, canalId: partes[1] ?? '', videoId: partes[3] };
   }

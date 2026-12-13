@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.warm-soft/assets/quente.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.warm-soft/assets/quente.js"></script>
+<style>
+  #t { position: absolute; left: 0; right: 0; margin: 0 auto; text-align: center; font-size: calc(var(--u) * 74); }
+  #t .ponto { width: calc(var(--u) * 22); height: calc(var(--u) * 22); margin-right: calc(var(--u) * 18); vertical-align: 0.12em; }
+  .item { position: absolute; display: flex; align-items: center; gap: calc(var(--u) * 26); border-radius: 999px; padding: 0 calc(var(--u) * 44) 0 calc(var(--u) * 16); }
+  .item .bolha { background: var(--extra1); font-size: calc(var(--u) * 34); }
+  .item .nome { font-size: calc(var(--u) * 58); white-space: nowrap; font-weight: 600; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="cena"><div class="titulo" id="t"></div><div id="itens"></div></div>
+</div>
+<script>
+  PX.cores();
+  Q.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H;
+    const t = document.getElementById("t");
+    t.innerHTML = '<span class="ponto"></span><span id="tt"></span>';
+    document.getElementById("tt").textContent = PX.t("titulo", "");
+    t.style.width = W * 0.84 + "px";
+    PX.caber(t, W * 0.84, H * (V ? 0.08 : 0.12), 20);
+    t.style.top = H * (V ? 0.1 : 0.1) + "px";
+    const itens = PX.lista("itens").slice(0, 4), n = Math.max(1, itens.length);
+    const y0 = H * (V ? 0.23 : 0.29), y1 = H * (V ? 0.58 : 0.72), alt = Math.min(PX.u(V ? 130 : 132), (y1 - y0) / n * 0.8), passo = n > 1 ? (y1 - y0 - alt) / (n - 1) : 0;
+    const larg = W * (V ? 0.84 : 0.56), cont = document.getElementById("itens");
+    // pílulas brancas empilhadas num arranjo solto: leve desvio para os lados e um tiquinho de rotação
+    const els = itens.map((txt, i) => {
+      const d = document.createElement("div");
+      d.className = "item cartao";
+      d.innerHTML = `<span class="bolha">${i + 1}</span><span class="sub nome"></span>`;
+      d.querySelector(".nome").textContent = txt;
+      cont.appendChild(d);
+      const b = d.querySelector(".bolha"), lado = (i % 2 ? 1 : -1) * W * (V ? 0.015 : 0.03);
+      Object.assign(b.style, { width: alt * 0.72 + "px", height: alt * 0.72 + "px" });
+      Object.assign(d.style, { height: alt + "px", width: larg + "px", left: W / 2 - larg / 2 + lado + "px", top: y0 + passo * i + "px" });
+      gsap.set(d, { rotation: i % 2 ? 0.8 : -0.8 });
+      PX.caber(d.querySelector(".nome"), larg - alt - PX.u(90), alt * 0.6, 14);
+      return { d, b };
+    });
+
+    const tl = gsap.timeline({ paused: true });
+    Q.fundo(tl, 13);
+    Q.varrer(tl, 0);
+    Q.chegar(tl, "#cena", 0);
+    Q.subir(tl, [t], 0.1, 0);
+    tl.fromTo(t.querySelector(".ponto"), { scale: 0 }, { scale: 1, duration: 0.9, ease: "elastic.out(1, 0.4)" }, 0.35);
+    Q.cartoes(tl, els.map(e => e.d), 0.35, 0.14);
+    Q.estalo(tl, els.map(e => e.b), 0.55, 0.14);
+    // assentam: a rotação solta volta devagar ao lugar e o conjunto respira
+    tl.to(els.map(e => e.d), { rotation: (i) => (i % 2 ? 0.3 : -0.3), duration: PX.dur - 1.6, ease: "sine.inOut" }, 1.0);
+    tl.to("#itens", { y: -PX.u(10), duration: PX.dur - 1.2, ease: "sine.inOut" }, 0.8);
+    Q.sair(tl, "#cena");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

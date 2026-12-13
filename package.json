@@ -13,6 +13,7 @@
     "start": "npm run build && node dist/server/src/main.js",
     "build": "tsc -p server && npm run build --workspaces --if-present",
     "dev": "tsc -p server && node scripts/dev.mjs",
+    "review:fixture": "npm run build && node scripts/review-fixture.mjs",
     "typecheck": "tsc -p server --noEmit && npm run typecheck --workspaces --if-present",
     "test": "tsc -p server && node --test dist/server/test/*.test.js"
   },

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Lista: a linha entra pelo alto e vira um ramo que desce (tremor orgânico, como o broto do original); em cada item ela
+// sai numa folha e volta ao ramo — a caneta desacelera nas voltas. Quando a ponta passa, a folha vira ouro (linha →
+// superfície) e o item entra com letras espaçadas de fora para dentro. A câmera acompanha a descida e recua no fim.
+import * as L from '/mg15.02-line-art/assets/linha.js';
+const { W, H, V, U, ctx, clamp, lerp, smooth } = L;
+
+L.iniciar(() => {
+  const tit = PX.t('titulo', ''), itens = PX.lista('itens').slice(0, 4), n = Math.max(1, itens.length);
+  const sx = V ? W * 0.13 : W * 0.27, topY = V ? H * 0.15 : H * 0.24, ys = itens.map((_, i) => lerp(V ? H * 0.24 : H * 0.33, V ? H * 0.57 : H * 0.71, n > 1 ? i / (n - 1) : 0.5));
+  const fimY = (ys.at(-1) ?? topY) + H * (V ? 0.04 : 0.06);
+  const fl = (V ? 50 : 66) * U;   // tamanho da folha
+  const pecas = [{ n: 'entra', a: 0.18, d: `M${-60 * U},${topY} L${sx - 70 * U},${topY} C${sx - 25 * U},${topY} ${sx},${topY + 8 * U} ${sx},${topY + 40 * U}` }];
+  const folhas = [];
+  let y = topY + 40 * U;
+  ys.forEach((yi, i) => {
+    const lado = i % 2 ? -1 : 1, y0 = yi - fl * 0.2;
+    pecas.push({ n: 'r' + i, a: 0.45, d: `C${sx - 6 * U * lado},${lerp(y, y0, 0.35)} ${sx + 6 * U * lado},${lerp(y, y0, 0.7)} ${sx},${y0}` });
+    // folha: sai do ramo, ponta para fora e para cima, volta ao ramo um pouco abaixo
+    const A = [sx, y0], P1 = [sx + lado * fl * 0.5, y0 - fl * 0.05], P2 = [sx + lado * fl * 1.25, y0 - fl * 0.25], T = [sx + lado * fl * 1.7, y0 - fl * 0.75];
+    const Q1 = [sx + lado * fl * 1.1, y0 - fl * 0.95], Q2 = [sx + lado * fl * 0.35, y0 - fl * 0.65], B = [sx + lado * 2 * U, y0 - fl * 0.06];
+    pecas.push({ n: 'f' + i, a: 0.3, d: `C${P1} ${P2} ${T} C${Q1} ${Q2} ${B}` });
+    folhas.push({ pts: [...L.cubica(A, P1, P2, T), ...L.cubica(T, Q1, Q2, B)], i });
+    y = y0;
+  });
+  // ponta final: o ramo termina num pequeno caracol
+  pecas.push({ n: 'base', a: 0.4, d: `C${sx + 4 * U},${lerp(y, fimY, 0.5)} ${sx - 4 * U},${fimY - 30 * U} ${sx},${fimY - 20.8 * U} ` + L.laco(sx, fimY + 8 * U, 16 * U, [0, 1], -1) });
+  const chaves = [[0, 0], [0.5, 'r0']];
+  const passo = (2.5 - 0.5) / n;
+  itens.forEach((_, i) => { chaves.push([0.5 + passo * (i + 0.55), 'f' + i + '>']); });
+  chaves.push([0.5 + passo * n + 0.35, 1]);
+  const pen = L.caneta(pecas, { chaves });
+  const tx = sx + (V ? 0.1 : 0.075) * W, maxW = W * (V ? 0.8 : 0.62);
+  const fits = itens.map((it) => L.caber(it, { peso: 500, size: (V ? 74 : 100) * U, min: 18 * U, maxW, linhas: 2, lh: 1.05 }));
+  const ft = tit ? L.caber(tit.toUpperCase(), { peso: 600, size: (V ? 52 : 56) * U, maxW: W * 0.86, linhas: 2, track: 0.26, lh: 1.3 }) : null;
+  const tFolha = folhas.map((f) => pen.tempoDe(pen.fim['f' + f.i]));
+
+  return (t) => {
+    const c = L.seguir(pen, Math.min(t, 3.0), { z0: 1.3, tSolta: [2.0, 3.1], lead: 0.15, sigma: 0.35 });
+    L.fundo(c, t);
+    folhas.forEach((f, i) => { const a = smooth(tFolha[i] + 0.05, tFolha[i] + 0.4, t); L.ouro(c, f.pts, 0.9 * a, { flash: 0.5 * Math.exp(-(((t - tFolha[i] - 0.15) / 0.12) ** 2)) }); });
+    const lg = L.linhaInicio(); L.aplicar(lg, c); pen.desenhar(lg, t, c); L.linhaCompor();
+    L.ponta(c, pen.ponta(t), pen.ponta(t - 1 / 120), { vis: 1 - smooth(pen.T1, pen.T1 + 0.4, t), t });
+    ctx.save(); L.aplicar(ctx, c);
+    if (ft) L.letreiro(ctx, ft, { x: V ? W * 0.07 : sx - 0.04 * W, y: topY - (V ? 0.045 : 0.06) * H - (ft.linhas.length - 1) * ft.lh, alinhar: 'esq', t0: 0.15, t, stag: 0.02, dur: 0.9 });
+    fits.forEach((f, i) => { const yb = ys[i] - fl * 0.35 + f.s * 0.3 - (f.linhas.length - 1) * f.lh / 2;
+      L.letreiro(ctx, f, { x: tx, y: yb, alinhar: 'esq', t0: tFolha[i] - 0.05, t, stag: 0.018, dur: 0.8, abre: 0.12 });
+      // numeral de ordem, fino e envelhecido
+      ctx.globalAlpha = 0.55 * smooth(tFolha[i], tFolha[i] + 0.5, t); ctx.fillStyle = L.css(L.AGED); ctx.font = L.fonteCSS(500, 30 * U); ctx.textAlign = 'left';
+      ctx.fillText(String(i + 1).padStart(2, '0'), tx, yb - f.s * 0.82); ctx.globalAlpha = 1; });
+    ctx.restore();
+    L.acabamento(t);
+  };
+});
+</script></body></html>

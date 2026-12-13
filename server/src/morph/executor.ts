@@ -1,0 +1,285 @@
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { constants, createReadStream } from 'node:fs';
+import { copyFile, cp, mkdir, rm, stat } from 'node:fs/promises';
+import { request } from 'node:http';
+import { basename, join } from 'node:path';
+import { etapasMotor, type EtapaMotor, type JobRender, type RelatorioArquivo, type StreamRelatorio } from '../../../shared/morph.js';
+import type { PortaMotor } from './porta.js';
+import { problemasDoRelatorio } from './validacao.js';
+
+/**
+ * Executor de render do SamPC (ou de qualquer máquina). Sem IA: pega job da fila, roda o Motor MORPH,
+ * valida o arquivo e devolve o resultado. Fala com o Dashboard só pela API da fila, com token.
+ */
+
+export class ConexaoPerdida extends Error {}
+
+export interface RespostaFila { status: number; corpo: Record<string, unknown> }
+
+export class ClienteFila {
+  constructor(private readonly url: string, private readonly host: string, private readonly token: string) {}
+
+  /** `Host` e `Origin` vão como o Dashboard espera (127.0.0.1:<porta>), mesmo quando o executor chega por um túnel. */
+  chamar(caminho: string, corpo: Record<string, unknown> = {}): Promise<RespostaFila> {
+    const alvo = new URL(caminho, this.url);
+    const dados = JSON.stringify(corpo);
+    return new Promise((resolve, reject) => {
+      const req = request({
+        host: alvo.hostname, port: alvo.port, path: alvo.pathname, method: 'POST', timeout: 15_000,
+        headers: {
+          Host: this.host, Origin: `http://${this.host}`, 'Content-Type': 'application/json', 'X-Painel': '1',
+          Authorization: `Bearer ${this.token}`, 'Content-Length': Buffer.byteLength(dados),
+        },
+      }, res => {
+        let texto = '';
+        res.setEncoding('utf8');
+        res.on('data', p => { texto += p; });
+        res.on('end', () => {
+          try { resolve({ status: res.statusCode ?? 0, corpo: texto ? JSON.parse(texto) : {} }); } catch { reject(new ConexaoPerdida('Resposta inválida do Dashboard.')); }
+        });
+      });
+      req.on('timeout', () => req.destroy(new Error('tempo esgotado')));
+      req.on('error', e => reject(new ConexaoPerdida(e.message)));
+      req.end(dados);
+    });
+  }
+}
+
+export interface Medidas { duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null }
+
+function executar(exe: string, args: string[], timeoutMs = 120_000): Promise<{ codigo: number | null; saida: string; erro: string }> {
+  return new Promise((resolve, reject) => {
+    const filho = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let saida = '';
+    let erro = '';
+    filho.stdout.on('data', d => { saida += d; });
+    filho.stderr.on('data', d => { erro = (erro + d).slice(-20_000); });
+    const prazo = setTimeout(() => filho.kill(), timeoutMs);
+    filho.once('error', e => { clearTimeout(prazo); reject(e); });
+    filho.once('exit', codigo => { clearTimeout(prazo); resolve({ codigo, saida, erro }); });
+  });
+}
+
+/** Mede o arquivo com FFprobe (duração, streams, codecs) e FFmpeg `volumedetect` (áudio audível). */
+export async function medirComFfmpeg(arquivo: string, ffprobe = 'ffprobe', ffmpeg = 'ffmpeg'): Promise<Medidas> {
+  const p = await executar(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', arquivo]);
+  if (p.codigo !== 0) throw new Error(`FFprobe não leu o arquivo: ${p.erro.trim().split(/\r?\n/).at(-1) ?? p.codigo}`);
+  const j = JSON.parse(p.saida) as { format?: { duration?: string }; streams?: Record<string, unknown>[] };
+  const streams: StreamRelatorio[] = [];
+  for (const s of j.streams ?? []) {
+    if (s.codec_type !== 'video' && s.codec_type !== 'audio') continue;
+    // Capa de MP3/MP4 aparece como "vídeo" de um quadro: não conta.
+    if (s.codec_type === 'video' && (s.disposition as Record<string, number> | undefined)?.attached_pic === 1) continue;
+    const fps = typeof s.avg_frame_rate === 'string' && /^\d+\/\d+$/.test(s.avg_frame_rate) ? (() => { const [a, b] = s.avg_frame_rate.split('/').map(Number); return b ? a! / b : undefined; })() : undefined;
+    const dur = Number(s.duration);
+    streams.push({
+      tipo: s.codec_type, codec: String(s.codec_name ?? ''),
+      ...(s.codec_type === 'video' ? { largura: Number(s.width) || 0, altura: Number(s.height) || 0, ...(fps ? { fps: Math.round(fps * 100) / 100 } : {}) } : {}),
+      ...(Number.isFinite(dur) && dur > 0 ? { duracao_s: dur } : {}),
+    });
+  }
+  let volume: number | null = null;
+  if (streams.some(s => s.tipo === 'audio')) {
+    const v = await executar(ffmpeg, ['-hide_banner', '-nostats', '-i', arquivo, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], 600_000);
+    const m = /mean_volume:\s*(-?[\d.]+|-inf)\s*dB/.exec(v.erro);
+    volume = m ? (m[1] === '-inf' ? -200 : Number(m[1])) : null;
+  }
+  return { duracao_s: Number(j.format?.duration) || 0, streams, volume_medio_db: volume };
+}
+
+async function sha256(arquivo: string): Promise<string> {
+  const h = createHash('sha256');
+  for await (const pedaco of createReadStream(arquivo)) h.update(pedaco as Buffer);
+  return h.digest('hex');
+}
+
+export interface OpcoesExecutor {
+  cliente: Pick<ClienteFila, 'chamar'>;
+  nome: string;
+  /** Liga o motor sob demanda (só quando há job) e devolve a porta. */
+  motor: () => Promise<PortaMotor>;
+  pararMotor?: () => Promise<void>;
+  /** Pasta de dados do motor: aqui ficam os projetos mestre e as cópias de trabalho. */
+  dados: string;
+  /** Pasta das saídas validadas. Só recebe arquivos novos. */
+  saida: string;
+  medir: (arquivo: string) => Promise<Medidas>;
+  /** Sai quando a fila fica sem trabalho por este tempo. */
+  ociosoMs?: number;
+  pollMs?: number;
+  /** Limite de falhas seguidas de conexão antes de desistir. */
+  conexaoMs?: number;
+  /** Quanto o motor pode ficar sem sair de "parado" antes de o executor desistir (ele provavelmente espera uma decisão humana ou de IA). */
+  inicioMs?: number;
+  log?: (texto: string) => void;
+}
+
+const SEGMENTO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const ETAPAS = new Set<string>(etapasMotor);
+const dormir = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+class Abortado extends Error {}
+class Definitivo extends Error {}
+
+export class ExecutorRender {
+  private readonly ociosoMs: number;
+  private readonly pollMs: number;
+  private readonly conexaoMs: number;
+  private parado = false;
+  constructor(private readonly o: OpcoesExecutor) {
+    this.ociosoMs = o.ociosoMs ?? 30_000;
+    this.pollMs = o.pollMs ?? 2000;
+    this.conexaoMs = o.conexaoMs ?? 60_000;
+  }
+
+  parar(): void { this.parado = true; }
+  private escrever(texto: string) { this.o.log?.(texto); }
+
+  /** Laço principal: reivindica, executa, repete; sai quando a fila fica ociosa. Devolve quantos jobs terminou. */
+  async rodar(): Promise<number> {
+    let ultimoTrabalho = Date.now();
+    let feitos = 0;
+    let semConexaoDesde = 0;
+    try {
+      while (!this.parado) {
+        let r: RespostaFila;
+        try {
+          r = await this.o.cliente.chamar('/api/morph/render/executor/reivindicar', { executor: this.o.nome });
+          semConexaoDesde = 0;
+        } catch (erro) {
+          if (!(erro instanceof ConexaoPerdida)) throw erro;
+          semConexaoDesde ||= Date.now();
+          if (Date.now() - semConexaoDesde > this.conexaoMs) throw erro;
+          await dormir(this.pollMs);
+          continue;
+        }
+        if (r.status !== 200) throw new Error(`O Dashboard recusou a reivindicação (${r.status}): ${String(r.corpo.erro ?? '')}`);
+        const job = r.corpo.job as JobRender | null;
+        if (!job) {
+          if (Date.now() - ultimoTrabalho > this.ociosoMs) break;
+          await dormir(this.pollMs);
+          continue;
+        }
+        await this.executarJob(job, r.corpo.cerca as number, (r.corpo.lease_ms as number) ?? 90_000);
+        feitos += 1;
+        ultimoTrabalho = Date.now();
+      }
+    } finally {
+      await this.o.pararMotor?.().catch(() => undefined);
+    }
+    return feitos;
+  }
+
+  /** Um job do início ao fim. Nunca grava resultado sem o lease: qualquer 409 interrompe o trabalho. */
+  async executarJob(job: JobRender, cerca: number, leaseMs: number): Promise<void> {
+    const base = `/api/morph/render/executor/jobs/${encodeURIComponent(job.id)}`;
+    const estado = { progresso: 0, mensagem: 'iniciando', perdido: false, ultimoOk: Date.now() };
+    const bater = async () => {
+      try {
+        const r = await this.o.cliente.chamar(`${base}/heartbeat`, { cerca, progresso: estado.progresso, mensagem: estado.mensagem });
+        if (r.status === 409) estado.perdido = true;
+        else if (r.status === 200) estado.ultimoOk = Date.now();
+      } catch { /* o túnel pode oscilar: vale até o lease acabar */ }
+      if (Date.now() - estado.ultimoOk > leaseMs) estado.perdido = true;
+    };
+    const batimento = setInterval(() => { void bater(); }, Math.max(200, Math.floor(leaseMs / 3)));
+    const registrar = (texto: string, nivel: 'info' | 'aviso' | 'erro' = 'info') => {
+      this.escrever(`[${job.id.slice(0, 8)}] ${texto}`);
+      return this.o.cliente.chamar(`${base}/log`, { cerca, texto, nivel }).catch(() => undefined);
+    };
+    let copiaProjeto: string | null = null;
+    let arquivoFinal: string | null = null;
+    try {
+      const entradas = job.entradas as { projeto?: unknown; ate?: unknown; desde?: unknown; arquivo?: unknown; timeout_s?: unknown };
+      if (job.etapa !== 'render') throw new Definitivo(`Etapa de job desconhecida: ${job.etapa}.`);
+      const projeto = String(entradas.projeto ?? '');
+      const ate = String(entradas.ate ?? 'montagem');
+      const desde = entradas.desde === undefined ? undefined : String(entradas.desde);
+      const relativo = String(entradas.arquivo ?? 'saida/video_final.mp4');
+      if (!SEGMENTO.test(projeto)) throw new Definitivo('entradas.projeto inválido.');
+      if (!ETAPAS.has(ate) || (desde !== undefined && !ETAPAS.has(desde))) throw new Definitivo('Etapa do motor inválida.');
+      if (/(^|[\\/])\.\.([\\/]|$)|^[\\/]|^[A-Za-z]:/.test(relativo)) throw new Definitivo('entradas.arquivo precisa ser relativo ao projeto.');
+      const mestre = join(this.o.dados, 'projetos', projeto);
+      if (!(await stat(mestre).catch(() => null))?.isDirectory()) throw new Definitivo(`O projeto ${projeto} não existe na pasta de dados do motor.`);
+
+      // O mestre nunca é tocado: o render roda numa cópia de trabalho, com nome próprio por tentativa.
+      copiaProjeto = `${projeto}-r${job.id.slice(0, 8)}-t${cerca}`;
+      const pastaCopia = join(this.o.dados, 'projetos', copiaProjeto);
+      estado.mensagem = 'copiando o projeto';
+      await bater();
+      await cp(mestre, pastaCopia, { recursive: true, errorOnExist: true, force: false });
+      await registrar(`Cópia de trabalho ${copiaProjeto} criada a partir de ${projeto}.`);
+      if (estado.perdido) throw new Abortado();
+
+      const motor = await this.o.motor();
+      await motor.rodarEtapa(copiaProjeto, ate as EtapaMotor, desde ? { desde: desde as EtapaMotor, refazer: true } : undefined);
+      await registrar(`Motor MORPH rodando até ${ate}${desde ? ` (refazendo desde ${desde})` : ''}.`);
+      const limite = Date.now() + (typeof entradas.timeout_s === 'number' && entradas.timeout_s > 0 ? entradas.timeout_s : 3600) * 1000;
+      const alvos = etapasMotor.slice(desde ? etapasMotor.indexOf(desde as EtapaMotor) : 0, etapasMotor.indexOf(ate as EtapaMotor) + 1);
+      let vistoRodando = false;
+      const inicio = Date.now();
+      for (;;) {
+        if (estado.perdido) { await motor.cancelar(copiaProjeto).catch(() => false); throw new Abortado(); }
+        if (this.parado) { await motor.cancelar(copiaProjeto).catch(() => false); throw new Error('O executor foi encerrado durante o render.'); }
+        const p = await motor.estado(copiaProjeto);
+        if (!p) throw new Error('O motor perdeu o projeto durante o render.');
+        const ok = p.etapas.filter(e => alvos.includes(e.nome as EtapaMotor) && e.status === 'ok').length;
+        estado.progresso = Math.min(0.9, (ok / alvos.length) * 0.9);
+        estado.mensagem = p.etapa_atual ? `etapa ${p.etapa_atual}` : p.estado;
+        if (p.estado === 'rodando') vistoRodando = true;
+        const erroEtapa = p.etapas.find(e => e.status === 'erro' || e.status === 'falhou');
+        if (p.estado === 'falhou' || erroEtapa) throw new Error(`O motor falhou${erroEtapa ? ` na etapa ${erroEtapa.nome}` : ''}: ${(erroEtapa?.erro ?? p.erro ?? 'sem detalhe').slice(0, 200)}`);
+        const alvoOk = p.etapas.find(e => e.nome === ate)?.status === 'ok';
+        if (p.estado !== 'rodando' && alvoOk && (vistoRodando || !desde)) break;
+        if (p.estado !== 'rodando' && Date.now() - inicio > (this.o.inicioMs ?? 20_000)) {
+          throw new Error(`O motor parou sem concluir ${ate} (estado ${p.estado}); pode estar aguardando uma decisão que o executor não toma.`);
+        }
+        if (Date.now() > limite) { await motor.cancelar(copiaProjeto).catch(() => false); throw new Error(`Tempo máximo do render excedido (${ate}).`); }
+        await dormir(this.pollMs);
+      }
+
+      // Arquivo novo, validado e só então declarado.
+      estado.mensagem = 'validando o arquivo';
+      estado.progresso = 0.92;
+      const produzido = join(pastaCopia, relativo);
+      if (!(await stat(produzido).catch(() => null))?.isFile()) throw new Error(`O motor não gerou ${relativo}.`);
+      const hash = await sha256(produzido);
+      const ext = (basename(produzido).match(/\.[A-Za-z0-9]+$/)?.[0] ?? '.mp4').toLowerCase();
+      const nome = `${projeto.slice(0, 60).replace(/[^A-Za-z0-9._-]/g, '-')}-${job.id.slice(0, 8)}-t${cerca}-${hash.slice(0, 8)}${ext}`;
+      await mkdir(this.o.saida, { recursive: true });
+      arquivoFinal = join(this.o.saida, nome);
+      await copyFile(produzido, arquivoFinal, constants.COPYFILE_EXCL); // falha se o nome já existe: nunca sobrescreve
+      const medidas = await this.o.medir(arquivoFinal);
+      const bytes = (await stat(arquivoFinal)).size;
+      const relatorio: RelatorioArquivo = { nome, caminho: arquivoFinal, bytes, sha256: await sha256(arquivoFinal), ...medidas };
+      const problemas = problemasDoRelatorio(relatorio, job.entradas);
+      if (problemas.length) throw new Error(`O arquivo não passou na validação local: ${problemas.join('; ')}.`);
+      if (relatorio.sha256 !== hash) throw new Error('O arquivo mudou durante a cópia (hash diferente).');
+      if (estado.perdido) throw new Abortado();
+      await registrar(`Arquivo ${nome} medido: ${relatorio.duracao_s.toFixed(1)} s, ${relatorio.streams.map(s => `${s.tipo}/${s.codec}`).join(' + ')}, ${relatorio.volume_medio_db} dB.`);
+      const r = await this.o.cliente.chamar(`${base}/concluir`, { cerca, saida: relatorio });
+      if (r.status !== 200) {
+        await rm(arquivoFinal, { force: true });
+        arquivoFinal = null;
+        if (r.status === 409) throw new Abortado();
+        throw new Error(`O Dashboard reprovou o arquivo (${r.status}): ${String(r.corpo.erro ?? '')}`.slice(0, 300));
+      }
+      arquivoFinal = null; // aceito: fica
+      await rm(pastaCopia, { recursive: true, force: true }); // a cópia de trabalho já cumpriu o papel
+      copiaProjeto = null;
+    } catch (erro) {
+      if (erro instanceof Abortado) {
+        this.escrever(`[${job.id.slice(0, 8)}] lease perdido ou job cancelado: o executor para sem gravar nada.`);
+        if (arquivoFinal) await rm(arquivoFinal, { force: true }).catch(() => undefined);
+      } else {
+        const mensagem = erro instanceof Error ? erro.message : String(erro);
+        if (arquivoFinal) await rm(arquivoFinal, { force: true }).catch(() => undefined);
+        await this.o.cliente.chamar(`${base}/falhar`, { cerca, erro: mensagem.slice(0, 400), definitivo: erro instanceof Definitivo }).catch(() => undefined);
+        this.escrever(`[${job.id.slice(0, 8)}] falhou: ${mensagem}`);
+      }
+    } finally {
+      clearInterval(batimento);
+    }
+  }
+}

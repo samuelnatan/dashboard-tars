@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.warm-soft/assets/quente.css">
+<script src="/_vendor/gsap.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/code2mp4.warm-soft/assets/quente.js"></script>
+<style>
+  #bloco { position: absolute; left: 0; right: 0; margin: 0 auto; text-align: center; }
+  #chip { padding: calc(var(--u) * 14) calc(var(--u) * 30) calc(var(--u) * 14) calc(var(--u) * 20); font-size: calc(var(--u) * 47); margin-bottom: calc(var(--u) * 38); white-space: nowrap; }
+  #t { font-size: calc(var(--u) * 150); }
+  .deco { position: absolute; border-radius: 50%; }
+  #d1 { width: calc(var(--u) * 70); height: calc(var(--u) * 70); background: var(--acento); }
+  #d2 { width: calc(var(--u) * 110); height: calc(var(--u) * 110); border: calc(var(--u) * 12) solid var(--extra1); opacity: 0.85; }
+  #d3 { width: calc(var(--u) * 30); height: calc(var(--u) * 30); background: var(--extra2); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div id="cena">
+    <div class="deco" id="d1"></div><div class="deco" id="d2"></div><div class="deco" id="d3"></div>
+    <div id="bloco"><div class="pilula corpo" id="chip"><span class="ponto"></span><span id="s"></span></div><div class="titulo" id="t"></div></div>
+  </div>
+</div>
+<script>
+  PX.cores();
+  Q.pronto().then(() => {
+    const V = PX.vertical, W = PX.W, H = PX.H, cy = H * (V ? 0.36 : 0.47);
+    const t = document.getElementById("t"), s = document.getElementById("s"), bloco = document.getElementById("bloco"), chip = document.getElementById("chip");
+    const larg = W * (V ? 0.86 : 0.78);
+    bloco.style.width = larg + "px";
+    t.textContent = PX.t("titulo", "");
+    s.textContent = PX.t("subtitulo", "");
+    if (!s.textContent) chip.style.display = "none";
+    PX.caber(t, larg, H * (V ? 0.24 : 0.36), 30);
+    PX.caber(chip, larg, H * 0.09, 12);
+    const palavras = Q.palavras(t, t.textContent);
+    bloco.style.top = cy - bloco.offsetHeight / 2 + "px";
+    // círculos decorativos nos cantos do título
+    const rt = t.getBoundingClientRect(), pos = (id, x, y) => { const e = document.getElementById(id); e.style.left = x - e.offsetWidth / 2 + "px"; e.style.top = y - e.offsetHeight / 2 + "px"; return e; };
+    const d1 = pos("d1", Math.min(W * 0.94, rt.right + PX.u(40)), rt.top - PX.u(10));
+    const d2 = pos("d2", Math.max(W * 0.06, rt.left - PX.u(40)), rt.bottom + PX.u(30));
+    const d3 = pos("d3", Math.min(W * 0.95, rt.right + PX.u(90)), rt.top + PX.u(70));
+
+    const tl = gsap.timeline({ paused: true });
+    Q.fundo(tl, 7);
+    Q.varrer(tl, 0);
+    Q.chegar(tl, "#cena", 0);
+    Q.subir(tl, palavras, 0.25, 0.12);
+    Q.subir(tl, [chip], 0.15, 0, 20, 0.5);
+    tl.fromTo(chip.querySelector(".ponto"), { scale: 0 }, { scale: 1, duration: 0.9, ease: "elastic.out(1, 0.4)" }, 0.45);
+    Q.estalo(tl, [d1, d3, d2], 0.7, 0.15);
+    // flutuam devagar, cada um no seu tempo
+    [d1, d2, d3].forEach((d, i) => tl.to(d, { y: PX.u([-16, 14, -10][i]), duration: Math.max(0.4, (PX.dur - 1.9) / 2 - i * 0.15), ease: "sine.inOut", yoyo: true, repeat: 1 }, 1.4));
+    tl.to(bloco, { scale: 1.015, duration: PX.dur - 1.4, ease: "sine.inOut" }, 1.0);
+    Q.sair(tl, "#cena");
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

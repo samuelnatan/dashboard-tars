@@ -5,7 +5,7 @@ const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth';
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const apiUrl = 'https://www.googleapis.com/youtube/v3';
 const scopes = ['https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'];
-type Token = { access_token: string; refresh_token?: string; expires_in?: number };
+type Token = { access_token: string; refresh_token?: string; expires_in?: number; scope?: string };
 type ChannelRow = { id: string; title: string; thumbnail: string | null; refresh: string; expiry: number };
 
 function normalizeMime(raw: string) {
@@ -104,6 +104,11 @@ export class YouTube {
     const row = this.db.prepare('SELECT * FROM youtube_channels WHERE id=?').get(channelId) as ChannelRow | undefined;
     if (!row) throw new Error('Canal conectado não encontrado.');
     return await this.exchange(new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, refresh_token: this.decrypt(row.refresh), grant_type: 'refresh_token' })) as Token;
+  }
+  /** Token de acesso de curta duração para leituras (Channel Intelligence). Nunca sai do servidor; devolve também os escopos já autorizados. */
+  async tokenDeLeitura(channelId: string): Promise<{ accessToken: string; escopos: string[] }> {
+    const t = await this.accessToken(channelId);
+    return { accessToken: t.access_token, escopos: (t.scope ?? '').split(' ').filter(Boolean) };
   }
   private async youtubeGet(path: string, accessToken: string) {
     const response = await fetch(`${apiUrl}/${path}`, { headers: { Authorization: `Bearer ${accessToken}` } });

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/motor_morph.arquivo/assets/dossie.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/motor_morph.webdoc/assets/webdoc.js"></script><script src="/motor_morph.arquivo/assets/dossie.js"></script>
+<style>
+  /* duas polaroids pousam na mesa; o valor ocupa a foto, o nome vem escrito à mão no pé; o maior ganha o círculo dourado */
+  #t { position: absolute; left: 0; right: 0; top: 8%; text-align: center; font-size: calc(var(--u) * 58); color: var(--extra1); }
+  .polaroid { width: 34%; top: 22%; }
+  #pa { left: 12%; } #pb { right: 12%; }
+  html.vertical .polaroid { width: 70%; left: 15%; right: auto; } html.vertical #pa { top: 15%; } html.vertical #pb { top: 41%; }
+  .foto { height: calc(var(--u) * 300); background: var(--fundo2); display: flex; align-items: center; justify-content: center; }
+  html.vertical .foto { height: calc(var(--u) * 150); }
+  .vl { font-size: calc(var(--u) * 110); color: var(--extra1); white-space: nowrap; }
+  .nm { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 14); text-align: center; font-size: calc(var(--u) * 46); color: #1c1a17; }
+  svg.traco { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="serif" id="t"></div>
+  <div class="polaroid" id="pa"><div class="foto"><div class="serif vl" id="va"></div></div><div class="mao nm" id="na"></div></div>
+  <div class="polaroid" id="pb"><div class="foto"><div class="serif vl" id="vb"></div></div><div class="mao nm" id="nb"></div></div>
+  <svg class="traco" id="tr"></svg>
+</div>
+<script>
+  PX.cores(); DS.mesa();
+  const T = id => document.getElementById(id);
+  T("t").textContent = PX.t("titulo", ""); T("na").textContent = PX.t("a", "A"); T("nb").textContent = PX.t("b", "B");
+  const va = PX.t("valor_a", "1"), vb = PX.t("valor_b", "2");
+  T("va").textContent = va; T("vb").textContent = vb;
+  PX.caber(T("t"), PX.W * 0.86, PX.H * 0.1);
+  ["va", "vb"].forEach(id => PX.caber(T(id), T("pa").clientWidth * 0.86, T("pa").querySelector(".foto").clientHeight * 0.7));
+  ["na", "nb"].forEach(id => PX.caber(T(id), T("pa").clientWidth * 0.9, PX.u(60)));
+  const na = (PX.numero(va) || { n: 0 }).n, nb = (PX.numero(vb) || { n: 0 }).n;
+  // o maior valor ganha o círculo dourado; medido antes da timeline (o pouso desloca as fotos no começo)
+  const rr = T(nb >= na ? "vb" : "va").getBoundingClientRect();
+  const tl = gsap.timeline({ paused: true });
+  tl.from("#t", { opacity: 0, y: -PX.u(16), duration: 0.35, ease: "power3.out" }, 0.05);
+  DS.pousar(tl, "#pa", 0.2, -3);
+  DS.pousar(tl, "#pb", 0.45, 2.5);
+  PX.contar(tl, T("va"), va, 0.35, 0.9, "power3.out");
+  PX.contar(tl, T("vb"), vb, 0.6, 0.9, "power3.out");
+  WD.tracar(tl, WD.circulo(T("tr"), rr, 0.15), 1.6, 0.6);
+  DS.fechar(tl, ["#t", "#pa", "#pb", "#tr"]);
+</script></body></html>

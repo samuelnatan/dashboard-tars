@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/_comum/motor_morph.js"></script>
+<script>
+// Moldura do Orbital (laço de 2 s): interface fantasma de controle de missão, sem caixa nem sombra. Uma órbita elíptica
+// inclinada que só aparece cortando os quatro cantos, um satélite que dá uma volta completa por laço (com rastro),
+// régua de telemetria fina nas duas bordas e dois blocos de telemetria em caixa alta com letras espaçadas.
+// Branco espectral a 0,9, sem brilho. O meio fica vazio. Origem: code2mp4 · motion-systems/orbital.
+const W = PX.W, H = PX.H, D = PX.dur, M = Math.min(W, H), V = PX.vertical, u = M / 1080 * (V ? 1.2 : 1);
+const cv = document.getElementById("c"); cv.width = W; cv.height = H;
+const g = cv.getContext("2d");
+const COR = "240,240,250", RAIZ = "/code2mp4.orbital/assets/";
+const cx = W / 2, cy = H / 2, rx = W * 0.6, ry = H * 0.56, inc = -0.24;
+const pt = a => { const x = Math.cos(a) * rx, y = Math.sin(a) * ry; return [cx + x * Math.cos(inc) - y * Math.sin(inc), cy + x * Math.sin(inc) + y * Math.cos(inc)]; };
+const dentro = ([x, y]) => x > 0 && x < W && y > 0 && y < H;
+window.DEMO = { duration: D };
+window.renderAt = async t => {
+  g.clearRect(0, 0, W, H);
+  // órbita (só os trechos que cortam a tela)
+  g.strokeStyle = `rgba(${COR},0.28)`; g.lineWidth = 1.6 * u; g.beginPath();
+  let aberto = false;
+  for (let i = 0; i <= 720; i++) { const q = pt(i / 720 * Math.PI * 2); if (dentro(q)) { aberto ? g.lineTo(...q) : g.moveTo(...q); aberto = true; } else aberto = false; }
+  g.stroke();
+  // satélite com rastro (uma volta por laço)
+  const a0 = Math.PI * 2 * (t / D) + 0.6;
+  for (let k = 14; k >= 0; k--) {
+    const q = pt(a0 - k * 0.018); if (!dentro(q)) continue;
+    g.fillStyle = `rgba(${COR},${k === 0 ? 0.95 : 0.4 * (1 - k / 15)})`; g.beginPath(); g.arc(q[0], q[1], (k === 0 ? 4.2 : 2.4 * (1 - k / 18)) * u, 0, 7); g.fill();
+  }
+  // régua de telemetria nas bordas
+  g.strokeStyle = `rgba(${COR},0.3)`; g.lineWidth = 1.4 * u;
+  const yA = H * 0.2, yB = H * 0.8, passo = 22 * u;
+  for (const [xe, s] of [[W * 0.035, 1], [W * 0.965, -1]]) {
+    g.beginPath(); g.moveTo(xe, yA); g.lineTo(xe, yB);
+    for (let y = yA, k = 0; y <= yB; y += passo, k++) { g.moveTo(xe, y); g.lineTo(xe + s * (k % 5 === 0 ? 20 : 9) * u, y); }
+    g.stroke();
+  }
+  // telemetria
+  const q = Math.floor(t * 15), j = (k) => PX.aleatorio(q * 13 + k)();
+  g.fillStyle = `rgba(${COR},0.85)`; g.font = `500 ${Math.round(20 * u)}px OrbBarlow`; g.textBaseline = "middle"; g.letterSpacing = `${4 * u}px`;
+  g.textAlign = "left"; g.fillText("ÓRBITA 04", W * 0.075, H * 0.07); g.fillText(`ALT ${(408 + j(1) * 0.9).toFixed(1)} KM`, W * 0.075, H * 0.07 + 30 * u);
+  g.textAlign = "right"; g.fillText("TLM", W * 0.925, H * 0.93 - 30 * u);
+  g.fillText(`VEL ${(7.66 + j(2) * 0.02).toFixed(2)} KM/S`, W * 0.925, H * 0.93);
+  if (Math.floor(t * 2) % 2 === 0) { g.beginPath(); g.arc(W * 0.925 - 150 * u - 34 * u, H * 0.93 - 30 * u, 4 * u, 0, 7); g.fill(); }
+};
+(async () => {
+  const f = new FontFace("OrbBarlow", `url(${RAIZ}BarlowSemiCondensed-500.ttf)`); await f.load(); document.fonts.add(f);
+  window.__ready = true;
+})();
+</script></body></html>

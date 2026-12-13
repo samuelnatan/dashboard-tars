@@ -1,0 +1,28 @@
+/* Nature / Organic (code2mp4 · motion-systems/organic): papel casca-de-ovo com grão, verde-floresta + ouro de colheita,
+   serifa Lora (itálico só numa palavra), marrom quente no lugar do preto. Nada corre: tudo respira. */
+@font-face { font-family: "Lora"; src: url("/code2mp4.organic/assets/Lora-400.ttf"); font-weight: 400; }
+@font-face { font-family: "Lora"; src: url("/code2mp4.organic/assets/Lora-600.ttf"); font-weight: 600; }
+@font-face { font-family: "Lora"; src: url("/code2mp4.organic/assets/Lora-400i.ttf"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Lora"; src: url("/code2mp4.organic/assets/Lora-600i.ttf"); font-weight: 600; font-style: italic; }
+@font-face { font-family: "Inter"; src: url("/code2mp4.organic/assets/Inter-500.ttf"); font-weight: 500; }
+:root { --fundo1: #F4F1EA; --fundo2: #D4CFC4; --acento: #4A7C59; --texto: #2C2C1E; --extra1: #D4A853; --extra2: #8B8B7A; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); color: var(--texto); font-family: "Lora", Georgia, serif; }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; overflow: hidden; }
+#papel { position: absolute; inset: 0; background: var(--fundo1); }
+/* grão de papel a ~4% (ruído fractal do próprio SVG) */
+#grao { position: absolute; inset: 0; opacity: 0.05; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.17 0 0 0 0 0.17 0 0 0 0 0.12 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); }
+/* vazamento de luz dourada que deriva devagar */
+.luz { position: absolute; width: 90%; height: 110%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(212,168,83,0.16) 0%, rgba(240,230,140,0.07) 35%, rgba(212,168,83,0) 70%); }
+html.alpha #papel, html.alpha #grao, html.alpha .luz { display: none; }
+svg.org { position: absolute; left: 0; top: 0; overflow: visible; }
+.titulo { font-family: "Lora", Georgia, serif; font-weight: 600; letter-spacing: -0.01em; line-height: 1.12; color: var(--texto);
+  text-shadow: 0 1px 2px rgba(44,44,30,0.06); text-wrap: balance; }
+.titulo em, em.enfase { font-style: italic; color: var(--acento); }
+.corpo { font-family: "Lora", Georgia, serif; font-weight: 400; line-height: 1.5; color: var(--texto); }
+.legenda { font-family: "Inter", "Segoe UI", sans-serif; font-weight: 500; text-transform: uppercase; letter-spacing: 0.18em; color: var(--extra2); white-space: nowrap; }
+.palavra { display: inline-block; }
+.cartao { background: #FFFFFF; border: 1px solid var(--fundo2); border-radius: calc(var(--u) * 16); }

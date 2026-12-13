@@ -1,0 +1,6 @@
+id,nome,tipo,status,versao,origem,evidencia,evidencia_nivel,regressao,caminho,caminho_existe,fonte
+motor-remotion,Remotion (app),motor,existente,n/d,STUDIO/nucleo/remotion,"node_modules presente, render não executado",estrutural,nao_executada,S/nucleo/remotion/package.json,sim,MATRIZ.csv
+composicao-lista,doc-broll-lista (Remotion),composicao,incompleto,1.0.0,STUDIO/nucleo/remotion,experimental; sem vídeo real,estrutural,nao_executada,S/nucleo/remotion/src/lista,sim,MATRIZ.csv
+componente-ink,Contorno ink,componente,validado,2.1.0,STUDIO/nucleo/remotion,"golden aprovado, ""v2""",estrutural,executada,S/nucleo/remotion/src/ink,sim,MATRIZ.csv
+componente-sumido,Componente que sumiu,componente,existente,n/d,STUDIO/nucleo/x,caminho não encontrado,nenhuma,nao_executada,S/nucleo/x,nao,MATRIZ.csv
+efeito-grao,Grão de filme,efeito,existente,1.0.0,STUDIO/nucleo/efeitos,filtro ffmpeg,estrutural,nao_executada,S/nucleo/efeitos/grao.py,sim,MATRIZ.csv

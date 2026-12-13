@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* figura anotada (t1-stat-annotated): número gigante em Fraunces 900, disco amarelo atrás, rótulo em marca-texto
+     com fio de chamada, círculo de caneta vermelha desenhado por cima */
+  #v { position: absolute; white-space: nowrap; font-size: calc(var(--u) * 400); letter-spacing: -0.055em; line-height: 0.92;
+    font-variant-numeric: tabular-nums lining-nums; z-index: 3; }
+  #disco { position: absolute; border-radius: 50%; background: var(--acento); z-index: 1; }
+  #nota { position: absolute; display: flex; flex-direction: column; align-items: flex-start; z-index: 4; }
+  #nota .txt { font-size: calc(var(--u) * 47); background: var(--acento); padding: 0.18em 0.45em; line-height: 1.3; max-width: calc(var(--W) * 0.6); }
+  #nota .tick { height: calc(var(--u) * 3); width: calc(var(--u) * 26); background: var(--texto); flex: none; }
+  #nota .fio { width: calc(var(--u) * 3); height: calc(var(--u) * 70); margin-left: calc(var(--u) * 11); background: var(--texto); flex: none; }
+  #recorte { right: 6%; top: 9%; width: 17%; height: 30%; }
+  html.vertical #nota .txt { max-width: calc(var(--W) * 0.72); }
+  html.vertical #recorte { right: 7%; top: 6%; width: 34%; height: 15%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco">
+    <div class="recorte ferv" id="recorte"></div>
+    <div id="disco" class="ferv"></div>
+    <div id="v" class="manchete"></div>
+    <div id="nota" class="ferv"><span class="tick"></span><span class="fio"></span><span class="txt etiqueta"></span></div>
+  </div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root), v = document.getElementById("v"), nota = document.getElementById("nota");
+  const valor = PX.t("valor", "100%");
+  v.textContent = valor;
+  nota.querySelector(".txt").textContent = PX.t("rotulo", "");
+  PX.caber(v, PX.W * (PX.vertical ? 0.84 : 0.74), PX.H * (PX.vertical ? 0.2 : 0.42), 40);
+  PX.caber(nota.querySelector(".txt"), PX.W * (PX.vertical ? 0.72 : 0.6), PX.H * 0.14, 14);
+  // número ancorado pela esquerda: a contagem cresce para a direita sem o bloco pular
+  const rv0 = v.getBoundingClientRect();
+  const cy = PX.H * (PX.vertical ? 0.31 : 0.42);
+  v.style.left = (PX.W - rv0.width) / 2 + "px"; v.style.top = (cy - rv0.height / 2) + "px";
+  const rv = VOX.rel(v, palco);
+  // disco amarelo: o ímã do olho, atrás do começo do número
+  const d = document.getElementById("disco"), D = rv.h * 1.25;
+  Object.assign(d.style, { width: D + "px", height: D + "px", left: (rv.x - D * 0.18) + "px", top: (rv.cy - D * 0.52) + "px" });
+  // rótulo: abaixo e à direita, fio sobe até o número
+  const rn0 = nota.getBoundingClientRect();
+  nota.style.left = Math.max(PX.W * 0.06, Math.min(PX.W * 0.94 - rn0.width, rv.x + rv.w * (PX.vertical ? 0.08 : 0.34))) + "px";
+  nota.style.top = (rv.b + PX.u(14)) + "px";
+  const svg = VOX.tinta(palco);
+  const circ = VOX.circulo(svg, rv.cx + rv.w * 0.02, rv.cy + rv.h * 0.04, rv.w * 0.56, rv.h * 0.66, { semente: 21, larg: PX.u(9) });
+  const rn = VOX.rel(nota, palco);
+  const sub = VOX.sublinhar(svg, rn.x, rn.r, rn.b + PX.u(14), { semente: 4, larg: PX.u(5) });
+
+  const tl = gsap.timeline({ paused: true });
+  VOX.grao(tl);
+  tl.from("#recorte", { autoAlpha: 0, x: PX.u(70), rotation: 9, duration: 0.45, ease: "back.out(1.8)" }, 0.05);
+  tl.from(d, { autoAlpha: 0, scale: 0, transformOrigin: "50% 50%", duration: 0.45, ease: "back.out(2.2)" }, 0.2);
+  tl.from(v, { autoAlpha: 0, scale: 0.72, transformOrigin: "30% 50%", duration: 0.42, ease: "back.out(2.2)" }, 0.35);
+  PX.contar(tl, v, valor, 0.35, 1.0, "power3.out");
+  tl.to("#recorte", { filter: "blur(" + PX.u(6) + "px)", duration: 0.3 }, 0.7);
+  tl.from(nota.querySelector(".txt"), { autoAlpha: 0, x: PX.u(-12), duration: 0.25, ease: "steps(4)" }, 0.9);
+  tl.from(nota.querySelector(".tick"), { autoAlpha: 0, scaleX: 0, duration: 0.15 }, 1.32);
+  tl.from(nota.querySelector(".fio"), { scaleY: 0, transformOrigin: "50% 100%", duration: 0.28, ease: "power2.out" }, 1.08);
+  tl.from(circ, { drawSVG: "0%", duration: 0.6, ease: "power1.inOut" }, 1.45);
+  tl.from(sub, { drawSVG: "0%", duration: 0.3, ease: "power1.in" }, 2.0);
+  tl.to(d, { scale: 1.06, duration: 0.4, ease: "steps(2)", yoyo: true, repeat: 3 }, 2.4);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  VOX.filme(tl, VOX.camera(palco, { escala: 1.07, x: -10, y: -6, origem: "45% 40%" }));
+});
+</script></body></html>

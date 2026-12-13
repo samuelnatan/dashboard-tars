@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.vignelli/assets/vignelli.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.vignelli/assets/vignelli.js"></script>
+<style>
+  #bloco { position: absolute; }
+  #t { font-size: calc(var(--u) * 220); }
+  #s { font-size: calc(var(--u) * 54); margin-top: calc(var(--u) * 44); }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="coluna-vermelha" id="cv"></div>
+  <div id="bloco"><div class="pesado" id="t"></div><div class="regua" id="rg"></div><div class="negrito" id="s"></div></div>
+</div>
+<script>
+  PX.cores();
+  VG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical, col = VG.col, m = VG.m;
+    // coluna vermelha de uma coluna encostada na borda direita (o acento do original)
+    VG.pos(document.getElementById("cv"), W - col, 0, col);
+    const larg = W - col - m * 1.5;
+    const bloco = VG.pos(document.getElementById("bloco"), m, H * (V ? 0.16 : 0.17), larg);
+    const t = document.getElementById("t"), s = document.getElementById("s"), rg = document.getElementById("rg");
+    t.textContent = PX.t("titulo", "TÍTULO");
+    s.textContent = PX.t("subtitulo", "");
+    PX.caber(t, larg, H * (V ? 0.32 : 0.42));
+    PX.caber(s, larg * 0.9, H * (V ? 0.08 : 0.1));
+    const linhas = VG.linhas(t);
+    // régua vermelha de 8 px (escala do original) logo abaixo do título, da largura da maior linha
+    const lw = Math.max(...linhas.map(l => l.getBoundingClientRect().width));
+    Object.assign(rg.style, { position: "relative", display: "block", width: lw + "px", height: u(14) + "px", marginTop: u(36) + "px" });
+    if (!s.textContent) s.style.display = "none";
+
+    const tl = gsap.timeline({ paused: true });
+    VG.cortina(tl, 0, false);                                     // cortina preta abre a cena
+    tl.from("#cv", { xPercent: 100, duration: 0.8, ease: "expo.out" }, 0.18);
+    tl.from(linhas, { yPercent: 100, duration: 1.0, ease: "expo.out", stagger: 0.1 }, 0.28);
+    tl.from(rg, { scaleX: 0, duration: 0.8, ease: "expo.out" }, 0.55);
+    tl.from(s, { y: u(50), opacity: 0, duration: 1.0, ease: "expo.out" }, 0.7);
+    // deriva linear mínima: a grade não fica parada
+    tl.to(bloco, { x: -u(26), duration: PX.dur - 1.2, ease: "none" }, 0.8);
+    tl.to("#cv", { x: u(10), duration: PX.dur - 1.2, ease: "none" }, 1.0);
+    // saída: cortina vermelha cobre e leva tudo
+    VG.cortina(tl, PX.dur - 0.42, true, 0.22);
+    tl.set([bloco, "#cv"], { autoAlpha: 0 }, PX.dur - 0.22);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

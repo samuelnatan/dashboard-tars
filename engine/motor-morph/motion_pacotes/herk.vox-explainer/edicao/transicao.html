@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<script>window.MOTOR MORPH = Object.assign(window.MOTOR MORPH || {}, { dur: 0.6, alpha: true }); document.documentElement.classList.add("alpha");</script>
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent}</style>
+</head><body>
+<script type="module">
+// Transição (0,6 s): a CAIXA DE MARCA-TEXTO AZUL varrida em degraus (steps(6), "em dois"). Uma caixa #37BDF8 levemente torta
+// cobre a tela da esquerda para a direita em 6 passadas secas, com a borda de tinta preta na frente e grão de meio-tom (o corte
+// acontece escondido quando ela fecha); depois descobre também em 6 passos, da esquerda para a direita, revelando o plano novo.
+// Técnica: herk-edit-kit · style-library/01-vox-explainer (MIT, nateherkai).
+const P = window.MOTOR MORPH, W = P.largura || 1920, H = P.altura || 1080, V = H > W, DUR = .6, k = V ? 1.12 : 1;
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh'; document.body.appendChild(cv);
+const g = cv.getContext('2d');
+const cl = x => Math.max(0, Math.min(1, x)), N = 6;
+const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+window.DUR = DUR;
+window.render = async tt => {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  const p = tt / DUR, e1 = Math.floor(N * cl(p / .46) + 1e-6) / N, e2 = Math.floor(N * cl((p - .54) / .46) + 1e-6) / N;
+  const a = e2 * W, b = Math.min(1, e1) * W; if (b - a < 1) return;
+  const R = mulberry(5 + Math.floor(tt * 15));
+  g.save(); g.translate(W / 2, H / 2); g.rotate(-.022); g.translate(-W / 2, -H / 2);
+  const ca = e2 > 0 ? a : -300, cb = e1 >= 1 ? W + 300 : b; g.beginPath(); g.rect(ca, -H * .1, cb - ca, H * 1.2); g.clip();
+  g.fillStyle = '#37BDF8'; g.fillRect(-300, -H * .1, W + 600, H * 1.2);
+  // meio-tom e grão de papel por dentro da caixa
+  g.fillStyle = 'rgba(23,19,14,.13)'; const s = 22 * k; for (let y = 0; y < H * 1.1; y += s) for (let x = ((y / s) % 2) * s / 2; x < W; x += s) { g.beginPath(); g.arc(x, y, 2 + 4 * (1 - y / (H * 1.1)), 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(23,19,14,.3)'; for (let i = 0; i < 260; i++) g.fillRect(R() * W, R() * H, 1 + R() * 2, 1 + R() * 1.6);
+  // riscos de marca-texto (faixas mais claras e mais escuras, como a ponta chata passando) e um círculo de caneta vermelha que treme a cada passo
+  for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.14)' : 'rgba(10,80,120,.12)'; g.fillRect(-300, H * (.04 + i * .11) + (R() - .5) * 8, W + 600, H * .045); }
+  g.strokeStyle = '#E23B2E'; g.lineWidth = 7 * k; g.lineCap = 'round'; g.beginPath(); const rr = Math.min(W, H) * .17;
+  for (let i = 0; i <= 36; i++) { const an = -1.1 + i / 36 * 7.3, r = rr * (1 + .08 * Math.sin(i * .8) - i * .003); const x = W / 2 + Math.cos(an) * r * 1.2 + (R() - .5) * 5, y = H / 2 + Math.sin(an) * r * .9 + (R() - .5) * 5; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  g.restore();
+  // borda de tinta preta na frente (entrada) e atrás (saída)
+  g.save(); g.translate(W / 2, H / 2); g.rotate(-.022); g.translate(-W / 2, -H / 2); g.fillStyle = '#17130E';
+  if (e1 < 1) g.fillRect(b - 10 * k, -H * .1, 10 * k, H * 1.2);
+  if (e2 > 0) g.fillRect(a, -H * .1, 10 * k, H * 1.2);
+  g.restore();
+};
+await window.render(0); window.READY = true;
+</script></body></html>

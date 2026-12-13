@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.satellite-briefing/assets/fonts.css">
+<script>window.MOTOR MORPH = Object.assign(window.MOTOR MORPH || {}, { dur: 2.0, alpha: true }); document.documentElement.classList.add('alpha');</script>
+</head><body>
+<script type="module">
+// Moldura da edição (laço de 2 s): a imagem vira a tela do analista — instrumentos fixos em mono no canto (altitude e
+// barra de escala), colchetes de mira finos com halo escuro travados no meio e um anel tracejado que gira devagar
+// (o laço emenda: uma volta inteira do tracejado a cada 2 s). Técnica: lemo-opuscar · styles/satellite-briefing (MIT, LemoLab).
+import * as S from '/lemo.satellite-briefing/assets/palco.js';
+const { g, W, H, V, DUR } = S;
+window.DUR = DUR;
+window.render = async t => {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  S.instrumentos({ x: 0, y: 0, span: 22 }, .95);
+  const cx = W / 2, cy = V ? H * .4 : H * .45, r = V ? 120 : 110;
+  S.mira(cx, cy, r, r, { len: 24, w: 2 });
+  S.cruz(cx, cy, 16, .9);
+  S.fio(() => { g.arc(cx, cy, r * 1.55, 0, Math.PI * 2); }, { w: 1.2, a: .5, tr: [6, 10], off: -t / DUR * 16 * 3, halo: 2 });
+};
+await window.render(0);
+window.READY = true;
+</script></body></html>

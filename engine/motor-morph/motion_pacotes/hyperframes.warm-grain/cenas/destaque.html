@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/hyperframes.warm-grain/assets/grain.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script>
+<script src="/hyperframes.warm-grain/assets/grain.js"></script>
+<style>
+  /* a pílula ocre do "momento 2" (número) e o retângulo terracota com a gota do "momento 3" (o que ele mede) */
+  #pil { overflow: hidden; padding: 0 calc(var(--u) * 70); }
+  #v { font-weight: 700; font-size: calc(var(--u) * 120); letter-spacing: calc(var(--u) * -3); white-space: nowrap; position: relative; z-index: 3; }
+  #ret { overflow: hidden; gap: calc(var(--u) * 26); padding: calc(var(--u) * 22) calc(var(--u) * 44); }
+  #r { font-weight: 700; font-size: calc(var(--u) * 48); letter-spacing: calc(var(--u) * -1); line-height: 1.15; text-align: left; position: relative; z-index: 3; }
+  #ret .icone { position: relative; z-index: 3; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="forma pilula ocre sombra" id="pil"><div id="v"></div></div>
+  <div class="forma ret terracota sombra" id="ret"><div id="r"></div></div>
+</div>
+<script>
+  PX.cores();
+  WG.pronto(() => {
+    const W = PX.W, H = PX.H, u = PX.u, V = PX.vertical;
+    const pil = document.getElementById("pil"), ret = document.getElementById("ret"), v = document.getElementById("v"), r = document.getElementById("r");
+    const valor = PX.t("valor", "100%");
+    v.textContent = valor;
+    r.textContent = PX.t("rotulo", "");
+    PX.caber(v, W * (V ? 0.7 : 0.42), H * 0.14);
+    const ic = WG.icone(ret, u(70));
+    ret.insertBefore(ic, r);
+    r.style.maxWidth = W * (V ? 0.62 : 0.4) + "px";
+    PX.caber(r, W * (V ? 0.62 : 0.4), H * 0.12, 14);
+    const vb = WG.caixa(v), ph = vb.h + u(70);
+    pil.style.height = ph + "px";
+    const pw = pil.getBoundingClientRect().width, rw = ret.getBoundingClientRect().width, rh = ret.getBoundingClientRect().height;
+    // no alto e ao centro (como a pílula do original no topo), com o rótulo deslocado embaixo
+    const cx = W / 2, y0 = H * (V ? 0.14 : 0.1);
+    gsap.set(pil, { left: cx - pw / 2, top: y0 });
+    gsap.set(ret, { left: Math.min(W * 0.95 - rw, cx - pw / 2 + pw * 0.3), top: y0 + ph + u(22) });
+    if (!r.textContent) ret.style.display = "none";
+    const g1 = WG.grao(pil, true), g2 = WG.grao(ret, true);
+
+    const tl = gsap.timeline({ paused: true });
+    WG.tremer(tl, g1); WG.tremer(tl, g2);
+    // "deriva até o lugar e assenta": de cima (y -40, x +10), escala 0,8 → 1, back.out(1.7) em 1,2 s
+    WG.chegar(tl, pil, u(10), -u(40), 0.05);
+    PX.contar(tl, v, valor, 0.15, 1.2, "power2.out");
+    WG.chegar(tl, ret, -u(40), -u(10), 0.45);
+    tl.from(ic, { rotation: -40, scale: 0.4, duration: 1.0, ease: "back.out(1.7)", transformOrigin: "50% 50%" }, 0.6);
+    WG.boiar(tl, pil, -u(8), u(6), 1.4);
+    WG.boiar(tl, ret, u(10), -u(4), 1.7);
+    WG.sair(tl, [ret, pil]);
+    tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+    PX.registrar(tl);
+  });
+</script></body></html>

@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, resolve, sep } from 'node:path';
+import { extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnvFile } from 'node:process';
-import { abrirBanco } from './banco.js';
+import { pastaDados, abrirBanco } from './banco.js';
 import { Barramento } from './eventos.js';
 import { Cache, orca as cli } from './fontes.js';
 import { areas, coluna, criarTarefa, labelPessoal, monitorarLinear, type EstadoLinear } from './linear.js';
@@ -15,11 +15,51 @@ import { lerCorpo, RequisicaoInvalida } from './http.js';
 import { monitorarBrain } from './brain.js';
 import { YouTube, youtubeCallbackRedirect } from './youtube.js';
 import { enviarArtefato, Revisoes } from './revisoes.js';
+import { carregarWebhookReview } from './review-config.js';
+import { ErroReview, FeedbackReview, type AutorReview } from './review-service.js';
+import { postarDecisao } from './review-webhook.js';
+import { Execucao, ExecucaoErro, portaDeExecucao, validarPedido } from './morph/execucao.js';
+import { ErroRoteador, PortaRoteadora } from './morph/standalone/roteador.js';
+import { rotasExecucao } from '../../shared/morph-execucao.js';
+import { rotasCanais } from '../../shared/morph-canais.js';
+import { Canais, CanaisErro } from './morph/canais.js';
+import { Inteligencia } from './morph/inteligencia.js';
+import { tratarInteligencia } from './morph/inteligencia-rotas.js';
+import { ClienteYouTubeReal } from './morph/inteligencia-youtube.js';
+import { ClienteYouTubeFalso } from './morph/inteligencia-fake.js';
+import { DnaDosCanais } from './morph/dna.js';
+import { tratarDna } from './morph/dna-rotas.js';
+import { Producao } from './morph/producao.js';
+import { Roteiros } from './morph/roteiro.js';
+import { tratarRoteiros } from './morph/roteiro-rotas.js';
+import { RoteiroSkills } from './morph/roteiro-skills.js';
+import { tratarProducao } from './morph/producao-rotas.js';
+import { BibliotecaCriativa } from './morph/biblioteca/biblioteca.js';
+import { tratarBiblioteca } from './morph/biblioteca/rotas.js';
+import { BrainArquivos } from './morph/brain-port.js';
+import { Memoria } from './morph/memoria.js';
+import { tratarMemoria } from './morph/memoria-rotas.js';
+import { criarMorph } from './morph/index.js';
+import { criarRender } from './morph/render.js';
+import { rotasRender } from './morph/fila-http.js';
+import { MotorIndisponivel } from './morph/porta.js';
+import { Arquivos, ArquivosErro, rotasArquivos } from './morph/arquivos.js';
+import { rotasMorph } from '../../shared/morph.js';
+import { criarVoz } from './morph/voz/index.js';
+import { Revisoes as RevisoesMorph } from './morph/revisoes.js';
+import { tratarRevisoes } from './morph/revisoes-rotas.js';
+import { ReviewEsteira } from './morph/review-esteira.js';
+import { tratarReviewEsteira } from './morph/review-esteira-rotas.js';
+import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
+import { tratarConexoes } from './morph/conexoes-rotas.js';
+import { tratarVoz } from './morph/voz/rotas.js';
 
-try {
-  loadEnvFile();
-} catch (error) {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+if (process.env.NODE_TEST_CONTEXT === undefined) {
+  try {
+    loadEnvFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
 }
 import { rotas, tarefaPessoal, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
@@ -42,14 +82,72 @@ if (publicUrl && (publicUrl.protocol !== 'https:' || !publicUrl.hostname.toLower
     publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash)) {
   throw new Error('PAINEL_PUBLIC_URL deve ser a origem HTTPS *.ts.net do Tailscale Serve, sem caminho ou query.');
 }
+const reviewTest = process.env.PAINEL_REVIEW_TEST === '1';
+if (reviewTest && (!isAbsolute(process.env.BRAIN_ROOT ?? '') || !isAbsolute(process.env.PAINEL_DADOS ?? ''))) {
+  throw new Error('O modo de teste de revisão exige BRAIN_ROOT e PAINEL_DADOS absolutos e isolados.');
+}
 const db = abrirBanco();
-const eventos = new Barramento(db);
+export const morph = criarMorph();
+const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
+const voz = criarVoz(db, morph);
+const revisoesMorph = new RevisoesMorph(db, arquivos, { queda: process.env.MORPH_REVISOES_QUEDA });
+export const render = criarRender(db, porta, pastaDados());
+const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
 const brain = new Cache(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
+export const portaExecucao = portaDeExecucao(process.env, db);
+const execucao = new Execucao(db, portaExecucao);
+export const conexoes = criarConexoes(db);
 const youtube = new YouTube(db);
-const revisoes = new Revisoes(db, eventos);
+const brainCanais = new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
+const canais = new Canais(brainCanais, db, youtube, execucao);
+export const clienteYouTubeFalso = process.env.MORPH_INTELIGENCIA === 'fake' ? new ClienteYouTubeFalso() : null;
+export const inteligencia = new Inteligencia(db, canais, brainCanais, clienteYouTubeFalso ?? (youtube.configured ? new ClienteYouTubeReal(youtube) : null), {
+  limiteDiario: Number(process.env.MORPH_YT_ORCAMENTO) > 0 ? Number(process.env.MORPH_YT_ORCAMENTO) : 500,
+  cacheMs: Number(process.env.MORPH_YT_CACHE_MS) > 0 ? Number(process.env.MORPH_YT_CACHE_MS) : 15 * 60_000,
+  agora: () => new Date(), raizRepo: resolve(fileURLToPath(import.meta.url), '../../..', '..'),
+});
+const dna = new DnaDosCanais(brainCanais, db, canais, execucao);
+export const memoria = new Memoria(brainCanais, arquivos, db,
+  { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
+export const roteiroSkills = new RoteiroSkills(arquivos, () => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''), resolve(fileURLToPath(import.meta.url), '../../..', '..'));
+const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
+const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
+const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira, roteiro: roteiroSkills });
+// Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
+const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
+export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
+const revisoes = new Revisoes(db, eventos, reviewTest);
+const reviewWebhook = carregarWebhookReview();
+const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
+const brainRoot = process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
+const ackDelay = Number(process.env.PAINEL_REVIEW_ACK_TIMEOUT_MS);
+const feedbackReview = new FeedbackReview(db, revisoes, linha => postarDecisao(reviewWebhook, brainRoot, linha), texto => {
+  const semWebhook = reviewWebhook ? texto.replaceAll(reviewWebhook.href, '[configuração privada]') : texto;
+  return semWebhook.replace(/https?:\/\/\S+|(?:[A-Za-z]:[\\/]|\\\\)\S+/g, '[referência privada]');
+}, reviewTest, brainRoot, Number.isSafeInteger(ackDelay) && ackDelay >= 1000 ? ackDelay : 300_000);
+
+function autorReview(req: import('node:http').IncomingMessage, host: string | undefined, id: string): AutorReview | null {
+  if (reviewTest) {
+    return revisoes.fixture(id, process.env.PAINEL_REVIEW_TEST_PROJECT) && (host === `127.0.0.1:${porta}` || host === `localhost:${porta}`) ?
+      { kind: 'humana', id: 'revisor-fixture', name: 'Revisor de teste', role: 'revisor' } : null;
+  }
+  const login = req.headers['tailscale-user-login'];
+  if (!reviewOwner || !publicUrl || host !== publicUrl.host.toLowerCase() || typeof login !== 'string' ||
+      login.toLowerCase() !== reviewOwner || !/^[a-z0-9][a-z0-9._@-]{1,63}$/i.test(login)) return null;
+  return { kind: 'humana', id: login.toLowerCase(), name: login, role: 'dono' };
+}
+/**
+ * Identidade autenticada do Dashboard: o cabeçalho do Tailscale Serve, só aceito na origem pública (*.ts.net) configurada.
+ * É o mesmo mecanismo do Review Center. Fora dela (loopback, sem cabeçalho) não há identidade.
+ */
+function identidadeAutenticada(req: import('node:http').IncomingMessage, host: string | undefined): string | null {
+  const login = req.headers['tailscale-user-login'];
+  if (!publicUrl || host !== publicUrl.host.toLowerCase() || typeof login !== 'string' || !/^[a-z0-9][a-z0-9._@-]{1,63}$/i.test(login)) return null;
+  return login.toLowerCase();
+}
 const acoesFoco = {
   [rotas.pausarFoco]: 'pausar', [rotas.retomarFoco]: 'retomar',
   [rotas.concluirFoco]: 'concluir', [rotas.descartarFoco]: 'descartar',
@@ -57,6 +155,7 @@ const acoesFoco = {
 let criandoPessoal = false;
 db.exec('CREATE TABLE IF NOT EXISTS tarefa_pendente (chave TEXT PRIMARY KEY, id TEXT NOT NULL)');
 function snapshot(): EstadoPainel {
+  if (reviewTest) return { ...estado, evento_id: eventos.cursor };
   const totais = foco.totais();
   return {
     ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
@@ -138,12 +237,153 @@ export const server = createServer(async (req, res) => {
         } catch (e) { return json(400, { erro: e instanceof Error ? e.message : 'Falha no upload.' }); }
       }
       if (req.method === 'GET' && path === rotas.saude) return json(200, snapshot().saude);
+      if (req.method === 'GET' && path.startsWith(rotasArquivos.canais)) {
+        const partes = path.slice(rotasArquivos.canais.length).split('/').filter(Boolean).map(decodeURIComponent);
+        try {
+          const hashes = searchParams.get('hashes') === '1';
+          if (!partes.length) return json(200, { canais: await arquivos.canais() });
+          const [canal, quadro, id, sub] = partes as [string, string?, string?, string?];
+          if (quadro === 'episodios' && !id) return json(200, await arquivos.episodios(canal));
+          if (quadro === 'episodios' && id && !sub) return json(200, await arquivos.episodio(canal, id));
+          if (quadro === 'episodios' && id && sub === 'validacao') return json(200, await arquivos.validar(canal, id, { hashes }));
+          if (quadro === 'episodios' && id && sub === 'plano-migracao') return json(200, await arquivos.planoMigracao(canal, id, searchParams.get('destino'), { hashes }));
+        } catch (error) {
+          if (error instanceof ArquivosErro) return json(error.status, { erro: error.message });
+          return json(500, { erro: 'Falha ao ler os arquivos do canal.' });
+        }
+      }
+      if (await tratarVoz(voz, req, path, searchParams, json)) return;
+      if (await tratarInteligencia(inteligencia, req.method, path, searchParams, json)) return;
+      if (await tratarRevisoes(revisoesMorph, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return;
+      if (await tratarReviewEsteira(reviewEsteira, req, res, path, json, req2 => identidadeAutenticada(req2, host))) return;
+      try { if (await tratarConexoes(conexoes, req, path, searchParams, json,
+        id => execucao.podeRetomar(id) ? i => execucao.retomar(id, i) : undefined)) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message }); throw error; }
+      if (req.method === 'GET' && path === rotasMorph.saude) return json(200, await morph.porta.saude());
+      if (req.method === 'GET' && path === rotasMorph.capacidades) {
+        try { return json(200, await morph.porta.capacidades()); } catch (error) {
+          return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
+        }
+      }
+      try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
+      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
+      if (await tratarDna(dna, req, path, searchParams, json)) return;
+      if (await tratarRoteiros(roteiros, req, res, path, json)) return;
+      if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
+      if (await tratarBiblioteca(biblioteca, req, path, searchParams, json)) return;
+      if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
+        try {
+          const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);
+          const ler = async () => req.method === 'POST' ? await lerCorpo(req) : {};
+          if (!p.length) {
+            if (req.method === 'GET') return json(200, { canais: await canais.listar() });
+            if (req.method === 'POST') return json(201, await canais.criar(await lerCorpo(req) as { nome: unknown }));
+          } else if (p[0] === 'rascunhos') {
+            if (p.length === 1 && req.method === 'POST') return json(202, await canais.iniciarAssistente(await lerCorpo(req)));
+            if (p.length === 2 && req.method === 'GET') return json(200, await canais.obterRascunho(p[1]!));
+            if (p.length === 3 && p[2] === 'perfil' && req.method === 'POST') return json(200, canais.atualizarRascunho(p[1]!, await lerCorpo(req)));
+            if (p.length === 3 && p[2] === 'confirmar' && req.method === 'POST') return json(201, await canais.confirmarRascunho(p[1]!, await lerCorpo(req)));
+          } else {
+            const id = p[0]!;
+            if (p.length === 1 && req.method === 'GET') return json(200, await canais.obter(id));
+            if (p.length === 2 && req.method === 'POST' && p[1] === 'atualizar') return json(200, await canais.atualizar(id, await ler()));
+            if (p.length === 2 && req.method === 'POST' && p[1] === 'renomear') return json(200, await canais.renomear(id, await ler()));
+            if (p.length === 2 && req.method === 'POST' && p[1] === 'vinculo-youtube') return json(200, await canais.vincularYoutube(id, (await lerCorpo(req)).contaId));
+            if (p.length === 3 && req.method === 'POST' && p[1] === 'vinculo-youtube' && p[2] === 'remover') return json(200, await canais.desvincularYoutube(id));
+          }
+        } catch (error) {
+          if (error instanceof CanaisErro || error instanceof ExecucaoErro) return json(error.status, { erro: error.message });
+          throw error;
+        }
+      }
+      if (path === rotasExecucao.modo || path === rotasExecucao.trocas || path === rotasExecucao.reconciliacao) {
+        if (!(portaExecucao instanceof PortaRoteadora)) return json(503, { erro: 'Modo Standalone e contingência exigem MORPH_EXECUCAO=standalone ou roteado.' });
+        try {
+          if (req.method === 'GET' && path === rotasExecucao.modo) return json(200, { modo: portaExecucao.modo.atual(), historico: portaExecucao.modo.historico() });
+          if (req.method === 'POST' && path === rotasExecucao.modo) {
+            const pedido = String((await lerCorpo(req)).modo ?? '');
+            if (pedido !== 'orca' && pedido !== 'standalone') return json(400, { erro: 'Modo deve ser orca ou standalone.' });
+            if (pedido === 'orca' && !portaExecucao.temOrca) return json(409, { erro: 'O Orca não está configurado neste modo de execução.' });
+            return json(200, { modo: portaExecucao.modo.definir(pedido, 'painel') });
+          }
+          if (req.method === 'GET' && path === rotasExecucao.trocas) return json(200, { trocas: portaExecucao.leases.trocas(searchParams.get('video') ?? undefined) });
+          if (req.method === 'POST' && path === rotasExecucao.reconciliacao) return json(200, await portaExecucao.reconciliar());
+        } catch (error) {
+          if (error instanceof ErroRoteador) return json(error.status, { erro: error.message });
+          throw error;
+        }
+      }
+      if (path === rotasExecucao.capacidades || path.startsWith(rotasExecucao.execucoes)) {
+        try {
+          if (req.method === 'GET' && path === rotasExecucao.capacidades) return json(200, await execucao.capacidades());
+          if (req.method === 'POST' && path === rotasExecucao.execucoes) {
+            const corpo = await lerCorpo(req);
+            const pedido = validarPedido(corpo);
+            // Com `canal`, o modelo e o esforço efetivos saem dos presets, vão no handoff e ficam gravados na execução.
+            const efetivo = typeof corpo.canal === 'string' ? conexoes.resolver(corpo.canal, pedido.etapa) : null;
+            if (efetivo) pedido.handoff.limites = `${pedido.handoff.limites} Modelo: ${efetivo.preset.provedor}/${efetivo.preset.modelo}, esforço ${efetivo.preset.esforco}.`.trim();
+            const status = await execucao.run(pedido);
+            return json(202, efetivo ? { ...status, modelo: conexoes.registrarEfetivo(status.ref.id, efetivo.canal, efetivo.etapa).efetivo } : status);
+          }
+          const m = /^\/api\/morph\/execucao\/execucoes\/([^/]+)(?:\/(resposta|cancelamento|decisoes))?$/.exec(path);
+          if (m) {
+            const id = decodeURIComponent(m[1]!);
+            if (req.method === 'GET' && !m[2]) return json(200, await execucao.status(id));
+            if (req.method === 'GET' && m[2] === 'decisoes') return json(200, { decisoes: execucao.decisoes(id) });
+            if (req.method === 'POST' && m[2] === 'resposta') return json(200, await execucao.answer(id, String((await lerCorpo(req)).decisao ?? '')));
+            if (req.method === 'POST' && m[2] === 'cancelamento') return json(200, await execucao.cancel(id, String((await lerCorpo(req)).motivo ?? '')));
+          }
+        } catch (error) {
+          if (error instanceof ExecucaoErro) return json(error.status, { erro: error.message });
+          if (error instanceof ConexoesErro) return json(error.status, { erro: error.message });
+          throw error;
+        }
+      }
+      if (req.method === 'GET' && path === '/api/saude/review-webhook') return json(200, { configurado: reviewWebhook !== null });
       if (req.method === 'GET' && path === rotas.estado) return json(200, snapshot());
       if (req.method === 'GET' && path === '/api/revisoes') return json(200, revisoes.listar());
       if (req.method === 'GET' && path === '/api/revisoes-recentes') return json(200, revisoes.listar());
       const videoRevisoes = /^\/api\/canais\/([^/]+)\/videos\/([^/]+)\/revisoes$/.exec(path);
-      if (req.method === 'GET' && videoRevisoes) return json(200, revisoes.porVideo(decodeURIComponent(videoRevisoes[1]!), decodeURIComponent(videoRevisoes[2]!)));
+      if (req.method === 'GET' && videoRevisoes) {
+        const canal = decodeURIComponent(videoRevisoes[1]!);
+        if (!revisoes.projetoVisivel(canal)) return json(404, { erro: 'Revisão indisponível.' });
+        return json(200, revisoes.porVideo(canal, decodeURIComponent(videoRevisoes[2]!)));
+      }
+      const contextoRevisao = /^\/api\/canais\/([^/]+)\/videos\/([^/]+)\/contexto-revisao$/.exec(path);
+      if (req.method === 'GET' && contextoRevisao) {
+        const canal = decodeURIComponent(contextoRevisao[1]!);
+        if (!revisoes.projetoVisivel(canal)) return json(404, { erro: 'Revisão indisponível.' });
+        return json(200, await revisoes.contexto(canal, decodeURIComponent(contextoRevisao[2]!)));
+      }
       const artifact = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)$/.exec(path);
+      const feedback = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)\/feedback$/.exec(path);
+      if (feedback && (req.method === 'GET' || req.method === 'POST')) {
+        const id = decodeURIComponent(feedback[1]!);
+        const artefato = decodeURIComponent(feedback[2]!);
+        const autor = autorReview(req, host, id);
+        const corpoReview = req.method === 'POST' ? await lerCorpo(req) : null;
+        const valor = corpoReview === null ? await feedbackReview.obter(id, artefato, autor) :
+          await feedbackReview.alterar(id, artefato, autor, corpoReview);
+        // Aprovação, rejeição ou correção alimentam a memória do escopo local (produção). Nunca atrapalha o Review Center.
+        if (corpoReview?.acao === 'decidir' && typeof corpoReview.escolha === 'string') {
+          const rev = revisoes.obter(id);
+          if (rev && !rev.sem_canal) {
+            void memoria.registrarDecisaoReview({
+              canal: rev.canal_id, producao: rev.video_id, etapa: rev.etapa, escolha: corpoReview.escolha, revisaoId: id,
+              ...(typeof corpoReview.manifesto_sha256 === 'string' ? { hash: corpoReview.manifesto_sha256 } : {}),
+              comentarios: ('comentarios' in valor ? valor.comentarios : []).map(c => c.text),
+              chave: `review:${id}:${artefato}:${String(corpoReview.requisicao)}`,
+            }).catch(() => undefined);
+          }
+        }
+        return json(200, valor);
+      }
+      const referencia = /^\/api\/revisoes\/([^/]+)\/artefatos\/([^/]+)\/referencia$/.exec(path);
+      if (req.method === 'GET' && referencia) {
+        const value = await revisoes.referencia(decodeURIComponent(referencia[1]!), decodeURIComponent(referencia[2]!),
+          searchParams.get('path') ?? '');
+        if (!value) return json(404, { erro: 'Referência indisponível.' });
+        return enviarArtefato(req, res, value);
+      }
       if ((req.method === 'GET' || req.method === 'HEAD') && artifact) {
         const value = await revisoes.arquivo(decodeURIComponent(artifact[1]!), decodeURIComponent(artifact[2]!));
         if (!value) return json(404, { erro: 'Artefato indisponível ou alterado.' });
@@ -220,6 +460,7 @@ export const server = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': mime[extname(file)]! });
     res.end(buffer);
   } catch (error) {
+    if (error instanceof ErroReview) return json(error.status, { erro: error.message });
     if (error instanceof ConflitoFoco) return json(409, { erro: error.message });
     if (error instanceof RequisicaoInvalida || error instanceof SyntaxError || error instanceof URIError) {
       return json(400, { erro: 'Requisição inválida.' });
@@ -229,13 +470,20 @@ export const server = createServer(async (req, res) => {
 });
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) server.listen(porta, '127.0.0.1', () => {
   foco.verificar(true);
+  void morph.iniciar().catch(() => undefined);
+  render.iniciar();
   setInterval(() => {
     try { foco.verificar(); } catch { /* O proximo ciclo tenta novamente. */ }
   }, 5000).unref();
-  monitorarLinear(linear, cli, () => foco.sincronizarLinear(cli));
-  monitorarOrca(orca);
-  monitorarBrain(brain);
+  if (!reviewTest) {
+    monitorarLinear(linear, cli, () => foco.sincronizarLinear(cli));
+    monitorarOrca(orca);
+    monitorarBrain(brain);
+  }
   const reconciliar = () => { void revisoes.reconciliar().catch(() => undefined); };
   reconciliar();
   setInterval(reconciliar, 5000).unref();
+  const entregarRevisoes = () => { void feedbackReview.processar().catch(() => undefined); };
+  entregarRevisoes();
+  setInterval(entregarRevisoes, 5_000).unref();
 });

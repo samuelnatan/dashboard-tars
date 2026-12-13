@@ -7,9 +7,9 @@ export function BibliotecaJardimVertical() {
   const [versoes, setVersoes] = useState<RevisaoVideo[] | null>(null);
   useEffect(() => {
     let ativo = true;
-    const carregar = () => void fetch('/api/canais/jardim-vertical-em-casa/videos/jvc-ep004/revisoes')
+    const carregar = () => void fetch('/api/revisoes')
       .then(r => r.ok ? r.json() : [])
-      .then((data: RevisaoVideo[]) => { if (ativo) setVersoes(data); })
+      .then((data: RevisaoVideo[]) => { if (ativo) setVersoes(data.filter(revisao => revisao.canal_id === 'jardim-vertical-em-casa')); })
       .catch(() => { if (ativo) setVersoes([]); });
     carregar();
     const stream = typeof EventSource === 'undefined' ? null : new EventSource('/api/eventos');
@@ -20,6 +20,6 @@ export function BibliotecaJardimVertical() {
   return <section className="biblioteca-jardim" aria-labelledby="biblioteca-jardim-titulo">
     <div><p className="review-kicker">BIBLIOTECA DO CANAL</p><h2 id="biblioteca-jardim-titulo">Jardim Vertical em Casa</h2>
       <p>{maisRecente ? `${maisRecente.titulo} · ${maisRecente.versao}` : 'Produções e versões do canal'}</p></div>
-    <a href={rotaVideo('jardim-vertical-em-casa', 'jvc-ep004')}>Abrir vídeo e etapas <span aria-hidden>→</span></a>
+    <a href={maisRecente ? rotaVideo(maisRecente.canal_id, maisRecente.video_id) : '#/revisao'}>Abrir revisões <span aria-hidden>→</span></a>
   </section>;
 }

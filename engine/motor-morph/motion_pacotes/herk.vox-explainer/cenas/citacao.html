@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/herk.vox-explainer/assets/vox.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_vendor/DrawSVGPlugin.min.js"></script>
+<script src="/_comum/motor_morph.js"></script><script src="/herk.vox-explainer/assets/vox.js"></script>
+<style>
+  /* citação como recorte de jornal colado com fita; aspas vermelhas Fraunces itálico 900; o marca-texto passa linha
+     a linha atrás da frase (Fraunces 300); autor em Archivo com o fio vermelho do editor */
+  #folha { left: 10%; top: 13%; width: 68%; padding: calc(var(--u) * 70) calc(var(--u) * 80) calc(var(--u) * 60); z-index: 3; }
+  #aspas { position: absolute; left: calc(var(--u) * -30); top: calc(var(--u) * -70); font-size: calc(var(--u) * 260); color: var(--extra1); line-height: 0.62; height: 0.5em; }
+  #aspas::before { content: "“"; }
+  #txt { font-size: calc(var(--u) * 72); line-height: 1.22; }
+  #txt .l { display: block; }
+  #txt .rasto { background: linear-gradient(var(--acento), var(--acento)) no-repeat 0 82% / 0% 46%; padding: 0 0.08em; }
+  #autor { margin-top: calc(var(--u) * 44); font-size: calc(var(--u) * 47); }
+  #recorte { right: 5%; top: 30%; width: 22%; height: 46%; z-index: 1; }
+  html.vertical #folha { left: 7%; top: 14%; width: 86%; padding: calc(var(--u) * 80) calc(var(--u) * 60) calc(var(--u) * 60); }
+  html.vertical #recorte { right: 4%; top: 6%; width: 44%; height: 20%; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="palco">
+    <div class="recorte ferv" id="recorte"></div>
+    <div class="recorte-papel ferv" id="folha">
+      <div class="fita" style="left:-3%;top:-2%;transform:rotate(-32deg)"></div>
+      <div class="fita" style="right:-3%;top:-2%;transform:rotate(30deg)"></div>
+      <div id="aspas" class="ital"></div>
+      <div id="txt" class="leve"></div>
+      <div id="autor" class="etiqueta chute"></div>
+    </div>
+  </div>
+</div>
+<script>
+VOX.pronto(() => {
+  const root = document.getElementById("root"), palco = VOX.montar(root), txt = document.getElementById("txt");
+  const frase = PX.t("texto", ""), autor = PX.t("autor", "");
+  document.getElementById("autor").textContent = autor;
+  // quebra em linhas pelo tamanho real e cabe na folha (16:9 até ~72% da altura; 9:16 acima da faixa da legenda)
+  const folha = document.getElementById("folha"), limite = PX.H * (PX.vertical ? 0.6 : 0.74);
+  let tam = PX.u(PX.vertical ? 132 : 120);
+  const monta = () => {
+    txt.style.fontSize = tam + "px"; txt.textContent = frase;
+    const palavras = frase.split(/\s+/), larg = txt.clientWidth, ls = [[]];
+    const m = document.createElement("span"); m.className = "leve"; m.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font-size:" + tam + "px"; document.body.appendChild(m);
+    palavras.forEach(p => { const cand = ls[ls.length - 1].concat(p); m.textContent = cand.join(" "); if (m.getBoundingClientRect().width > larg - tam * 0.2 && ls[ls.length - 1].length) ls.push([p]); else ls[ls.length - 1] = cand; });
+    m.remove();
+    txt.innerHTML = ""; ls.forEach(l => { const d = document.createElement("span"); d.className = "l"; const r = document.createElement("span"); r.className = "rasto"; r.textContent = l.join(" "); d.appendChild(r); txt.appendChild(d); });
+  };
+  for (let i = 0; i < 40; i++) { monta(); const r = folha.getBoundingClientRect(); if (r.bottom <= limite || tam < 18) break; tam *= 0.93; }
+  // centra a folha na área livre (16:9: 6%–75%; 9:16: 8%–60%)
+  const a0 = PX.H * (PX.vertical ? 0.08 : 0.07), a1 = PX.H * (PX.vertical ? 0.6 : 0.74), hf = folha.getBoundingClientRect().height;
+  folha.style.top = Math.max(a0, a0 + (a1 - a0 - hf) / 2) + "px";
+  gsap.set(folha, { rotation: -1.4 });
+  const linhas = [...txt.querySelectorAll(".rasto")];
+  const tl = gsap.timeline({ paused: true });
+  VOX.grao(tl);
+  tl.from("#recorte", { autoAlpha: 0, x: PX.u(90), rotation: 12, duration: 0.45, ease: "back.out(1.8)" }, 0.05);
+  tl.from(folha, { autoAlpha: 0, y: PX.u(60), rotation: -6, scale: 0.92, duration: 0.5, ease: "back.out(2.2)" }, 0.15);
+  tl.to("#recorte", { filter: "blur(" + PX.u(7) + "px)", duration: 0.3 }, 0.6);
+  tl.from("#aspas", { autoAlpha: 0, scale: 0, rotation: -40, transformOrigin: "50% 60%", duration: 0.4, ease: "back.out(2.4)" }, 0.45);
+  tl.from(".fita", { autoAlpha: 0, scale: 1.4, duration: 0.2, ease: "steps(3)", stagger: 0.1 }, 0.55);
+  // o marca-texto passa atrás de cada linha, uma depois da outra
+  const cada = Math.min(0.42, 2.0 / linhas.length);
+  linhas.forEach((l, i) => tl.to(l, { backgroundSize: "100% 46%", duration: cada, ease: "power2.inOut" }, 0.85 + i * cada));
+  tl.from("#autor", { autoAlpha: 0, x: PX.u(-24), duration: 0.3, ease: "steps(4)" }, 0.95 + linhas.length * cada);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  VOX.filme(tl, VOX.camera(palco, { escala: 1.06, x: 10, y: -8, origem: "40% 40%" }));
+});
+</script></body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.archive-lighttable/assets/fonts.css">
+<style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#0d0e10}html.alpha,html.alpha body{background:transparent}</style>
+<script>if ((window.MOTOR MORPH || {}).alpha) document.documentElement.classList.add('alpha');</script>
+<script src="/_comum/motor_morph.js"></script>
+</head><body>
+<script type="module">
+// Comparação: "dois registros, lado a lado". A câmera desliza entre duas fichas do acervo; um anel laranja marca o valor
+// em cada uma; então duas placas de leitura entram e ficam paradas juntas, cada uma com o recorte real da linha do seu
+// documento (a fonte, não paráfrase), o número em mono laranja que conta e o identificador do acervo.
+// Técnica: lemo-opuscar · styles/archive-lighttable (MIT).
+import { ov, W, H, V, K, LIM, DUR, t, ORANGE, INK, objeto, camera, cena, w2s, anel, placa, texto, caberFonte, wipe, F, seg, eio, eo, papel } from '/lemo.archive-lighttable/assets/mesa.js';
+
+const tit = t('titulo');
+const L = [{ nome: t('a'), valor: t('valor_a'), id: 'AR-0501' }, { nome: t('b'), valor: t('valor_b'), id: 'AR-0502' }];
+L.forEach(o => o.num = PX.numero(o.valor));
+const POS = V ? [[1500, 800], [2100, 1650]] : [[1150, 1100], [2450, 1300]];
+const cam = camera(V ? [[0, [1500, 900], .8, -1], [1.5, [2050, 1550], .8, 1], [2.1, [1800, 1250], .62, 0], [DUR, [1800, 1240], .6, 0]]
+  : [[0, [1100, 1150], .66, -1], [1.5, [2400, 1250], .66, 1], [2.1, [1800, 1200], .56, 0], [DUR, [1800, 1200], .55, 0]]);
+let O = [], cw, ch, cs;
+await cena({
+  cam,
+  mesa: () => {
+    O = L.map((o, i) => objeto({ tipo: 'ficha', c: POS[i], r: 0, w: 1000, h: 560, tam: 38, linhas: [o.id + ' · ' + (tit || 'REGISTRO').toUpperCase(), o.nome.toUpperCase(), 'VALOR: ' + o.valor], id: 'FICHA ' + 'AB'[i], sem: 70 + i }));
+    objeto({ tipo: 'placa', c: V ? [700, 1900] : [600, 500], r: -5, w: 820, h: 600, id: 'AR-0500', sem: 77 });
+    cw = V ? W * .86 : W * .4; ch = 330 * K; cs = Math.min(...L.map(o => caberFonte(o.valor, F.mono, 104 * K, cw - 56 * K)));
+  },
+  marcas: (q, st) => {
+    // anéis nos valores, presos ao papel
+    O.forEach((o, i) => { const b = o.linhasW[2], k = eo(seg(q, .6 + i * .7, 1.05 + i * .7)); if (k > 0 && q < 3.4) anel(w2s([(b[0] + b[2]) / 2 + 60, (b[1] + b[3]) / 2], st.cam), (b[2] - b[0]) * st.cam.z * .45, k, 2.4); });
+    // duas placas, paradas lado a lado
+    L.forEach((o, i) => {
+      const k = eo(seg(q, 2.1 + i * .35, 2.6 + i * .35)); if (k <= 0) return;
+      const x = V ? (W - cw) / 2 : W * .05 + i * (cw + 30 * K), y = V ? H * .08 + i * (ch + 26 * K) : LIM - ch - 16 * K;
+      ov.save(); wipe(x - 4 * K, y - 4 * K, cw + 8 * K, ch + 8 * K, k);
+      placa(x, y, cw, ch, 1.15);
+      texto(o.nome, x + 28 * K, y + 52 * K, F.sans(caberFonte(o.nome, F.sans, 42 * K, cw - 56 * K)), 'rgba(250,250,247,0.95)');
+      // recorte da linha do documento (a fonte de verdade)
+      const b = O[i].linhasW[2], bw = b[2] - b[0] + 40, bh = b[3] - b[1] + 24, dw = Math.min(cw - 56 * K, bw * .9 * K), dh = dw * bh / bw;
+      ov.drawImage(papel, b[0] - 20, b[1] - 12, bw, bh, x + 28 * K, y + 70 * K, dw, dh);
+      const c = eo(seg(q, 2.3 + i * .35, 3.2 + i * .35));
+      texto(o.num && c < 1 ? PX.formatar(o.num.n * c, o.num) : o.valor, x + 24 * K, y + ch - 50 * K, F.mono(cs), ORANGE);
+      texto(o.id, x + 28 * K, y + ch - 18 * K, F.mono4(18 * K), 'rgba(250,250,247,0.6)');
+      ov.restore();
+    });
+  },
+});
+</script></body></html>

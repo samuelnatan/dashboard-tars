@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/code2mp4.cinematic/assets/cine.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/code2mp4.cinematic/assets/cine.js"></script>
+<style>
+  /* A × B como dois pilares de luz subindo de um horizonte: A em azul frio, B em ouro quente; cada pilar sobe devagar
+     (power4.out) levando o número no topo; nomes em Inter leve espaçada abaixo do horizonte */
+  #k { font-size: calc(var(--u) * 47); }
+  #hz { position: absolute; left: 8%; right: 8%; height: 1px; background: linear-gradient(90deg, transparent, #3a3a3a 20%, #3a3a3a 80%, transparent); }
+  .pil { position: absolute; transform-origin: 50% 100%; }
+  .pil b, .pil i { position: absolute; inset: 0; }
+  .pil b { background: linear-gradient(0deg, var(--c) 0%, rgba(0,0,0,0) 100%); opacity: .85; }
+  .pil i { background: linear-gradient(0deg, var(--c) 0%, rgba(0,0,0,0) 90%); filter: blur(calc(var(--u) * 40)); opacity: .55; transform: scaleX(2.2); }
+  .val { position: absolute; white-space: nowrap; text-align: center; font-variant-numeric: lining-nums; }
+  .nome { position: absolute; text-align: center; font-size: calc(var(--u) * 47); letter-spacing: .08em; }
+</style></head>
+<body><div id="root" data-composition-id="cena"><div id="cam">
+  <div class="centro credito" id="k"></div>
+  <div class="pil" id="pa"><i></i><b></b></div><div class="pil" id="pb"><i></i><b></b></div>
+  <div id="hz"></div>
+  <div class="serifa val" id="va"></div><div class="serifa val brilha" id="vb"></div>
+  <div class="corpo nome" id="na"></div><div class="corpo nome" id="nb"></div>
+</div></div>
+<script>
+CN.pronto(() => {
+  const V = PX.vertical, W = PX.W, H = PX.H, $ = id => document.getElementById(id);
+  const raiz = getComputedStyle(document.documentElement), C = n => raiz.getPropertyValue(n).trim();
+  const k = $("k");
+  k.textContent = PX.t("titulo", "");
+  PX.caber(k, W * 0.86, PX.u(70), PX.u(16));
+  k.style.top = H * (V ? 0.1 : 0.17) + "px";
+  const hy = H * (V ? 0.5 : 0.62), topoMax = H * (V ? 0.25 : 0.37);
+  $("hz").style.top = hy + "px";
+  const lados = [
+    { p: $("pa"), v: $("va"), n: $("na"), nome: PX.t("a", ""), txt: PX.t("valor_a", ""), cor: C("--extra1"), x: V ? 0.29 : 0.34 },
+    { p: $("pb"), v: $("vb"), n: $("nb"), nome: PX.t("b", ""), txt: PX.t("valor_b", ""), cor: C("--acento"), x: V ? 0.71 : 0.66 },
+  ];
+  lados.forEach(L => { L.e = PX.numero(L.txt); L.num = L.e ? L.e.n : 1; });
+  const mx = Math.max(...lados.map(L => L.num), 1e-9), colW = W * (V ? 0.4 : 0.28), pilW = PX.u(V ? 120 : 130);
+  lados.forEach(L => {
+    const cx = W * L.x, alt = Math.max(PX.u(60), (hy - topoMax) * L.num / mx);
+    L.alt = alt;
+    Object.assign(L.p.style, { left: (cx - pilW / 2) + "px", width: pilW + "px", top: (hy - alt) + "px", height: alt + "px" });
+    L.p.style.setProperty("--c", L.cor);
+    L.v.textContent = L.txt;
+    L.v.style.fontSize = PX.u(V ? 120 : 120) + "px";
+    PX.caber(L.v, colW, H * 0.12);
+    Object.assign(L.v.style, { left: (cx - L.v.offsetWidth / 2) + "px", top: (hy - alt - L.v.offsetHeight - PX.u(16)) + "px" });
+    L.n.textContent = L.nome;
+    L.n.style.width = colW + "px";
+    PX.caber(L.n, colW, PX.u(150), PX.u(14));
+    Object.assign(L.n.style, { left: (cx - colW / 2) + "px", top: (hy + PX.u(34)) + "px" });
+  });
+  $("vb").style.color = C("--acento");
+
+  const tl = gsap.timeline({ paused: true });
+  CN.atmosfera(tl, { halo: false });
+  tl.fromTo(k, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power3.out" }, 0.1);
+  tl.fromTo("#hz", { scaleX: 0 }, { scaleX: 1, duration: 1.2, ease: "power3.inOut" }, 0.05);
+  lados.forEach((L, i) => {
+    const t0 = 0.3 + i * 0.55;
+    tl.fromTo(L.p, { scaleY: 0 }, { scaleY: 1, duration: 2.0, ease: "power4.out" }, t0);
+    tl.fromTo(L.v, { y: L.alt, opacity: 0 }, { y: 0, opacity: 1, duration: 2.0, ease: "power4.out" }, t0);
+    PX.contar(tl, L.v, L.txt, t0, 2.0, "power4.out");
+    tl.fromTo(L.n, { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power3.out" }, t0 + 0.3);
+    tl.to(L.p.querySelector("b"), { opacity: .6, duration: 0.9, ease: "sine.inOut", yoyo: true, repeat: 1 }, t0 + 1.8);
+  });
+  CN.flare(tl, 1.4, hy, { dur: 1.8, de: -0.6, ate: 0.6, forca: 0.7 });
+  CN.fim(tl);
+});
+</script></body></html>

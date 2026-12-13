@@ -1,0 +1,67 @@
+/* Vox Explainer (nateherkai/herk-edit-kit · style-library/01-vox-explainer): papel de jornal quente, tinta quase preta,
+   marca-texto amarelo (a cor aprovada no teste dos Shorts), vermelho editorial e laranja de recorte.
+   Fraunces (afirmação, 300 × 900 itálico), Archivo (metadado em caixa alta espaçada), Caveat (só a caneta do editor). */
+@font-face { font-family: "Fraunces"; font-weight: 300; src: url(/herk.vox-explainer/assets/Fraunces-300.ttf) format("truetype"); }
+@font-face { font-family: "Fraunces"; font-weight: 900; src: url(/herk.vox-explainer/assets/Fraunces-900.ttf) format("truetype"); }
+@font-face { font-family: "Fraunces"; font-weight: 900; font-style: italic; src: url(/herk.vox-explainer/assets/Fraunces-900i.ttf) format("truetype"); }
+@font-face { font-family: "Archivo"; font-weight: 700; src: url(/herk.vox-explainer/assets/Archivo-700.ttf) format("truetype"); }
+@font-face { font-family: "Archivo"; font-weight: 900; src: url(/herk.vox-explainer/assets/Archivo-900.ttf) format("truetype"); }
+@font-face { font-family: "Caveat"; font-weight: 700; src: url(/herk.vox-explainer/assets/Caveat-700.ttf) format("truetype"); }
+
+:root { --fundo1: #efe9dc; --fundo2: #e6dcc4; --acento: #E9C650; --texto: #17130e; --extra1: #e23b2e; --extra2: #f26a1b;
+  --grade: rgba(23, 19, 14, 0.07); --mudo: rgba(23, 19, 14, 0.58);
+  --graos: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --meiotom: radial-gradient(circle at center, var(--texto) 1.1px, transparent 1.7px); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--fundo1); color: var(--texto); font-family: "Fraunces", Georgia, serif; }
+html.alpha, html.alpha body { background: transparent; }
+#root { position: absolute; inset: 0; overflow: hidden; }
+
+/* camadas do papel (o vox.js insere; na cena sobre a filmagem não existem) */
+.papel { position: absolute; inset: 0; background: var(--fundo1); }
+.grade { position: absolute; inset: -2px;
+  background-image: repeating-linear-gradient(0deg, var(--grade) 0 1px, transparent 1px calc(var(--u) * 64)),
+                    repeating-linear-gradient(90deg, var(--grade) 0 1px, transparent 1px calc(var(--u) * 64)); }
+.vinheta { position: absolute; inset: 0; pointer-events: none; z-index: 20;
+  background: radial-gradient(130% 120% at 42% 48%, transparent 56%, rgba(23, 19, 14, 0.17) 100%); }
+.grao { position: absolute; inset: -40px; background: var(--graos); background-size: 180px 180px; mix-blend-mode: multiply;
+  opacity: 0.4; pointer-events: none; z-index: 21; }
+html.alpha .grao, html.alpha .vinheta, html.alpha .grade, html.alpha .papel { display: none; }
+
+/* palco = a câmera (empurrão lento + foco seletivo) */
+.palco { position: absolute; inset: 0; transform-origin: 50% 48%; }
+.tinta { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 8; }
+.tinta path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+/* tipografia */
+.manchete { font-weight: 900; letter-spacing: -0.03em; line-height: 1.0; }
+.leve { font-weight: 300; letter-spacing: -0.02em; }
+.ital { font-style: italic; font-weight: 900; }
+.etiqueta { font-family: "Archivo", "Helvetica Neue", Arial, sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; }
+.mao { font-family: "Caveat", "Segoe Print", cursive; font-weight: 700; letter-spacing: 0; line-height: 1.05; }
+
+/* caixa de marca-texto colada torta (o ímã do olho: uma por momento) */
+.marca { display: inline-block; background: var(--acento); color: var(--texto); padding: 0.06em 0.2em 0.1em;
+  box-shadow: calc(var(--u) * 7) calc(var(--u) * 7) 0 rgba(23, 19, 14, 0.14); white-space: nowrap; }
+.marca.tinta-cheia { background: var(--texto); color: var(--fundo1); }
+.chute { display: flex; align-items: center; gap: calc(var(--u) * 18); color: var(--texto); }
+.chute::before { content: ""; width: calc(var(--u) * 64); height: calc(var(--u) * 4); background: var(--extra1); flex: none; }
+
+/* recorte de arquivo: meio-tom + contorno de adesivo + sombra dura (sem desfoque) */
+.recorte { position: absolute; background-color: var(--fundo2);
+  outline: calc(var(--u) * 11) solid var(--extra2); outline-offset: calc(var(--u) * -11);
+  box-shadow: calc(var(--u) * 18) calc(var(--u) * 22) 0 rgba(23, 19, 14, 0.13); }
+/* "foto de arquivo" em meio-tom: céu claro em cima, massa escura embaixo e um disco de pontos graúdos */
+.recorte::before { content: ""; position: absolute; inset: calc(var(--u) * 11); background-image: var(--meiotom);
+  background-size: calc(var(--u) * 8) calc(var(--u) * 8);
+  -webkit-mask-image: linear-gradient(172deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.3) 38%, #000 62%, #000 100%);
+          mask-image: linear-gradient(172deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.3) 38%, #000 62%, #000 100%); }
+.recorte::after { content: ""; position: absolute; inset: calc(var(--u) * 11);
+  background-image: radial-gradient(circle at center, var(--texto) calc(var(--u) * 2.2), transparent calc(var(--u) * 2.9));
+  background-size: calc(var(--u) * 11) calc(var(--u) * 11);
+  -webkit-mask-image: radial-gradient(circle at 64% 30%, #000 0 15%, rgba(0,0,0,0.5) 17%, transparent 24%);
+          mask-image: radial-gradient(circle at 64% 30%, #000 0 15%, rgba(0,0,0,0.5) 17%, transparent 24%); }
+.recorte.azul { outline-color: var(--acento); }
+.fita { position: absolute; width: calc(var(--u) * 120); height: calc(var(--u) * 34); background: rgba(233, 222, 190, 0.78);
+  box-shadow: 0 0 0 1px rgba(23, 19, 14, 0.05); }
+.recorte-papel { position: absolute; background: var(--fundo2); box-shadow: calc(var(--u) * 12) calc(var(--u) * 14) 0 rgba(23, 19, 14, 0.13); }

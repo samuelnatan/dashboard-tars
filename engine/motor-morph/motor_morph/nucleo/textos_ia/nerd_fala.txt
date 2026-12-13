@@ -1,0 +1,11 @@
+MOTOR_MORPH NERD · PARTE 3 · PRONTO PARA A VOZ
+
+Reescreva o roteiro inteiro para ser falado em voz alta por alguém do país e do idioma do vídeo, contando uma história que conhece de cor.
+- Mantenha quem fala com quem: se o texto conversa com "você", continua conversando; se narra de longe, continua de longe.
+- Frases que cabem num fôlego. Alterne curtas e médias; depois de uma revelação, uma bem curta.
+- Número, data e sigla do jeito que se fala: "mil novecentos e oitenta e quatro", ou "oitenta e quatro" quando o contexto deixa claro; sigla explicada na primeira vez.
+- Tire as marcas de texto de máquina: abertura de efeito vazia, trio de adjetivos, "não é só X, é Y", conclusão que repete o que acabou de ser dito.
+- A pontuação guia a entonação: vírgula onde a voz respira, ponto onde ela para. Nada de títulos, marcadores, indicação de cena ou emoji.
+- Mesmos fatos, mesma ordem dos blocos, mesmo gancho, mesmo fechamento, mesmo tamanho em caracteres com espaços.
+
+Em 'mudancas', liste em poucas palavras o que você mudou de mais importante.

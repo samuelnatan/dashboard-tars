@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/motor_morph.webdoc/assets/webdoc.css">
+<script src="/_vendor/gsap.min.js"></script><script src="/_comum/motor_morph.js"></script><script src="/motor_morph.webdoc/assets/webdoc.js"></script>
+<style>
+  /* linha do tempo em papel quadriculado: a linha se desenha, cada marco cai no lugar, a data é datilografada
+     e a mira verde-água percorre os marcos */
+  #root { color: var(--tinta); }
+  #t { position: absolute; left: 8%; right: 8%; top: 12%; font-size: calc(var(--u) * 54); }
+  #eixo { position: absolute; background: var(--tinta); }
+  .m { position: absolute; }
+  .pt { position: absolute; width: calc(var(--u) * 26); height: calc(var(--u) * 26); border-radius: 50%; background: var(--extra2);
+        border: calc(var(--u) * 5) solid var(--papel); box-shadow: 0 0 0 calc(var(--u) * 3) var(--tinta); }
+  .dt { font-size: calc(var(--u) * 48); white-space: nowrap; }
+  .tx { font-size: calc(var(--u) * 48); color: #1b1a17cc; margin-top: calc(var(--u) * 10); }
+  #mira { position: absolute; width: calc(var(--u) * 90); height: calc(var(--u) * 90); border: 2px solid var(--extra1); border-radius: 50%; }
+  #mira::before, #mira::after { content: ""; position: absolute; background: var(--extra1); }
+  #mira::before { left: 50%; top: -20%; bottom: -20%; width: 2px; } #mira::after { top: 50%; left: -20%; right: -20%; height: 2px; }
+</style></head>
+<body><div id="root" data-composition-id="cena">
+  <div class="forte" id="t"></div><div id="eixo"></div><div id="ms"></div><div id="mira"></div>
+</div>
+<script>
+  PX.cores(); WD.fundo(true);
+  const itens = (Array.isArray(PX.campos.itens) ? PX.campos.itens : []).slice(0, 4);
+  document.getElementById("t").textContent = PX.t("titulo", "");
+  PX.caber(document.getElementById("t"), PX.W * 0.84, PX.H * 0.12);
+  const V = PX.vertical, n = Math.max(1, itens.length), eixo = document.getElementById("eixo"), ms = document.getElementById("ms");
+  // horizontal no 16:9; vertical no 9:16 (marcos empilhados, texto à direita)
+  const a0 = V ? PX.H * 0.24 : PX.W * 0.1, a1 = V ? PX.H * 0.6 : PX.W * 0.9, fixo = V ? PX.W * 0.14 : PX.H * 0.42;
+  Object.assign(eixo.style, V ? { left: fixo + "px", top: a0 + "px", width: PX.u(4) + "px", height: a1 - a0 + "px" }
+                              : { top: fixo + "px", left: a0 + "px", height: PX.u(4) + "px", width: a1 - a0 + "px" });
+  const pos = itens.map((_, i) => a0 + (a1 - a0) * (n === 1 ? 0.5 : (i + 0.5) / n));
+  itens.forEach((it, i) => {
+    ms.insertAdjacentHTML("beforeend", `<div class="m" id="m${i}"><div class="pt"></div><div class="lbl"><div class="maq dt"></div><div class="cond tx"></div></div></div>`);
+    const m = document.getElementById("m" + i), lbl = m.querySelector(".lbl"), pt = m.querySelector(".pt"), r = PX.u(13);
+    Object.assign(m.style, V ? { left: fixo + "px", top: pos[i] + "px" } : { left: pos[i] + "px", top: fixo + "px" });
+    Object.assign(pt.style, { left: -r + PX.u(2) + "px", top: -r + PX.u(2) + "px" });
+    Object.assign(lbl.style, V ? { position: "absolute", left: PX.u(50) + "px", top: -PX.u(30) + "px", width: PX.W * 0.7 + "px" }
+                              : { position: "absolute", left: -(a1 - a0) / n / 2 + PX.u(10) + "px", top: PX.u(40) + "px", width: (a1 - a0) / n - PX.u(20) + "px", textAlign: "center" });
+    lbl.querySelector(".dt").textContent = String(it.data || ""); lbl.querySelector(".tx").textContent = String(it.texto || "");
+    PX.caber(lbl.querySelector(".dt"), parseFloat(lbl.style.width), PX.H * 0.07);
+    PX.caber(lbl.querySelector(".tx"), parseFloat(lbl.style.width), PX.H * (V ? 0.1 : 0.2));
+  });
+  const mira = document.getElementById("mira"), mr = PX.u(45);
+
+  const tl = gsap.timeline({ paused: true });
+  tl.from("#t", { opacity: 0, y: -PX.u(16), duration: 0.4, ease: "power3.out" }, 0.05);
+  tl.from(eixo, V ? { scaleY: 0, transformOrigin: "50% 0%", duration: 0.7, ease: "power2.inOut" } : { scaleX: 0, transformOrigin: "0% 50%", duration: 0.7, ease: "power2.inOut" }, 0.2);
+  const passo = Math.min(0.8, (PX.dur - 2.0) / n);
+  tl.set(mira, { opacity: 0 }, 0);
+  itens.forEach((it, i) => {
+    const t0 = 0.75 + i * passo, m = document.getElementById("m" + i), xy = V ? { x: fixo - mr, y: pos[i] - mr } : { x: pos[i] - mr, y: fixo - mr };
+    tl.to(mira, { ...xy, opacity: 1, duration: i ? 0.45 : 0.01, ease: "power2.inOut" }, t0 - (i ? 0.45 : 0));
+    tl.from(m.querySelector(".pt"), { y: -PX.u(40), opacity: 0, duration: 0.35, ease: "power3.out" }, t0);   // cai sem quicar
+    WD.datilografar(tl, m.querySelector(".dt"), String(it.data || ""), t0 + 0.1, 20, false);
+    tl.from(m.querySelector(".tx"), { opacity: 0, duration: 0.35 }, t0 + 0.35);
+  });
+  tl.to(mira, { opacity: 0, duration: 0.3 }, 0.75 + n * passo);
+  tl.to(["#t", "#eixo", "#ms"], { opacity: 0, duration: 0.35, ease: "power2.in" }, PX.dur - 0.38);
+  tl.to({}, { duration: Math.max(0, PX.dur - tl.duration()) });
+  PX.registrar(tl);
+</script></body></html>

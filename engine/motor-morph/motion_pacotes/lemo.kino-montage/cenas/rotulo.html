@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/lemo.kino-montage/assets/fonts.css">
+</head><body>
+<script type="module">
+// Rótulo sobre a filmagem (terço inferior do demo): uma barra vermelha bate da borda esquerda em 0,14 s com o nome em papel,
+// e uma aba de tinta com o complemento em Space Mono bate logo atrás, numa colcheia; parada seca com tremor; sai pelo mesmo eixo.
+// Fundo transparente. Técnica: lemo-opuscar · styles/kino-montage (MIT).
+import { cx, W, H, V, MX, BASE, k, RED, INK, PAPER, OITAVA, txtc, slam, HITS, txt, medir, caber, quebrar, seg, eo, fontesProntas, cena } from '/lemo.kino-montage/assets/palco.js';
+await fontesProntas;
+
+const titulo = txtc('titulo').toUpperCase(), sub = txtc('subtitulo').toUpperCase();
+const tTam = caber(titulo, 'Osw', 700, (V ? 84 : 76) * k, V ? W * .82 : W * .5, .02, 24);
+const sTam = sub ? caber(sub, 'Mono', 700, 40 * k, V ? W * .86 : W * .5, 0, 38 * k) : 0;
+const barH = tTam * 1.25, y = BASE - barH - (sub ? sTam * 2.2 : 0) - 10 * k;
+const wT = medir(titulo, 'Osw', tTam, 700, tTam * .02) + 80 * k;
+HITS.push([.1, 10]); HITS.push([.1 + OITAVA, 5]);
+
+await cena(t => {
+  const sai = seg(t, 4.65, 4.85) * (wT + 200 * k);
+  const o = slam(t, .1, .14) * (wT + 200 * k) + sai;
+  cx.fillStyle = RED; cx.fillRect(-60 - o, y, wT + 60, barH);
+  txt(titulo, 40 * k - o + (V ? 0 : MX * .4), y + barH * .78, { size: tTam, fill: PAPER, ls: tTam * .02 });
+  if (sub && t >= .1 + OITAVA) {
+    const o2 = slam(t, .1 + OITAVA, .12) * 900 * k + sai;
+    txt(sub, 46 * k - o2 + (V ? 0 : MX * .4), y + barH + sTam * 1.55, { font: 'Mono', size: sTam, fill: PAPER, bg: INK, pad: 8 * k, ls: 1 });
+  }
+  // o tique vermelho pisca no tempo (nada fica parado mais de um segundo)
+  if (t > .6 && t < 4.6 && Math.floor(t * 2) % 2 === 0) { cx.fillStyle = INK; cx.fillRect(wT - o - 30 * k, y + 12 * k, 12 * k, 12 * k); }
+});
+</script></body></html>

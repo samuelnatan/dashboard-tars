@@ -7,10 +7,13 @@ import type { Barramento } from './eventos.js';
 
 export type Linha = Record<string, any>;
 export type Cli = (...args: string[]) => Promise<Linha>;
+/** Prazo de cada chamada ao Orca; `PAINEL_ORCA_TIMEOUT_MS` aumenta em máquina sob carga (testes). Padrão 30 s. */
+export const timeoutOrcaMs = (): number => Number(process.env.PAINEL_ORCA_TIMEOUT_MS) > 0 ? Number(process.env.PAINEL_ORCA_TIMEOUT_MS) : 30000;
+
 export const orca: Cli = async (...args) => {
   const arquivo = process.env.PAINEL_ORCA || (process.platform === 'win32' ? 'orca.exe' : 'orca');
   const { stdout } = await promisify(execFile)(arquivo, [...args, '--json'], {
-    timeout: 30000, maxBuffer: 12 * 1024 * 1024, windowsHide: true,
+    timeout: timeoutOrcaMs(), maxBuffer: 12 * 1024 * 1024, windowsHide: true,
   });
   const resposta = JSON.parse(stdout);
   if (resposta.ok !== true || !resposta.result) throw new Error('Falha na CLI do Orca.');

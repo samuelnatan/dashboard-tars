@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden}</style>
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Destaque sobre a filmagem: véu escuro redondo; a linha entra pela esquerda, sobe e desenha um anel (desacelera na
+// curva), que ao fechar solta o eco de 1 px; dentro dele as canetas escrevem o número em contorno e ele vira ouro com
+// clarão. O rótulo entra espaçado, assinado por dois fios. No fim, apaga devagar.
+import * as L from '/mg15.02-line-art/assets/linha.js';
+const { W, H, V, U, ctx, clamp, smooth, inv } = L;
+
+L.iniciar(() => {
+  const valor = PX.t('valor', ''), rot = PX.t('rotulo', '');
+  const cx = W / 2, cy = H * (V ? 0.33 : 0.4), R = V ? W * 0.33 : H * 0.23;
+  const fb = cy + R, hy = fb;
+  const pen = L.caneta([
+    { n: 'entra', a: 0.18, d: `M${-60 * U},${hy} L${cx},${hy}` },
+    { n: 'anel', a: 0, d: `A${R},${R} 0 1 1 ${cx},${cy - R} A${R},${R} 0 1 1 ${cx},${fb}` },
+    { n: 'sai', a: 0.18, d: `L${W + 60 * U},${hy}` },
+  ], { chaves: [[0, 0], [0.45, 'anel'], [1.35, 'anel>'], [1.45, 'anel>'], [2.1, 1]] });
+  const tAnel = 1.35;
+  const T = L.tituloContorno(valor, { cx, y: cy + R * 0.2, size: R * 0.78, maxW: R * 1.7, linhas: 1, track: 0.02 });
+  const tTr = 0.7, vel = 1300 * U, stag = clamp(0.6 / T.nG, 0.03, 0.08), tFill = L.fimTraco(T, tTr, stag, vel) + 0.05;
+  const fr = rot ? L.caber(rot.toUpperCase(), { peso: 600, size: (V ? 52 : 44) * U, maxW: W * 0.86, linhas: 2, track: 0.26, lh: 1.4 }) : null;
+  const yr = fb + (V ? 0.05 : 0.075) * H;
+
+  return (t) => {
+    const c = L.cam0(), sai = 1 - smooth(PX.dur - 0.45, PX.dur - 0.05, t);
+    L.fundo(c, t);
+    L.veu(cx, cy + R * 0.15, R * 1.75, R * 1.5, smooth(0, 0.5, t) * sai);
+    const lg = L.linhaInicio(); L.aplicar(lg, c); pen.desenhar(lg, t, c, { brilho: 0.2 });
+    const pontas = L.tracar(lg, T, t, c, { t0: tTr, stag, vel, larg: 0.8 }); L.linhaCompor();
+    // eco de 1 px quando o anel fecha
+    const eq = clamp((t - tAnel) / 0.9);
+    if (eq > 0 && eq < 1) { ctx.save(); L.aplicar(ctx, c); ctx.lineWidth = Math.max(1, U); ctx.strokeStyle = `rgba(240,222,176,${(0.75 * (1 - eq) ** 1.4 * sai).toFixed(3)})`; ctx.beginPath(); ctx.arc(cx, cy, R * (1 + 0.35 * (1 - (1 - eq) ** 2)), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    const fa = smooth(tFill, tFill + 0.5, t);
+    if (fa > 0) { ctx.save(); L.aplicar(ctx, c); L.preencher(ctx, T, 0.96 * fa * sai); const b = 0.4 * Math.exp(-(((t - tFill - 0.1) / 0.18) ** 2)); if (b > 0.01) { ctx.globalCompositeOperation = 'screen'; ctx.filter = `blur(${22 * U}px)`; L.preencher(ctx, T, b); } ctx.restore(); }
+    L.ponta(c, pen.ponta(t), pen.ponta(t - 1 / 120), { vis: (1 - smooth(2.1, 2.5, t)) * sai, t, extra: Math.exp(-(((t - tAnel) / 0.06) ** 2)) });
+    for (const p of pontas) L.ponta(c, p, p, { vis: 0.7, t });
+    if (fr) { ctx.save(); L.aplicar(ctx, c); ctx.globalAlpha = sai;
+      L.letreiro(ctx, fr, { x: cx, y: yr, t0: tFill + 0.1, t, stag: 0.02, dur: 0.9, alpha: sai });
+      L.fios(ctx, c, { cx, y: yr - fr.s * 0.33, meio: fr.larg / 2 + fr.s, comp: 40 * U, t0: tFill + 0.5, t1: tFill + 1.1, t });
+      ctx.restore(); }
+    // apagar no fim: a linha e o anel também somem
+    if (sai < 1) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = `rgba(0,0,0,${1 - sai})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  };
+});
+</script></body></html>

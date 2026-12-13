@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<script src="/_comum/motor_morph.js"></script></head><body>
+<script type="module">
+// Rótulo (sobre a filmagem): no terço inferior bate uma tira preta rasgada com o nome em Anton creme (desliza da
+// esquerda em 2 passos e achata), a fita vermelha de sublinhado entra no passo seguinte, a etiqueta creme com o
+// complemento em mono vem presa com fita washi e a tesoura dá dois cortes. 12 qps, fervura a 6 qps.
+import * as C from '/mg15.06-collage/assets/colagem.js';
+const { W, H, V, S } = C;
+const X = await C.iniciar();
+const titulo = PX.t('titulo', ''), sub = PX.t('subtitulo', '');
+const T = titulo.toUpperCase(), SB = sub.toUpperCase();
+const fs = C.caberFonte(T, 'Anton', 400, (V ? 96 : 104) * S, (V ? 0.78 : 0.5) * W, 2.5);
+const sw = C.medir(T, `400 ${fs}px "Anton"`, 2.5 * S) + 120 * S;
+const X0 = V ? W * 0.07 : W * 0.06, Y0 = V ? H * 0.5 : H * 0.6;
+const sfs = sub ? C.caberFonte(SB, 'Plex Mono', 600, (V ? 48 : 46) * S, (V ? 0.86 : 0.5) * W, 3) : 0;
+const subW = sub ? C.medir(SB, `600 ${sfs}px "Plex Mono"`, 3 * S) + 50 * S : 0;
+C.rodar((c, t) => {
+  C.faixa(c, t, 0.33, { x: X0 + sw / 2, y: Y0, rot: -2.5, w: sw, h: fs * 1.45, fs, texto: T, tx: -sw / 2 + 60 * S, seed: 31 });
+  const sr = C.slap(t, 0.42, 2);
+  if (sr) { c.save(); c.translate(X0 + sw / 2 - 10 * S, Y0 + fs * 0.85); c.rotate(-2.5 * C.DEG); c.scale(sr.s, sr.s); C.tornStrip(c, sw * 0.96, 18 * S, 33, 8); C.shadow(c, sr.lift); c.fillStyle = C.PAT.red; c.fill(); c.restore(); C.noShadow(c); }
+  if (sub) {
+    const s = C.slap(t, 0.75, 3);
+    if (s) {
+      const [jx, jy, jr] = C.jit(41, t, s.k < 2 ? 2 : 1.1, s.k < 2 ? 12 : 6), x = X0 + subW / 2 + 40 * S, y = Y0 + fs * 0.85 + sfs * 1.7;
+      c.save(); c.translate(x + jx + 30 * S * s.lift, y + jy - 30 * S * s.lift); c.rotate(1.5 * C.DEG + jr); c.scale(s.s, s.s);
+      C.cutQuad(c, subW + 10 * S, sfs * 2.1 + 10 * S, 42, 4); c.fillStyle = '#F2ECDF'; C.shadow(c, s.lift); c.fill(); C.noShadow(c);
+      C.cutQuad(c, subW, sfs * 2.1, 43, 3); c.fillStyle = '#EFE8DA'; c.fill();
+      c.fillStyle = '#16130F'; c.font = `600 ${sfs}px "Plex Mono"`; c.letterSpacing = 3 * S + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(SB, 0, 0);
+      c.restore(); C.noShadow(c);
+      if (s.k >= 1) C.tape(c, C.I.tapeW, x - subW / 2, y - sfs * 0.8, 110 * S, -0.6, 44, t);
+    }
+  }
+  C.flecks(c, [[X0, Y0, -1, -0.3], [X0 + sw, Y0, 1, 0.2]], C.ks(t, 0.33), 51, 7);
+  const kt = C.ks(t, 1.5);
+  if (kt >= 0 && kt < 9) C.scissors(c, X0 + sw + 40 * S + Math.min(kt, 4) * 10 * S, Y0 - fs * 0.55, 2.6, kt % 2 ? 0.4 : 0.03, 0.62);
+});
+</script></body></html>
