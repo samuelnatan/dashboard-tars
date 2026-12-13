@@ -56,7 +56,7 @@ import { ReviewEsteira } from './morph/review-esteira.js';
 import { tratarReviewEsteira } from './morph/review-esteira-rotas.js';
 import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
 import { tratarConexoes } from './morph/conexoes-rotas.js';
-import { openConnectionsVaultSafely, testOnlyDpapiProtector } from './morph/connections-vault.js';
+import { hasTrustedProductionConnectionsMode, openConnectionsVaultSafely, testOnlyDpapiProtector } from './morph/connections-vault.js';
 import { rotasConnections, tratarConnections } from './morph/connections-vault-routes.js';
 import { tratarVoz } from './morph/voz/rotas.js';
 
@@ -101,7 +101,7 @@ const db = abrirBanco();
 export const morph = criarMorph();
 const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
 const inTest = Boolean(process.env.NODE_TEST_CONTEXT);
-const previewMode = reviewTest || process.env.PAINEL_PREVIEW === '1' || process.env.PAINEL_MODE?.toLowerCase() === 'preview';
+const previewMode = reviewTest || process.env.PAINEL_PREVIEW === '1' || process.env.PAINEL_MODE?.toLowerCase() === 'preview' || (!inTest && !hasTrustedProductionConnectionsMode());
 const connectionsRoot = inTest ? process.env.PAINEL_DADOS ?? '' : undefined;
 const connectionsVault = previewMode && !inTest ? null : await openConnectionsVaultSafely(connectionsRoot, inTest ? { protector: testOnlyDpapiProtector() } : {});
 if (!connectionsVault) console.error('Connections vault unavailable; secret APIs disabled.');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,6 +19,15 @@ function runNode(script: string, env: NodeJS.ProcessEnv, expectedExitCode = 0) {
     child.on('error', reject);
     child.on('close', code => code === expectedExitCode ? resolve(stdout) : reject(new Error(`Child process failed (${code}): ${stderr}`)));
   });
+}
+
+function isolatedChildEnvironment(overrides: NodeJS.ProcessEnv = {}, includeTestContext = true): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const name of ['PATH', 'Path', 'SYSTEMROOT', 'SystemRoot', 'WINDIR', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'COMSPEC']) {
+    if (process.env[name] !== undefined) env[name] = process.env[name];
+  }
+  if (includeTestContext && process.env.NODE_TEST_CONTEXT !== undefined) env.NODE_TEST_CONTEXT = process.env.NODE_TEST_CONTEXT;
+  return { ...env, ...overrides };
 }
 
 test('connections vault encrypts at rest, scopes access, survives restart, tombstones bootstrap and locks ACLs', async t => {
@@ -40,10 +49,18 @@ test('connections vault encrypts at rest, scopes access, survives restart, tombs
     await assert.rejects(ConnectionsVault.open(alias, protector ? { protector } : {}), /cannot open or nest under the production/, 'a symlink/junction alias to production is refused');
   }
   finally { if (oldLocalAppData === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = oldLocalAppData; }
-  const previewScript = "const { ConnectionsVault } = await import(process.env.VAULT_MODULE); try { await ConnectionsVault.open(process.env.VAULT_ROOT); process.stdout.write('opened'); } catch { process.stdout.write('blocked'); }";
-  const previewEnv: NodeJS.ProcessEnv = { ...process.env, VAULT_MODULE: pathToFileURL(fileURLToPath(new URL('../src/morph/connections-vault.js', import.meta.url))).href, VAULT_ROOT: root, PAINEL_PREVIEW: '1', NODE_ENV: 'production' };
-  delete previewEnv.NODE_TEST_CONTEXT;
-  assert.equal(await runNode(previewScript, previewEnv), 'blocked', 'preview processes cannot open an explicitly named vault root');
+  const vaultModule = pathToFileURL(fileURLToPath(new URL('../src/morph/connections-vault.js', import.meta.url))).href;
+  const productionCandidate = join(root, 'production-candidate');
+  const protectedRootScript = "const { openConnectionsVaultSafely } = await import(process.env.VAULT_MODULE); const vault = await openConnectionsVaultSafely(); process.stdout.write(vault ? 'opened' : 'disabled');";
+  const deniedLaunches: Array<[string, NodeJS.ProcessEnv]> = [
+    ['mode absent', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate }, false)],
+    ['preview on another port', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate, PAINEL_EXECUTION_MODE: 'production', PAINEL_PORTA: '4420' }, false)],
+    ['different PAINEL_DADOS root', isolatedChildEnvironment({ VAULT_MODULE: vaultModule, LOCALAPPDATA: productionCandidate, PAINEL_EXECUTION_MODE: 'production', PAINEL_PORTA: '4411', PAINEL_DADOS: join(root, 'preview-data') }, false)],
+  ];
+  for (const [reason, env] of deniedLaunches) {
+    assert.equal(await runNode(protectedRootScript, env), 'disabled', `${reason} cannot open production secrets`);
+    await assert.rejects(stat(join(env.LOCALAPPDATA!, 'Dashboard-TARS')), { code: 'ENOENT' }, `${reason} must not create/open the production vault`);
+  }
   const bootstrap = `FISH_API_KEY=synthetic-${randomUUID()}-never-log-this\r\n`;
   await writeFile(join(root, 'morph.env'), bootstrap, { encoding: 'utf8' });
   if (process.platform === 'win32') execFileSync('icacls.exe', [join(root, 'morph.env'), '/grant', '*S-1-1-0:R'], { stdio: 'ignore' });
@@ -102,13 +119,13 @@ test('connections vault encrypts at rest, scopes access, survives restart, tombs
   assert.equal(restarted.secretFor('fish', 'morph-voice'), replacement, 'DPAPI CurrentUser secret survives process restart');
   const script = "const { ConnectionsVault, testOnlyDpapiProtector } = await import(process.env.VAULT_MODULE); const options = process.platform === 'win32' ? {} : { protector: testOnlyDpapiProtector() }; const v = await ConnectionsVault.open(process.env.VAULT_ROOT, options); process.stdout.write(v.secretFor('fish', 'morph-voice') ? 'persisted' : 'missing');";
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
-    encoding: 'utf8', env: { ...process.env, VAULT_MODULE: pathToFileURL(fileURLToPath(new URL('../src/morph/connections-vault.js', import.meta.url))).href, VAULT_ROOT: root },
+    encoding: 'utf8', env: isolatedChildEnvironment({ VAULT_MODULE: vaultModule, VAULT_ROOT: root }),
   });
   assert.equal(child.status, 0, child.stderr);
   assert.equal(child.stdout, 'persisted', 'a fresh backend process under the same Windows user can unprotect the vault');
 
   const concurrentScript = "const { ConnectionsVault, testOnlyDpapiProtector } = await import(process.env.VAULT_MODULE); const options = process.platform === 'win32' ? {} : { protector: testOnlyDpapiProtector() }; const v = await ConnectionsVault.open(process.env.VAULT_ROOT, options); if (process.env.OP === 'secret') await v.setSecret('fish', process.env.SYNTHETIC_VALUE); else { await v.update('fish', 's3-pro-free', ['morph-voice']); await v.recordTest(true); } process.stdout.write('done');";
-  const concurrentBase = { ...process.env, VAULT_MODULE: pathToFileURL(fileURLToPath(new URL('../src/morph/connections-vault.js', import.meta.url))).href, VAULT_ROOT: root };
+  const concurrentBase = isolatedChildEnvironment({ VAULT_MODULE: vaultModule, VAULT_ROOT: root });
   const childA = runNode(concurrentScript, { ...concurrentBase, OP: 'secret', SYNTHETIC_VALUE: `concurrent-${randomUUID()}-synthetic` });
   const childB = runNode(concurrentScript, { ...concurrentBase, OP: 'metadata' });
   assert.deepEqual(await Promise.all([childA, childB]), ['done', 'done'], 'independent backend processes serialize vault writes');
@@ -131,6 +148,15 @@ test('connections vault encrypts at rest, scopes access, survives restart, tombs
   if (process.platform === 'win32') {
     const acl = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `@('${root.replaceAll("'", "''")}','${join(root, 'morph.env').replaceAll("'", "''")}','${join(root, 'connections.json').replaceAll("'", "''")}','${join(root, 'connections.dpapi').replaceAll("'", "''")}','${join(root, 'connections.lock.db').replaceAll("'", "''")}') | ForEach-Object { $a=Get-Acl -LiteralPath $_; if (!$a.AreAccessRulesProtected) { exit 3 }; $a.Access | ForEach-Object { if ($_.IdentityReference.Value -ne [Security.Principal.WindowsIdentity]::GetCurrent().Name) { exit 4 } } }; 'protected'`], { encoding: 'utf8' });
     assert.equal(acl.trim(), 'protected');
+  }
+  if (process.platform === 'win32') {
+    const trustedLocalAppData = await mkdtemp(join(tmpdir(), 'dashboard-connections-production-'));
+    t.after(() => rm(trustedLocalAppData, { recursive: true, force: true }));
+    const trustedEnv = isolatedChildEnvironment({ LOCALAPPDATA: trustedLocalAppData, PAINEL_EXECUTION_MODE: 'production', PAINEL_PORTA: '4411', VAULT_MODULE: vaultModule }, false);
+    const startProduction = "const { openConnectionsVaultSafely } = await import(process.env.VAULT_MODULE); const v = await openConnectionsVaultSafely(); if (!v) process.exit(2); await v.update('fish', 's3-pro-free', ['morph-voice']); await v.setSecret('fish', process.env.SYNTHETIC_VALUE); process.stdout.write('started');";
+    const restartProduction = "const { openConnectionsVaultSafely } = await import(process.env.VAULT_MODULE); const v = await openConnectionsVaultSafely(); process.stdout.write(v?.secretFor('fish', 'morph-voice') ? 'recovered' : 'missing');";
+    assert.equal(await runNode(startProduction, { ...trustedEnv, SYNTHETIC_VALUE: `production-${randomUUID()}-synthetic` }), 'started', 'explicit production mode opens the DPAPI vault');
+    assert.equal(await runNode(restartProduction, trustedEnv), 'recovered', 'production DPAPI vault recovers after a backend restart');
   }
   await restarted.removeSecret('fish');
   assert.equal(restarted.secretFor('fish', 'morph-voice'), undefined);

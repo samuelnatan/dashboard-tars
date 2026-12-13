@@ -3,6 +3,7 @@ import { mkdir, open as openFile, readFile, realpath, rename, rm, stat } from 'n
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { homedir } from 'node:os';
 
 export type ConnectionProvider = 'fish';
 export type AuthorizedModule = 'morph-voice';
@@ -40,6 +41,34 @@ async function rootsOverlap(left: string, right: string) {
     return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
   };
   return nested(a, b) || nested(b, a);
+}
+
+function localAppDataRoot() {
+  return process.env.LOCALAPPDATA || (process.platform === 'win32' ? join(process.env.USERPROFILE ?? homedir(), 'AppData', 'Local') : '');
+}
+
+function dashboardDataRoot() {
+  return join(localAppDataRoot() || homedir(), 'Dashboard-TARS');
+}
+
+function normalizedPath(path: string) {
+  const value = resolve(path);
+  return process.platform === 'win32' ? value.toLowerCase() : value;
+}
+
+/** Production secrets are available only to the official, default-port/default-data invocation. */
+export function hasTrustedProductionConnectionsMode() {
+  if (process.env.PAINEL_EXECUTION_MODE !== 'production') return false;
+  if (process.env.NODE_TEST_CONTEXT !== undefined || process.env.NODE_ENV === 'test' || process.env.PAINEL_REVIEW_TEST === '1' || process.env.PAINEL_PREVIEW === '1' || process.env.PAINEL_MODE?.toLowerCase() === 'preview') return false;
+  if (Number(process.env.PAINEL_PORTA || 4411) !== 4411) return false;
+  if (process.env.PAINEL_DADOS && normalizedPath(process.env.PAINEL_DADOS) !== normalizedPath(dashboardDataRoot())) return false;
+  return true;
+}
+
+async function trustedProductionConnectionsRoot() {
+  if (!hasTrustedProductionConnectionsMode()) return false;
+  if (!process.env.PAINEL_DADOS) return true;
+  return (await canonicalPath(process.env.PAINEL_DADOS)) === (await canonicalPath(dashboardDataRoot()));
 }
 
 const localLockTails = new Map<string, Promise<void>>();
@@ -132,9 +161,10 @@ export class ConnectionsVault {
 
   static async open(root?: string, options: ConnectionsVaultOptions = {}): Promise<ConnectionsVault> {
     const inTestRunner = process.env.NODE_TEST_CONTEXT !== undefined;
-    const isolatedMode = inTestRunner || process.env.NODE_ENV === 'test' || process.env.PAINEL_REVIEW_TEST === '1' || process.env.PAINEL_PREVIEW === '1' || process.env.PAINEL_MODE?.toLowerCase() === 'preview';
-    const productionRoot = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Dashboard-TARS') : process.platform === 'win32' ? join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'Dashboard-TARS') : '';
+    const isolatedMode = process.env.NODE_ENV === 'test' || process.env.PAINEL_REVIEW_TEST === '1' || process.env.PAINEL_PREVIEW === '1' || process.env.PAINEL_MODE?.toLowerCase() === 'preview';
+    const productionRoot = localAppDataRoot() ? join(localAppDataRoot(), 'Dashboard-TARS') : '';
     if (isolatedMode && !inTestRunner) throw new Error('Connections vault is disabled in preview/test mode.');
+    if (!inTestRunner && !await trustedProductionConnectionsRoot()) throw new Error('Connections vault requires an explicitly trusted production launch.');
     if (inTestRunner && !root) throw new Error('Node tests must supply an isolated Connections vault root.');
     if (!inTestRunner && root !== undefined) throw new Error('Explicit Connections vault roots are restricted to Node tests.');
     if (options.protector && !inTestRunner) throw new Error('Custom secret protectors are restricted to Node tests.');
