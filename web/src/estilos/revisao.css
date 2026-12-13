@@ -13,6 +13,19 @@
 .review-section { margin: 26px 0 34px; }
 .review-section > h2, .review-section-title h2 { font-size: 1.12rem; margin: 0; }
 .review-section-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.review-episodes { display: grid; gap: 14px; }
+.review-episode { padding: 16px; border: 1px solid var(--borda, #333b35); border-radius: 14px; background: var(--surface-1, #1b201d); }
+.review-episode > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.review-episode > header h2 { margin-top: 4px; font-size: 1.08rem; }
+.review-episode > header h2 a { color: inherit; text-decoration: none; }
+.review-episode > header > span { color: var(--tinta-secundaria, #a6afa8); font-size: .8rem; }
+.review-episode .review-stage-list { margin-top: 12px; }
+.review-episode .review-stage { background: var(--surface-2, #232925); }
+.review-technical { margin: 18px 0; padding: 13px 15px; border: 1px solid var(--borda, #333b35); border-radius: 11px; color: var(--tinta-secundaria, #a6afa8); }
+.review-technical summary { cursor: pointer; color: var(--acento, #b7e58e); font-size: .88rem; }
+.review-technical ul, .review-technical .review-files { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 12px; }
+.review-technical li { font-size: .82rem; }
+.review-heading small { display: block; margin-top: 8px; color: var(--tinta-secundaria, #a6afa8); }
 .review-section-title > span { border-radius: 99px; background: var(--surface-2, #232925); padding: 2px 9px; font-size: .78rem; }
 .review-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
 .review-card, .review-artifact, .review-orca { background: var(--surface-1, #1b201d); border: 1px solid var(--borda, #333b35); border-radius: 14px; padding: 16px; min-width: 0; }

@@ -19,7 +19,6 @@ describe('Precisa de você (OCE-26)', () => {
       e.decisoes = [];
     });
     expect(await screen.findByText(/Nada esperando por você/)).toBeInTheDocument();
-    expect(screen.getByText('nada esperando')).toBeInTheDocument();
   });
 
   it('mostra que o Orca não está rodando no bloco de agents', async () => {

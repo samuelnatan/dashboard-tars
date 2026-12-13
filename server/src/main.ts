@@ -38,6 +38,8 @@ import { BibliotecaCriativa } from './morph/biblioteca/biblioteca.js';
 import { tratarBiblioteca } from './morph/biblioteca/rotas.js';
 import { StudioLab } from './morph/lab.js';
 import { tratarLab } from './morph/lab-rotas.js';
+import { Qa } from './morph/qa.js';
+import { tratarQa } from './morph/qa-rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { Memoria } from './morph/memoria.js';
 import { tratarMemoria } from './morph/memoria-rotas.js';
@@ -121,6 +123,8 @@ const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dn
 // Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
 const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
 export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
+export const qa = new Qa(db, canais, brainCanais, dna, execucao, conexoes, memoria, render.fila);
+producao.definirQa(qa);
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
@@ -274,6 +278,7 @@ export const server = createServer(async (req, res) => {
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
+      if (await tratarQa(qa, req, path, json)) return;
       if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
       if (await tratarBiblioteca(biblioteca, req, path, searchParams, json)) return;
       if (await tratarLab(lab, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return;
