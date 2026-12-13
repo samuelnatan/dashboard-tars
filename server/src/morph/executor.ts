@@ -7,7 +7,7 @@ import { basename, join } from 'node:path';
 import { etapasMotor, type EtapaMotor, type JobRender, type RelatorioArquivo, type StreamRelatorio } from '../../../shared/morph.js';
 import type { PortaMotor } from './porta.js';
 import { problemasDoRelatorio } from './validacao.js';
-import { argsFfmpegVertical, ehVertical, entradasVertical, problemasEntradasVertical } from './vertical.js';
+import { argsFfmpegVertical, ehVertical, entradasVertical, problemasEntradasVertical, timeoutVerticalMs } from './vertical.js';
 
 /**
  * Executor de render do SamPC (ou de qualquer máquina). Sem IA: pega job da fila, roda o Motor MORPH,
@@ -49,26 +49,34 @@ export class ClienteFila {
 
 export interface Medidas { duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null }
 
-function encerrarProcesso(filho: ReturnType<typeof spawn>): void {
+type Lancar = typeof spawn;
+
+/** Windows: `taskkill /T /F` derruba a árvore inteira de uma vez (`filho.kill()` só atingiria o processo raiz). */
+function taskkillArvore(pid: number, lancar: Lancar): void {
+  const k = lancar('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' });
+  k.on?.('error', () => undefined);
+}
+
+/** Pedido de encerramento: grupo POSIX com SIGTERM; Windows já usa a árvore (`taskkill /T /F`). */
+export function encerrarProcesso(filho: Pick<ReturnType<typeof spawn>, 'pid' | 'kill'>, plataforma: NodeJS.Platform = process.platform, lancar: Lancar = spawn): void {
   try {
-    if (process.platform !== 'win32' && filho.pid) process.kill(-filho.pid, 'SIGTERM');
+    if (plataforma === 'win32') {
+      if (filho.pid) taskkillArvore(filho.pid, lancar); else filho.kill();
+    } else if (filho.pid) process.kill(-filho.pid, 'SIGTERM');
     else filho.kill();
   } catch { /* já saiu */ }
 }
 
-function matarArvore(filho: ReturnType<typeof spawn>): void {
+/** Fallback após 2 s: SIGKILL no grupo POSIX (mesmo se o líder já saiu) ou nova rodada de `taskkill /T /F`. */
+export function matarArvore(filho: Pick<ReturnType<typeof spawn>, 'pid' | 'kill'>, plataforma: NodeJS.Platform = process.platform, lancar: Lancar = spawn): void {
   try {
-    if (process.platform === 'win32' && filho.pid) {
-      spawn('taskkill', ['/T', '/F', '/PID', String(filho.pid)], { windowsHide: true, stdio: 'ignore' });
-    } else if (filho.pid) {
-      process.kill(-filho.pid, 'SIGKILL');
-    } else {
-      filho.kill('SIGKILL');
-    }
+    if (plataforma === 'win32' && filho.pid) taskkillArvore(filho.pid, lancar);
+    else if (filho.pid) process.kill(-filho.pid, 'SIGKILL');
+    else filho.kill('SIGKILL');
   } catch { /* já saiu */ }
 }
 
-function executar(
+export function executar(
   exe: string,
   args: string[],
   timeoutMs = 120_000,
@@ -96,6 +104,8 @@ function executar(
       : undefined;
     const limpar = () => { clearTimeout(prazo); if (prazoForcado) clearTimeout(prazoForcado); if (vigia) clearInterval(vigia); };
     filho.once('error', e => { limpar(); reject(e); });
+    // Líder saiu durante o encerramento: netos que ignoraram o SIGTERM/kill não podem sobreviver ao job.
+    filho.once('exit', () => { if (encerrando) matarArvore(filho); });
     filho.once('close', codigo => { limpar(); resolve({ codigo, saida, erro, expirou, cancelado }); });
   });
 }
@@ -265,7 +275,7 @@ export class ExecutorRender {
         if (estado.perdido) throw new Abortado();
         if (this.parado) throw new Error('O executor foi encerrado durante o render.');
         await registrar(`FFmpeg: ${ev.duracao_s} s de ${ev.fonte} a partir de ${ev.inicio_s} s, enquadrado em 1080x1920.`);
-        const timeoutMs = (typeof entradas.timeout_s === 'number' && Number.isFinite(entradas.timeout_s) && entradas.timeout_s > 0 ? entradas.timeout_s : 600) * 1000;
+        const timeoutMs = timeoutVerticalMs(job.entradas);
         const r = await executar(
           this.o.ffmpeg ?? 'ffmpeg',
           argsFfmpegVertical(fonte, produzido, ev, this.o.encoderVertical),

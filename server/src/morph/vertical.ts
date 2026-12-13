@@ -10,6 +10,10 @@ export const ALTURA_VERTICAL = 1920;
 export const DURACAO_MAX_VERTICAL_S = 30;
 const SEGMENTO_RELATIVO = /^(?!.*(^|[\\/])\.\.([\\/]|$))[A-Za-z0-9][A-Za-z0-9._\\/-]{0,200}$/;
 
+/** Prazo padrão do FFmpeg 9:16 e teto de `entradas.timeout_s`: o teto é o padrão de 1 h do contrato do render (docs/morph/14 e 16). */
+export const TIMEOUT_PADRAO_VERTICAL_S = 600;
+export const TIMEOUT_MAX_S = 3600;
+
 export interface EntradasVertical { fonte: string; inicio_s: number; duracao_s: number }
 
 export const ehVertical = (entradas: Record<string, unknown> | undefined): boolean => entradas?.perfil === PERFIL_VERTICAL;
@@ -22,8 +26,15 @@ export function problemasEntradasVertical(e: Record<string, unknown>): string[] 
   if (typeof e.duracao_s !== 'number' || !Number.isFinite(e.duracao_s) || e.duracao_s <= 0 || e.duracao_s > DURACAO_MAX_VERTICAL_S) {
     p.push(`entradas.duracao_s é obrigatória e vai até ${DURACAO_MAX_VERTICAL_S} s`);
   }
+  if (e.timeout_s !== undefined && (typeof e.timeout_s !== 'number' || !Number.isFinite(e.timeout_s) || e.timeout_s <= 0 || e.timeout_s > TIMEOUT_MAX_S)) {
+    p.push(`entradas.timeout_s precisa ser um número positivo de até ${TIMEOUT_MAX_S} s`);
+  }
   return p;
 }
+
+/** Prazo do FFmpeg 9:16 em ms (entradas já validadas; ausente = padrão). */
+export const timeoutVerticalMs = (e: Record<string, unknown>): number =>
+  (typeof e.timeout_s === 'number' ? e.timeout_s : TIMEOUT_PADRAO_VERTICAL_S) * 1000;
 
 export function entradasVertical(e: Record<string, unknown>): EntradasVertical {
   return {

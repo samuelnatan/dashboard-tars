@@ -22,7 +22,7 @@ O encoder padrão do perfil (`libx264`) exige FFmpeg compilado com suporte GPL (
 | Componente | Regra |
 | --- | --- |
 | Fila (`server/src/morph/fila.ts`) | Só aceita `perfil: 'vertical-9x16'` na etapa `render`; exige `duracao_s` finita (`0 < duracao_s <= 30`), `inicio_s >= 0` e `fonte` relativa ao projeto (sem traversal `..`). |
-| Orçamento e cancelamento (`server/src/morph/executor.ts`) | `executar` propaga `entradas.timeout_s` (padrão `600 s`), vigia `estado.perdido` (perda de lease/cancelamento) e `this.parado` durante a execução, encerra a árvore/grupo de processos do FFmpeg (`SIGTERM`/kill e fallback `taskkill /T /F` no Windows ou `SIGKILL` no grupo POSIX) e bloqueia gravação/conclusão stale. |
+| Orçamento e cancelamento (`server/src/morph/executor.ts`) | `executar` propaga `entradas.timeout_s` (padrão `600 s`; a fila recusa valor não finito, não positivo ou acima de `3600 s`, o padrão de 1 h do contrato do render), vigia `estado.perdido` (perda de lease/cancelamento) e `this.parado` durante a execução, encerra a árvore/grupo de processos do FFmpeg (Windows: `taskkill /T /F` já no pedido e de novo após 2 s; POSIX: `SIGTERM` no grupo, `SIGKILL` no grupo após 2 s ou assim que o líder sai, para pegar netos que ignoram `SIGTERM`) e bloqueia gravação/conclusão stale. |
 | Filtro (`server/src/morph/vertical.ts`) | `1080x1920`, `30 fps`, `yuv420p`, `+faststart`, áudio `AAC 48 kHz` estéreo (`160 kbps`). O quadro `16:9` cabe inteiro na largura (`1080`) sobre fundo ampliado e desfocado (`boxblur=30:3`), sem cortar conteúdo. |
 | Encoder | Padrão `libx264`; configurável via `encoder_vertical` (por exemplo `h264_nvenc` onde houver GPU). |
 | Validação (`server/src/morph/validacao.ts`) | Além de codec, áudio audível (`volumedetect`) e hash SHA-256, exige stream de vídeo exatamente `1080x1920` e duração até `31 s` (impede que um `16:9` passe por vertical). |
@@ -50,5 +50,7 @@ Job `3c74c3ea-e7c4-4594-8acb-5263aa2da559` executado sobre o projeto mestre já 
 
 ## Testes automatizados
 
-- `server/test/render-vertical.test.ts`: validação de entradas na fila (`etapa`, `duracao_s`, `inicio_s`, `fonte` sem traversal), política de `problemasDoRelatorio` para `1080x1920` vs `16:9` e duração máxima, montagem dos argumentos FFmpeg, execução real sem chamar `MotorMORPH`, além de testes de `timeout_s`, cancelamento via API e perda de lease (fencing).
+- `server/test/render-vertical.test.ts`: validação de entradas na fila (`etapa`, `duracao_s`, `inicio_s`, `fonte` sem traversal), política de `problemasDoRelatorio` para `1080x1920` vs `16:9` e duração máxima, montagem dos argumentos FFmpeg, execução real sem chamar `MotorMORPH`, além de testes de `timeout_s` (validação na fila e expiração), cancelamento via API, perda de lease (fencing) e cancelamento de uma árvore real pai→neto (neto ignora `SIGTERM`; asserção de PID morto, em Windows e POSIX) com cobertura do `taskkill /T /F` por plataforma injetada.
 - `server/test/render-executor.test.ts`: garante que `ARQUIVOS_EXECUTOR` inclui todo o fecho de imports de `executor-main.js` (incluindo `vertical.js`), sem `node:sqlite`.
+
+> **Reconciliação pendente com o PR #48 (OCE-64):** o #48 reescreve a mesma `executar()` e mexe em `executor-main.ts`; `git merge-tree` com este branch dá conflito em `executor.ts` e `executor-main.ts`. Este PR não incorpora o #48. Quem entrar em segundo resolve o conflito à mão, mantendo `expirou` + kill forçado em 2 s do #48 junto com `cancelado`, grupo POSIX e `taskkill /T /F` daqui, e roda `render-*.test.js` de novo.

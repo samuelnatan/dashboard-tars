@@ -5,9 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { RelatorioArquivo } from '../../shared/morph.js';
-import { ClienteFila, ExecutorRender, medirComFfmpeg } from '../src/morph/executor.js';
+import { ClienteFila, ExecutorRender, encerrarProcesso, executar, matarArvore, medirComFfmpeg } from '../src/morph/executor.js';
 import { ErroFila, FilaRender, problemasDoRelatorio } from '../src/morph/fila.js';
-import { ALTURA_VERTICAL, LARGURA_VERTICAL, PERFIL_VERTICAL, argsFfmpegVertical, filtroVertical } from '../src/morph/vertical.js';
+import { ALTURA_VERTICAL, LARGURA_VERTICAL, PERFIL_VERTICAL, TIMEOUT_MAX_S, argsFfmpegVertical, filtroVertical, timeoutVerticalMs } from '../src/morph/vertical.js';
 import { Backend, esperar, relatorioValido } from './render-helpers.js';
 
 const temFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
@@ -61,6 +61,73 @@ test('fila 9:16: valida etapa, duracao_s, inicio_s e fonte sem traversal', () =>
   recusar('render', { projeto: 'p1', perfil: PERFIL_VERTICAL, duracao_s: 10, inicio_s: -1 }, /inicio_s inválido/);
   recusar('render', { projeto: 'p1', perfil: PERFIL_VERTICAL, duracao_s: 10, fonte: '../fora.mp4' }, /caminho relativo/);
   recusar('render', { projeto: 'p1', perfil: PERFIL_VERTICAL, duracao_s: 10, fonte: '/etc/passwd' }, /caminho relativo/);
+});
+
+test('fila 9:16: timeout_s precisa ser finito, positivo e até o teto de 1 h (mesmo padrão do contrato do render)', () => {
+  const fila = new FilaRender(new DatabaseSync(':memory:'));
+  const base = { projeto: 'p1', perfil: PERFIL_VERTICAL, duracao_s: 10 };
+  assert.equal(fila.enfileirar('render', { ...base, timeout_s: TIMEOUT_MAX_S }).job.estado, 'pendente');
+  assert.equal(fila.enfileirar('render', { ...base, timeout_s: 0.5 }).job.estado, 'pendente');
+  for (const invalido of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, TIMEOUT_MAX_S + 1, '30', null, true]) {
+    assert.throws(
+      () => fila.enfileirar('render', { ...base, timeout_s: invalido }),
+      (e: unknown) => e instanceof ErroFila && e.status === 400 && /timeout_s precisa ser um número positivo de até 3600 s/.test(e.message),
+      `timeout_s=${String(invalido)} deveria ser recusado`,
+    );
+  }
+  assert.equal(timeoutVerticalMs(base), 600_000);
+  assert.equal(timeoutVerticalMs({ ...base, timeout_s: 90 }), 90_000);
+});
+
+test('encerramento: Windows usa taskkill /T /F já no pedido e no fallback; POSIX mata o grupo', () => {
+  const chamadas: Array<[string, string[]]> = [];
+  const falso = ((exe: string, args: string[]) => { chamadas.push([exe, args]); return { on: () => undefined }; }) as never;
+  const filho = { pid: 4321, kill: () => { throw new Error('filho.kill() não deve ser usado com pid no Windows'); } };
+  encerrarProcesso(filho as never, 'win32', falso);
+  matarArvore(filho as never, 'win32', falso);
+  assert.deepEqual(chamadas, [['taskkill', ['/T', '/F', '/PID', '4321']], ['taskkill', ['/T', '/F', '/PID', '4321']]]);
+
+  const sinais: Array<[number, string | number | undefined]> = [];
+  const original = process.kill;
+  process.kill = ((pid: number, sinal?: string | number) => { sinais.push([pid, sinal]); return true; }) as typeof process.kill;
+  try {
+    encerrarProcesso({ pid: 777, kill: () => true } as never, 'linux', falso);
+    matarArvore({ pid: 777, kill: () => true } as never, 'linux', falso);
+  } finally { process.kill = original; }
+  assert.deepEqual(sinais, [[-777, 'SIGTERM'], [-777, 'SIGKILL']]);
+  assert.equal(chamadas.length, 2, 'POSIX não chama taskkill');
+});
+
+const vivo = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
+
+/** Pai que gera um neto (processo próprio, ignora SIGTERM) e imprime o PID dele; ambos ficam vivos até serem mortos. */
+async function arvoreDeProcessos(pasta: string): Promise<string> {
+  const neto = join(pasta, 'neto.mjs');
+  const pai = join(pasta, 'pai.mjs');
+  await writeFile(neto, `process.on('SIGTERM', () => {});\nsetInterval(() => {}, 1000);\n`);
+  await writeFile(pai, `import { spawn } from 'node:child_process';\nconst n = spawn(process.execPath, [${JSON.stringify(neto)}], { stdio: 'ignore' });\nconsole.log('NETO=' + n.pid);\nprocess.on('SIGTERM', () => process.exit(0));\nsetInterval(() => {}, 1000);\n`);
+  return pai;
+}
+
+test('executar: cancelar derruba pai e neto (árvore inteira, inclusive neto que ignora SIGTERM)', async t => {
+  const pasta = join((await import('node:os')).tmpdir(), `oce70-arvore-${process.pid}-${Date.now()}`);
+  await mkdir(pasta, { recursive: true });
+  t.after(() => rm(pasta, { recursive: true, force: true }));
+  const pai = await arvoreDeProcessos(pasta);
+
+  let cancelar = false;
+  const rodando = executar(process.execPath, [pai], 60_000, { cancelado: () => cancelar, pollMs: 30 });
+  const inicio = Date.now();
+  await new Promise(r => setTimeout(r, 1000)); // dá tempo de o pai gerar o neto e imprimir o PID
+  cancelar = true;
+  const r = await rodando;
+  const netoPid = Number(/NETO=(\d+)/.exec(r.saida)?.[1]);
+  assert.ok(netoPid > 0, `PID do neto não capturado: ${r.saida}`);
+  assert.equal(r.cancelado, true);
+  assert.ok(Date.now() - inicio < 10_000, 'cancelamento demorou demais');
+  const morreu = await esperar(async () => !vivo(netoPid), 5000).then(() => true, () => false);
+  if (!morreu) process.kill(netoPid, 'SIGKILL');
+  assert.ok(morreu, `neto ${netoPid} sobreviveu ao cancelamento`);
 });
 
 test('validação 9:16: exige 1080x1920 e duração curta; recusa 16:9 e vídeo longo', () => {
