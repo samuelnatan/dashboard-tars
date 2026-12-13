@@ -114,4 +114,25 @@ export class MotorHttp implements PortaMotor {
     const { ok } = await this.chamar<{ ok: boolean }>('POST', `/api/projetos/${this.id(id)}/cancelar`, {});
     return ok === true;
   }
+
+  async lerLinha(id: string): Promise<unknown> {
+    return this.chamar('GET', `/api/linha/${this.id(id)}`);
+  }
+
+  async operarLinha(id: string, operacao: string, args: Record<string, unknown>): Promise<unknown> {
+    return this.chamar('POST', `/api/linha/${this.id(id)}/op`, { op: operacao, args, origem: 'mao' });
+  }
+
+  async historicoLinha(id: string, acao: 'desfazer' | 'refazer'): Promise<unknown> {
+    return this.chamar('POST', `/api/linha/${this.id(id)}/${acao}`, {});
+  }
+
+  async regenerarCenaLinha(id: string, cena: number): Promise<unknown> {
+    return this.chamar('POST', `/api/linha/${this.id(id)}/peca`, { acao: 'regerar_midia', cena, regravar: true });
+  }
+
+  async regenerarBlocoLinha(id: string, bloco: number, desde: string): Promise<unknown> {
+    if (!Number.isSafeInteger(bloco) || bloco < 1) throw new MotorRecusou(400, 'Bloco inválido.');
+    return this.chamar('POST', `/api/blocos/${this.id(id)}/${bloco}/reprovar`, { desde });
+  }
 }

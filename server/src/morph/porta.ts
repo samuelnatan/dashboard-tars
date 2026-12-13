@@ -15,6 +15,12 @@ export interface PortaMotor {
   importarLocucao(id: string, nome: string, bytes: Buffer): Promise<void>;
   estado(id: string): Promise<ProjetoMotor | null>;
   cancelar(id: string): Promise<boolean>;
+  /** Operações do editor nativo do motor; nunca expõe a porta HTTP local ao navegador. */
+  lerLinha(id: string): Promise<unknown>;
+  operarLinha(id: string, operacao: string, args: Record<string, unknown>): Promise<unknown>;
+  historicoLinha(id: string, acao: 'desfazer' | 'refazer'): Promise<unknown>;
+  regenerarCenaLinha(id: string, cena: number): Promise<unknown>;
+  regenerarBlocoLinha(id: string, bloco: number, desde: string): Promise<unknown>;
 }
 
 export class MotorIndisponivel extends Error {

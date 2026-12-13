@@ -1,10 +1,12 @@
 import { secoesInfo } from '../lib/morph';
 import { caminhoMorph, type SecaoMorph } from '../lib/rota';
 import { ProvenienciaLicencas } from './ProvenienciaLicencas';
+import { TimelineMorph } from './TimelineMorph';
 
 /** Shell do MORPH: cada seção ainda é um destino navegável; o conteúdo entra nas issues de M03 em diante. */
 export function Morph({ secao }: { secao: SecaoMorph }) {
   if (secao === 'proveniencia') return <ProvenienciaLicencas />;
+  if (secao === 'cenas') return <TimelineMorph />;
   const info = secoesInfo[secao];
   return (
     <div className="tela morph-tela" data-secao={secao}>
