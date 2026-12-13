@@ -14,6 +14,25 @@ import { instalar as instalarRotulos } from "./rotulos.mjs";
 import { servidor } from "./servidor.mjs";
 import { criarPerfil, apagarNoFim } from "./perfil.mjs";
 
+// diag-erro:inicio
+// Diagnóstico de erro (OCE-64): o Puppeteer devolve só "Waiting failed" e deixa o motivo real em error.cause. A linha
+// {falhou, erro} segue string; ganha no fim a cadeia de causas (até 3 níveis, 300 caracteres no total), sempre redigida.
+const redigir = t => String(t)
+  .replace(/\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key)\s*[:=]\s*[^\r\n]*/gi, "$1: [redigido]")
+  .replace(/\b(bearer|basic)\s+[A-Za-z0-9._~+\/=-]{6,}/gi, "$1 [redigido]")
+  .replace(/\b(token|access[_-]?token|api[_-]?key|key|secret|password|passwd|senha|sig|signature)=[^&\s"']+/gi, "$1=[redigido]")
+  .replace(/\b(?:sk|pk|ghp|gho|ghs|github_pat|xox[abp]|AIza)[-_A-Za-z0-9]{12,}/g, "[redigido]")
+  .replace(/\/\/[^\/\s:@]+:[^@\s\/]+@/g, "//[redigido]@")
+  .replace(/(Users[\\/])[^\\/\s]+/gi, "$1[usuario]");
+const textoDe = x => redigir(x instanceof Error ? x.message : typeof x === "string" ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })());
+const descreverErro = e => {
+  const principal = textoDe(e?.message || e).slice(0, 400);
+  const causas = [];
+  const vistos = new Set();
+  for (let c = e?.cause; c != null && causas.length < 3 && !vistos.has(c); c = c?.cause) { vistos.add(c); causas.push(textoDe(c?.message || c)); }
+  return causas.length ? `${principal} | causa: ${causas.join(" <- ").slice(0, 300)}` : principal;
+};
+// diag-erro:fim
 const job = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const FPS = job.fps || 30;
 // relógio próprio (render/renderAt): o modelo lê a duração injetada como a de projeto dele, e a cena mais curta que ela
@@ -740,7 +759,7 @@ for (const c of job.cenas) {
   console.log(JSON.stringify({ ok: c.destino, quadros: n, rapido, motivo_lento: rapido ? null : motivoLento, conferencia: difRapido, relogio, dur_template: info.dur, textos_trocados: info.textos, fora_da_tela: fora, texto_pequeno: pequenos, reserva }));
  } catch (e) {  // uma cena com defeito não derruba o lote: registra e segue (a produção confere cada arquivo depois)
   falhas++;
-  console.log(JSON.stringify({ falhou: c.destino, erro: String(e.message || e).slice(0, 400) }));
+  console.log(JSON.stringify({ falhou: c.destino, erro: descreverErro(e) }));
  }
 }
 await navegador.close();
