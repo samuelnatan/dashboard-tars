@@ -1,7 +1,7 @@
 // Base comum das cenas lemo-opuscar no MOTOR MORPH 2.0: campos do roteiro, relógio window.render(t) + READY + DUR,
 // medida de texto pela altura da maiúscula (legibilidade), números do roteiro e funções de tempo.
 // Funções de tempo e ruído iguais a lemo-opuscar/core/lib.js (MIT, LemoLab).
-const P = window.MOTOR MORPH || {};
+const P = window.MOTOR_MORPH || {};
 export const W = P.largura || 1920, H = P.altura || 1080, V = H > W, ALPHA = !!P.alpha;
 export const DUR = P.dur || 5;
 export const campos = P.campos || {};

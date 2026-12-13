@@ -36,6 +36,7 @@ import { RoteiroSkills } from './morph/roteiro-skills.js';
 import { tratarProducao } from './morph/producao-rotas.js';
 import { BibliotecaCriativa } from './morph/biblioteca/biblioteca.js';
 import { tratarBiblioteca } from './morph/biblioteca/rotas.js';
+import { Amostras } from './morph/biblioteca/amostras.js';
 import { StudioLab } from './morph/lab.js';
 import { tratarLab } from './morph/lab-rotas.js';
 import { Qa } from './morph/qa.js';
@@ -56,6 +57,8 @@ import { ReviewEsteira } from './morph/review-esteira.js';
 import { tratarReviewEsteira } from './morph/review-esteira-rotas.js';
 import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
 import { tratarConexoes } from './morph/conexoes-rotas.js';
+import { hasTrustedProductionConnectionsMode, openConnectionsVaultSafely, testOnlyDpapiProtector } from './morph/connections-vault.js';
+import { rotasConnections, tratarConnections } from './morph/connections-vault-routes.js';
 import { tratarVoz } from './morph/voz/rotas.js';
 import { tratarTimeline } from './morph/timeline-rotas.js';
 import { TimelinePersistencia } from './morph/timeline-persistencia.js';
@@ -67,6 +70,11 @@ if (process.env.NODE_TEST_CONTEXT === undefined) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
 }
+// Preserve the old Fish env-key configuration for the provider adapter only, then remove it from
+// the environment inherited by child processes. The DPAPI vault is preferred when configured.
+const legacyFishKey = process.env.FISH_AUDIO_API_KEY || process.env.FISH_API_KEY;
+delete process.env.FISH_AUDIO_API_KEY;
+delete process.env.FISH_API_KEY;
 import { rotas, tarefaPessoal, type Brain, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
@@ -95,7 +103,12 @@ if (reviewTest && (!isAbsolute(process.env.BRAIN_ROOT ?? '') || !isAbsolute(proc
 const db = abrirBanco();
 export const morph = criarMorph();
 const arquivos = new Arquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
-const voz = criarVoz(db, morph);
+const inTest = Boolean(process.env.NODE_TEST_CONTEXT);
+const previewMode = reviewTest || process.env.PAINEL_PREVIEW === '1' || process.env.PAINEL_MODE?.toLowerCase() === 'preview' || (!inTest && !hasTrustedProductionConnectionsMode());
+const connectionsRoot = inTest ? process.env.PAINEL_DADOS ?? '' : undefined;
+const connectionsVault = previewMode && !inTest ? null : await openConnectionsVaultSafely(connectionsRoot, inTest ? { protector: testOnlyDpapiProtector() } : {});
+if (!connectionsVault) console.error('Connections vault unavailable; secret APIs disabled.');
+const voz = criarVoz(db, morph, process.env, process.env.BRAIN_ROOT ?? null, () => connectionsVault?.secretFor('fish', 'morph-voice', legacyFishKey), () => connectionsVault?.modelFor('fish', 'morph-voice'));
 const revisoesMorph = new RevisoesMorph(db, arquivos, { queda: process.env.MORPH_REVISOES_QUEDA });
 export const render = criarRender(db, porta, pastaDados());
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
@@ -126,6 +139,12 @@ const timelinePersistencia = new TimelinePersistencia(db);
 // Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
 const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
 export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
+export const amostrasBiblioteca = new Amostras(db, () => render.modo !== 'ssh' ? null : ({
+  enfileirar: (etapa, entradas) => render.fila.enfileirar(etapa, entradas),
+  listar: limite => render.fila.listar(limite),
+  recebido: jobId => render.recebedor?.obter(jobId) ?? null,
+  conferirCatalogo: estilos => render.despachante?.verificarCatalogo(estilos) ?? Promise.resolve({ ok: true, problemas: [] }),
+}));
 export const qa = new Qa(db, canais, brainCanais, dna, execucao, conexoes, memoria, render.fila);
 producao.definirQa(qa);
 const revisoes = new Revisoes(db, eventos, reviewTest);
@@ -198,6 +217,22 @@ export const server = createServer(async (req, res) => {
     if (req.url?.startsWith('/api/')) foco.verificar();
     const { pathname: path, searchParams } = new URL(req.url ?? '/', origin);
     if (path.startsWith('/api/')) {
+      if (path === rotasConnections.base || path.startsWith(`${rotasConnections.base}/`)) {
+        if (!connectionsVault) return json(503, { erro: 'Cofre de conexões indisponível.' });
+        const localHost = host === `127.0.0.1:${porta}` || host === `localhost:${porta}`;
+        const ip = req.socket.remoteAddress ?? '';
+        const loopbackPeer = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+        const authenticated = localHost && loopbackPeer || Boolean(identidadeAutenticada(req, host));
+        const requestOrigin = req.headers.origin;
+        const expectedOrigin = publicUrl && host === publicUrl.host.toLowerCase() ? publicUrl.origin : `http://${host}`;
+        const sameOrigin = requestOrigin === undefined
+          ? localHost && loopbackPeer || host === publicUrl?.host.toLowerCase() && req.headers['sec-fetch-site'] === 'same-origin'
+          : requestOrigin === expectedOrigin;
+        if (!authenticated || !sameOrigin) return json(403, { erro: 'Acesso às conexões recusado.' });
+        if (req.method === 'POST' && (req.headers['x-painel'] !== '1' || req.headers['content-type']?.split(';')[0] !== 'application/json')) return json(403, { erro: 'Requisição de escrita recusada.' });
+        try { if (await tratarConnections(connectionsVault, req, path, json, undefined, conexoes.status().provedores.map(p => ({ id: p.id, nome: p.nome, autenticado: p.autenticado, estado: p.estado, testadoEm: p.testadoEm })), Boolean(legacyFishKey), legacyFishKey)) return; }
+        catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); return json(503, { erro: 'Connections vault indisponível.' }); }
+      }
       const uploadRoute = path === '/api/youtube/upload';
       if (req.method === 'POST' && (
         req.headers['x-painel'] !== '1' ||
@@ -284,7 +319,7 @@ export const server = createServer(async (req, res) => {
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
       if (await tratarQa(qa, req, path, json)) return;
       if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
-      if (await tratarBiblioteca(biblioteca, req, path, searchParams, json)) return;
+      if (await tratarBiblioteca(biblioteca, amostrasBiblioteca, req, path, searchParams, json)) return;
       if (await tratarLab(lab, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {

@@ -60,7 +60,7 @@ test('schema rejeita entrada incompleta, id sem tipo, caminho absoluto e item in
   assert.ok(ruim({ disponibilidade: 'indisponivel', motivoIndisponibilidade: 'paga', estado: 'funcional' }).some(p => /não pode ser funcional/.test(p)));
 });
 
-test('estados aplicados aos pacotes: funcional na conferência estrutural, falhou com arquivo ausente, incompatível sem licença', t => {
+test('pacote de motion só fica importado antes do render; falhou estruturalmente sem arquivo e incompatível sem licença', t => {
   const raiz = temp(); limpar(t, raiz);
   cpSync(join(motor, 'motion_pacotes', 'code2mp4.brutalist'), join(raiz, 'motion_pacotes', 'code2mp4.brutalist'), { recursive: true });
   cpSync(join(motor, 'motion_pacotes', 'lemo.kino-montage'), join(raiz, 'motion_pacotes', 'lemo.kino-montage'), { recursive: true });
@@ -77,7 +77,7 @@ test('estados aplicados aos pacotes: funcional na conferência estrutural, falho
   const j = JSON.parse(readFileSync(aur, 'utf8')) as Record<string, unknown>; j.licenca = '';
   writeFileSync(aur, JSON.stringify(j));
   const por = Object.fromEntries(catalogarPacotes(raiz).map(e => [e.id, e]));
-  assert.equal(por['estilo:code2mp4.brutalist']!.estado, 'funcional');
+  assert.equal(por['estilo:code2mp4.brutalist']!.estado, 'importado');
   assert.equal(por['estilo:lemo.kino-montage']!.estado, 'falhou');
   assert.match(por['estilo:lemo.kino-montage']!.motivoEstado ?? '', /sem arquivo/);
   assert.equal(por['estilo:mg15.12-aurora-glass']!.estado, 'incompativel');
@@ -183,7 +183,7 @@ test('Creative Library: lista, filtra por formato e estado, conta por estado e t
   assert.equal(Object.values(c.porTipo).reduce((a, n) => a + n, 0), c.total);
   assert.deepEqual(Object.keys(c.porEstado), [...estadosBiblioteca]);
   assert.equal(c.indisponiveis, 1);
-  assert.equal(c.porEstado.funcional, 18 + 1, '18 pacotes na conferência estrutural + 1 componente validado');
+  assert.equal(c.porEstado.funcional, 1, 'só o componente com validação de origem está funcional; pacotes aguardam render');
   assert.equal(b.listar({ tipo: 'estilo', formato: '9:16' }).length, 18 + 1);
   assert.equal(b.listar({ disponibilidade: 'indisponivel' }).length, 1);
   assert.equal(b.listar({ familia: 'lemo' }).length, 3);

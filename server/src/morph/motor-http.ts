@@ -1,4 +1,7 @@
 import { etapasMotor, type CapacidadesMotor, type EntradaProjetoMotor, type EstiloMotor, type EtapaMotor, type EstadoProjetoMotor, type ProjetoMotor, type SaudeMotor } from '../../../shared/morph.js';
+import { createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { MotorIndisponivel, MotorRecusou, type PortaMotor } from './porta.js';
 import { CABECALHO_CHAVE } from './supervisor.js';
 
@@ -44,6 +47,36 @@ export class MotorHttp implements PortaMotor {
   }
 
   async saude() { return this.conexao.saude(); }
+
+  /** O motor grava a prévia do estilo (GPU local) e devolve `/previa/<hash>.mp4`; a renderização pode levar minutos. */
+  async previaDoEstilo(estilo: string): Promise<{ caminho: string }> {
+    if (!ID.test(estilo)) throw new MotorRecusou(400, 'Identificador de estilo inválido.');
+    const porta = this.conexao.porta();
+    if (porta === null) throw new MotorIndisponivel();
+    let r: Response;
+    try {
+      r = await fetch(`http://127.0.0.1:${porta}/api/motion/previa`, {
+        method: 'POST', signal: AbortSignal.timeout(15 * 60_000),
+        headers: { [CABECALHO_CHAVE]: this.conexao.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ estilo }),
+      });
+    } catch { throw new MotorIndisponivel(); }
+    const dados = await r.json().catch(() => null) as { url?: string | null; erro?: string } | null;
+    if (!r.ok) throw new MotorRecusou(r.status, String(dados?.erro ?? 'O Motor MORPH recusou a prévia.').slice(0, 300));
+    if (!dados?.url || !/^\/previa\/(?:leg_|pacote-)?[0-9a-f]{16}\.mp4$/.test(dados.url)) throw new MotorRecusou(502, 'O motor não devolveu uma prévia válida.');
+    return { caminho: dados.url };
+  }
+
+  async baixarPrevia(caminho: string, destino: string): Promise<void> {
+    if (!/^\/previa\/(?:leg_|pacote-)?[0-9a-f]{16}\.mp4$/.test(caminho)) throw new MotorRecusou(400, 'Caminho de prévia inválido.');
+    const porta = this.conexao.porta();
+    if (porta === null) throw new MotorIndisponivel();
+    let r: Response;
+    try {
+      r = await fetch(`http://127.0.0.1:${porta}${caminho}`, { signal: AbortSignal.timeout(5 * 60_000), headers: { [CABECALHO_CHAVE]: this.conexao.token() } });
+    } catch { throw new MotorIndisponivel(); }
+    if (!r.ok || !r.body) throw new MotorRecusou(r.status, 'O motor não entregou a prévia.');
+    await pipeline(Readable.fromWeb(r.body as never), createWriteStream(destino, { flags: 'wx' })); // wx: nunca sobrescreve
+  }
 
   /** Catálogo de estilos de motion. Não usa /api/estado: essa rota lê as vozes e quebra sem OmniVoice (resíduo da OCE-59). */
   async listarEstilos(): Promise<EstiloMotor[]> {

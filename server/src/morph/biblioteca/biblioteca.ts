@@ -87,6 +87,7 @@ export class BibliotecaCriativa {
     id = this.obter(id).id;
     const e = this.obter(id);
     if (!estadosBiblioteca.includes(estado as never)) throw new BibliotecaErro(400, `Estado deve ser um de: ${estadosBiblioteca.join(', ')}.`);
+    if (estado === 'funcional' && e.formato === 'pacote-motion') throw new BibliotecaErro(409, 'Pacotes de motion só ficam funcionais após as duas amostras reais e o QA visual correspondente.');
     if (typeof detalhe !== 'string' || !detalhe.trim() || detalhe.length > 1000) throw new BibliotecaErro(400, 'Informe o motivo do estado (até 1000 caracteres).');
     if (typeof autor !== 'string' || !autor.trim() || autor.length > 120) throw new BibliotecaErro(400, 'Informe quem aplicou o estado.');
     if (e.disponibilidade === 'indisponivel' && estado === 'funcional') throw new BibliotecaErro(409, 'Item indisponível (travado ou da versão paga) não pode ser funcional; o MORPH não destrava.');

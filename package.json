@@ -10,7 +10,7 @@
     "web"
   ],
   "scripts": {
-    "start": "npm run build && node dist/server/src/main.js",
+    "start": "npm run build && node --import ./scripts/start-production.mjs dist/server/src/main.js",
     "build": "tsc -p server && npm run build --workspaces --if-present",
     "dev": "tsc -p server && node scripts/dev.mjs",
     "review:fixture": "npm run build && node scripts/review-fixture.mjs",

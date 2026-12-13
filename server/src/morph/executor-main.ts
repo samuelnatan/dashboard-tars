@@ -1,10 +1,11 @@
 import { join } from 'node:path';
 import { MotorHttp } from './motor-http.js';
-import { ClienteFila, ExecutorRender, medirComFfmpeg } from './executor.js';
+import { ClienteFila, ExecutorRender, extrairQuadroComFfmpeg, medirComFfmpeg } from './executor.js';
 import { SupervisorMotor } from './supervisor.js';
+import { conferirFontesDoEstilo, garantirCatalogoMotor } from './catalogo-motor.js';
 
 /**
- * Ponto de entrada do executor (roda no SamPC, lançado por SSH pelo coordenador do Samnote).
+ * Ponto de entrada do executor (roda no executor remoto, lançado por SSH pelo coordenador).
  * A configuração, com o token, chega por uma linha JSON na entrada padrão. Sai sozinho quando a fila fica ociosa.
  */
 interface Config {
@@ -39,11 +40,14 @@ const executor = new ExecutorRender({
   pararMotor: () => supervisor.parar(),
   dados: c.motor.dados, saida: c.saida,
   medir: arquivo => medirComFfmpeg(arquivo, c.ffprobe, c.ffmpeg),
+  extrairQuadro: (video, destino, seg) => extrairQuadroComFfmpeg(video, destino, seg, c.ffmpeg),
+  garantirCatalogo: estilo => [...garantirCatalogoMotor(c.motor.cwd, c.motor.dados, [estilo]).problemas, ...conferirFontesDoEstilo(c.motor.dados, [estilo])],
   ffmpeg: c.ffmpeg, encoderVertical: c.encoder_vertical,
   ociosoMs: (c.ocioso_s ?? 30) * 1000, pollMs: c.poll_ms,
   log: texto => console.log(new Date().toISOString().slice(11, 19), texto),
 });
 for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sinal, () => executor.parar());
+console.log(`EXECUTOR-READY ${c.nome}`);
 try {
   const feitos = await executor.rodar();
   console.log(`Executor ${c.nome} encerrado: ${feitos} job(s) processado(s).`);

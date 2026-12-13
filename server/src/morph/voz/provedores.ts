@@ -47,7 +47,7 @@ async function pedir(busca: Busca, url: string, init: RequestInit, nome: string)
   return r;
 }
 
-export interface OpcoesFish { chave: () => string | undefined; base?: string; modelo?: string; busca?: Busca }
+export interface OpcoesFish { chave: () => string | undefined; base?: string; modelo?: () => string | undefined; busca?: Busca }
 
 /** Fish Audio: lista as vozes da biblioteca/conta e fala com um reference_id JÁ existente. Não envia amostra: não clona. */
 export class FishAudio implements ProvedorVoz {
@@ -74,7 +74,7 @@ export class FishAudio implements ProvedorVoz {
     exigirAutorizacao(this.id, autorizacao);
     if (!voz.trim() || texto.length > LIMITE_TEXTO) throw new ProvedorIndisponivel('Voz ou texto inválido para a Fish Audio.');
     const r = await pedir(this.o.busca ?? fetch, new URL('/v1/tts', this.o.base ?? 'https://api.fish.audio').toString(), {
-      method: 'POST', headers: { ...this.cabecalho(), 'Content-Type': 'application/json', model: this.o.modelo ?? 's2.1-pro-free' },
+      method: 'POST', headers: { ...this.cabecalho(), 'Content-Type': 'application/json', model: this.o.modelo?.() ?? 's3-pro-free' },
       body: JSON.stringify({ text: texto, reference_id: voz, format: 'mp3' }),
     }, this.nome);
     return { formato: 'mp3', bytes: Buffer.from(await r.arrayBuffer()), provedor: this.id, voz, simulada: false };

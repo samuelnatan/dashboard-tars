@@ -6,6 +6,8 @@ import { ALTURA_VERTICAL, DURACAO_MAX_VERTICAL_S, LARGURA_VERTICAL, ehVertical }
 const CODECS_VIDEO = new Set(['h264', 'hevc', 'av1', 'vp9', 'prores']);
 const CODECS_AUDIO = new Set(['aac', 'opus', 'mp3', 'vorbis', 'flac', 'ac3', 'pcm_s16le', 'pcm_s24le']);
 const NOME_ARQUIVO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(mp4|mkv|mov|webm)$/;
+const NOME_IMAGEM = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(png|jpg)$/;
+const CODECS_IMAGEM = new Set(['png', 'mjpeg']);
 const SILENCIO_DB = -70;
 
 /** JSON com chaves em ordem estável: o mesmo conteúdo gera sempre o mesmo hash. */
@@ -29,6 +31,16 @@ export function chaveJob(etapa: string, entradas: Record<string, unknown>): stri
  */
 export function problemasDoRelatorio(r: RelatorioArquivo, entradas: Record<string, unknown> = {}): string[] {
   const p: string[] = [];
+  // Amostra estática (OCE-64): uma imagem do estilo. Não tem duração nem áudio; exige uma imagem legível com dimensões.
+  if (entradas.tipo === 'estatica') {
+    if (typeof r.nome !== 'string' || !NOME_IMAGEM.test(r.nome)) p.push('nome de imagem inválido');
+    if (typeof r.caminho !== 'string' || !r.caminho || r.caminho.length > 500) p.push('caminho ausente');
+    if (!Number.isSafeInteger(r.bytes) || r.bytes <= 0) p.push('arquivo vazio');
+    if (typeof r.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(r.sha256)) p.push('sha256 inválido');
+    const img = (Array.isArray(r.streams) ? r.streams : []).find(s => s?.tipo === 'video');
+    if (!img || !CODECS_IMAGEM.has(String(img.codec)) || !((img.largura ?? 0) > 0 && (img.altura ?? 0) > 0)) p.push('imagem sem codec ou dimensões válidos');
+    return p;
+  }
   if (typeof r.nome !== 'string' || !NOME_ARQUIVO.test(r.nome)) p.push('nome de arquivo inválido');
   if (typeof r.caminho !== 'string' || !r.caminho || r.caminho.length > 500) p.push('caminho ausente');
   if (!Number.isSafeInteger(r.bytes) || r.bytes <= 0) p.push('arquivo vazio');
@@ -49,7 +61,7 @@ export function problemasDoRelatorio(r: RelatorioArquivo, entradas: Record<strin
   const audios = streams.filter(s => s?.tipo === 'audio');
   if (!videos.length) p.push('sem stream de vídeo');
   else if (!videos.some(s => CODECS_VIDEO.has(String(s.codec)) && (s.largura ?? 0) > 0 && (s.altura ?? 0) > 0)) p.push('codec ou dimensões de vídeo não aceitos');
-  if (!audios.length) p.push('sem stream de áudio');
+  if (!audios.length) { if (entradas.sem_audio !== true) p.push('sem stream de áudio'); } // amostra animada de motion é muda por natureza
   else {
     if (!audios.some(s => CODECS_AUDIO.has(String(s.codec)))) p.push('codec de áudio não aceito');
     const dur = audios[0]?.duracao_s;

@@ -33,6 +33,14 @@ function garantirToken(pasta: string, env: NodeJS.ProcessEnv): string {
 
 const numero = (v: string | undefined) => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined);
 
+export function validarCaminhoSamPc(nome: string, valor: string): string {
+  const v = valor.trim().replaceAll('/', '\\').replace(/[\\]+$/, '');
+  // Paths go to Windows OpenSSH's command parser; spaces are quoted, shell syntax is rejected.
+  const partes = v.slice(3).split('\\');
+  if (!/^[A-Za-z]:\\/.test(v) || partes.some(p => !p || p === '.' || p === '..' || /[. ]$/.test(p) || /[\x00-\x1f<>:"|?*$%&'`()^!;#]/.test(p))) throw new Error(`${nome} deve ser caminho Windows absoluto sem aspas ou metacaracteres de shell.`);
+  return v;
+}
+
 /**
  * RENDER_EXECUTOR: "desligado" (padrão: a fila existe, mas ninguém liga executor), "ssh" (SamPC por SSH a partir do Samnote)
  * ou "local" (processo local; testes e emergência). O Dashboard continua só em loopback nos três modos.
@@ -61,18 +69,20 @@ export function criarRender(db: DatabaseSync, porta: number, pasta: string, env:
   if (modo === 'ssh') {
     const base = env.RENDER_SAMPC_BASE ?? '';
     const alvo = (env.RENDER_SSH_ALVO ?? '').trim();
-    if (!/^[A-Za-z0-9._-]+$/.test(alvo)) throw new Error('RENDER_EXECUTOR=ssh exige RENDER_SSH_ALVO: o alias do SamPC no ~/.ssh/config. Veja .env.example.');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(alvo)) throw new Error('RENDER_EXECUTOR=ssh exige RENDER_SSH_ALVO: o alias do SamPC no ~/.ssh/config. Veja .env.example.');
     if (!base.trim()) throw new Error('RENDER_EXECUTOR=ssh exige RENDER_SAMPC_BASE: a pasta de trabalho do MORPH no SamPC (caminho absoluto no SamPC, sem barra final). Veja .env.example.');
+    const baseSeguro = validarCaminhoSamPc('RENDER_SAMPC_BASE', base);
+    const motorRaiz = validarCaminhoSamPc('RENDER_SAMPC_MOTOR', env.RENDER_SAMPC_MOTOR || `${baseSeguro}\\ctr_motor\\motor-morph`);
     lancador = lancadorSsh({
       alvo, tunelPorta: numero(env.RENDER_TUNEL_PORTA) ?? 47411,
-      pastaExecutor: env.RENDER_SAMPC_EXECUTOR || `${base}\\render-farm\\executor`,
+      pastaExecutor: validarCaminhoSamPc('RENDER_SAMPC_EXECUTOR', env.RENDER_SAMPC_EXECUTOR || `${baseSeguro}\\render-farm\\executor`),
       motor: {
-        python: env.RENDER_SAMPC_PYTHON || `${base}\\baseline\\venv_main\\Scripts\\python.exe`,
-        cwd: env.RENDER_SAMPC_MOTOR || `${base}\\ctr_motor`,
-        dados: env.RENDER_SAMPC_DADOS || `${base}\\render-farm\\dados`,
-        script: env.RENDER_SAMPC_SCRIPT || `${base}\\ctr_motor\\iniciar-motor.py`,
+        python: validarCaminhoSamPc('RENDER_SAMPC_PYTHON', env.RENDER_SAMPC_PYTHON || `${baseSeguro}\\baseline\\venv_main\\Scripts\\python.exe`),
+        cwd: motorRaiz,
+        dados: validarCaminhoSamPc('RENDER_SAMPC_DADOS', env.RENDER_SAMPC_DADOS || `${baseSeguro}\\render-farm\\dados`),
+        script: validarCaminhoSamPc('RENDER_SAMPC_SCRIPT', env.RENDER_SAMPC_SCRIPT || `${baseSeguro}\\ctr_motor\\iniciar-motor.py`),
       },
-      saida: env.RENDER_SAMPC_SAIDA || `${base}\\render-farm\\saida`,
+      saida: validarCaminhoSamPc('RENDER_SAMPC_SAIDA', env.RENDER_SAMPC_SAIDA || `${baseSeguro}\\render-farm\\saida`),
     });
   } else if (modo === 'local') {
     const comando = JSON.parse(env.RENDER_COMANDO ?? '[]') as string[];

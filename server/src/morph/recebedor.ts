@@ -26,10 +26,20 @@ export class TransferidorSsh implements Transferidor {
       const filho = spawn('scp', ['-s', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=15', `${this.alvo}:${origem.replaceAll('\\', '/')}`, join('.', destino.split(/[\\/]/).at(-1)!)],
         { cwd: dirname(destino), stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let erro = '';
+      let expirou = false;
+      let settled = false;
+      let prazoForcado: NodeJS.Timeout | undefined;
+      const prazo = setTimeout(() => { expirou = true; filho.kill(); prazoForcado = setTimeout(() => filho.kill('SIGKILL'), 2000); }, this.timeoutMs);
+      const limpar = () => { clearTimeout(prazo); if (prazoForcado) clearTimeout(prazoForcado); settled = true; };
       filho.stderr.on('data', d => { erro = (erro + d).slice(-400); });
-      const prazo = setTimeout(() => filho.kill(), this.timeoutMs);
-      filho.once('error', e => { clearTimeout(prazo); reject(e); });
-      filho.once('exit', codigo => { clearTimeout(prazo); codigo === 0 ? resolve() : reject(new Error(`scp falhou (${codigo}): ${erro.trim().split(/\r?\n/).at(-1) ?? ''}`)); });
+      filho.once('error', e => { if (!settled) { limpar(); reject(e); } });
+      filho.once('close', codigo => {
+        if (settled) return;
+        limpar();
+        if (expirou) reject(new Error(`scp excedeu o prazo de ${this.timeoutMs} ms e foi encerrado.`));
+        else if (codigo === 0) resolve();
+        else reject(new Error(`scp falhou (${codigo}): ${erro.trim().split(/\r?\n/).at(-1) ?? ''}`));
+      });
     });
   }
 }

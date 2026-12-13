@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { renameSync, writeFileSync } from 'node:fs';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
@@ -61,7 +61,13 @@ export class Backend {
     this.relogioMs += ms;
     const tmp = `${this.relogioArquivo}.tmp`;
     writeFileSync(tmp, String(this.relogioMs));
-    renameSync(tmp, this.relogioArquivo);
+    try { renameSync(tmp, this.relogioArquivo); }
+    catch (e) {
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      // Windows readers may deny replacement; the injected clock keeps its previous value on partial reads.
+      writeFileSync(this.relogioArquivo, String(this.relogioMs));
+      rmSync(tmp, { force: true });
+    }
   }
 
   async iniciar(): Promise<void> {

@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react';
 import { AvisoFonte } from '../componentes/AvisoFonte';
 import { CartaoTarefa } from '../componentes/CartaoTarefa';
+import { LeitorRoteiroMorph } from '../componentes/LeitorRoteiroMorph';
 import { usePainel } from '../dados/painel';
 import type { LeituraBrain } from '../dados/contrato';
 import { caminhos, type Rota } from '../lib/rota';
 import { useAgora } from '../lib/useAgora';
+import type { QaRoteiro } from '../../../shared/morph-roteiro';
 import '../estilos/areas.css';
 
 function FonteArea({ leitura }: { leitura?: LeituraBrain<unknown> }) {
@@ -37,6 +40,70 @@ function Demandas({ area, projetoId }: { area: 'canais' | 'lowticket'; projetoId
 
 function Voltar({ area, nome }: { area: Rota; nome: string }) {
   return <a className="area-voltar" href={caminhos[area]}>← {nome}</a>;
+}
+
+interface EpisodioRoteiro { episodio: string; titulo: string }
+interface CanalMorph { id: string; nome: string }
+
+function normalizarCanal(valor: string) {
+  return valor.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\d+-/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function FerramentasRoteiro({ canalId, canalNome }: { canalId: string; canalNome: string }) {
+  const [episodios, setEpisodios] = useState<EpisodioRoteiro[]>([]);
+  const [canalIdMorph, setCanalIdMorph] = useState(canalId);
+  const [roteiroAberto, setRoteiroAberto] = useState<string | null>(null);
+  const [qa, setQa] = useState<Record<string, QaRoteiro>>({});
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetch('/api/morph/arquivos/canais', { signal: abort.signal }).then(async r => {
+      if (!r.ok) throw new Error();
+      const dados = await r.json() as { canais?: CanalMorph[] };
+      const alvoId = normalizarCanal(canalId);
+      const alvoNome = normalizarCanal(canalNome);
+      const canal = (dados.canais ?? []).find(c => normalizarCanal(c.id) === alvoId || normalizarCanal(c.nome) === alvoNome);
+      if (!canal) return { episodios: [] as EpisodioRoteiro[], canalId: null as string | null };
+      const resposta = await fetch(`/api/morph/arquivos/canais/${encodeURIComponent(canal.id)}/episodios`, { signal: abort.signal });
+      if (!resposta.ok) throw new Error();
+      return { ...(await resposta.json() as { episodios?: EpisodioRoteiro[] }), canalId: canal.id };
+    }).then(dados => {
+      if (!abort.signal.aborted) { if (dados.canalId) setCanalIdMorph(dados.canalId); setEpisodios(dados.episodios ?? []); setCarregando(false); }
+    })
+      .catch(() => { if (!abort.signal.aborted) { setErro('Não foi possível consultar os episódios MORPH deste canal.'); setCarregando(false); } });
+    return () => abort.abort();
+  }, [canalId, canalNome]);
+
+  async function rodarQa(episodio: string) {
+    setOcupado(episodio); setErro('');
+    try {
+      const resposta = await fetch(`/api/morph/roteiros/${encodeURIComponent(canalIdMorph)}/${encodeURIComponent(episodio)}/qa`, { method: 'POST' });
+      if (!resposta.ok) throw new Error();
+      const resultado = await resposta.json() as QaRoteiro;
+      setQa(atual => ({ ...atual, [episodio]: resultado }));
+    } catch { setErro(`Não foi possível avaliar o roteiro de ${episodio}.`); }
+    finally { setOcupado(null); }
+  }
+
+  // O identificador MORPH pode diferir do prefixo numérico usado pelo catálogo TARS.
+  return <section className="area-bloco" aria-label="Roteiros e QA MORPH">
+    <h2>Roteiros MORPH</h2>
+    {erro && <p role="status">{erro}</p>}
+    {carregando && <p role="status">Consultando episódios MORPH…</p>}
+    {!carregando && !erro && !episodios.length && <p>Não há canal MORPH correspondente ou episódios disponíveis.</p>}
+    {episodios.length > 0 && <div className="area-grade">{episodios.map(ep => <article className="area-item" key={ep.episodio}>
+      <h3>{ep.titulo || ep.episodio}</h3><p>{ep.episodio}</p>
+      <button className="botao botao-secundario" type="button" onClick={() => setRoteiroAberto(ep.episodio)}>Abrir roteiro</button>{' '}
+      <button className="botao botao-secundario" type="button" disabled={ocupado === ep.episodio} onClick={() => void rodarQa(ep.episodio)}>
+        {ocupado === ep.episodio ? 'Avaliando…' : 'Rodar QA'}
+      </button>
+      {qa[ep.episodio] && <p role="status">QA {qa[ep.episodio]!.veredito} · nota {qa[ep.episodio]!.nota}/100 · sinal informativo; não aprova o portão.</p>}
+    </article>)}</div>}
+    {roteiroAberto && <LeitorRoteiroMorph canal={canalIdMorph} episodio={roteiroAberto} fechar={() => setRoteiroAberto(null)} />}
+  </section>;
 }
 
 export function CanaisResumo({ id }: { id: string }) {
@@ -99,6 +166,7 @@ export function CanaisResumo({ id }: { id: string }) {
           <small><code>{etapa.skill}</code> · {etapa.disponivel ? 'skill encontrada no workspace do canal' : 'skill indisponível'}</small>
         </li>)}</ol>
       </section>
+      <FerramentasRoteiro canalId={canal.id} canalNome={canal.nome} />
       <section className="area-bloco">
         <h2>Métricas</h2>
         <p>Série de views e inscritos indisponível. Vendas vinculadas dependem de dados do checkout e de uma regra de atribuição.</p>

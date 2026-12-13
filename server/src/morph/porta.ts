@@ -22,6 +22,13 @@ export interface PortaMotor {
   historicoLinha(id: string, acao: 'desfazer' | 'refazer'): Promise<unknown>;
   regenerarCenaLinha(id: string, cena: number): Promise<unknown>;
   regenerarBlocoLinha(id: string, bloco: number, desde: string): Promise<unknown>;
+  /**
+   * Prévia animada do estilo de motion, renderizada pelo motor local (sem IA e sem custo). Devolve o caminho da prévia no
+   * servidor do motor (`/previa/<arquivo>.mp4`), pronto para `baixarPrevia`.
+   */
+  previaDoEstilo(estilo: string): Promise<{ caminho: string }>;
+  /** Baixa a prévia (caminho devolvido por `previaDoEstilo`) para um arquivo novo; recusa sobrescrever. */
+  baixarPrevia(caminho: string, destino: string): Promise<void>;
 }
 
 export class MotorIndisponivel extends Error {
