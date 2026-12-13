@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<script>window.MOTOR MORPH = Object.assign(window.MOTOR MORPH || {}, { dur: 0.6, alpha: true }); document.documentElement.classList.add("alpha");</script>
+<script>window.MOTOR_MORPH = Object.assign(window.MOTOR_MORPH || {}, { dur: 0.6, alpha: true }); document.documentElement.classList.add("alpha");</script>
 <style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent}</style>
 </head><body>
 <script type="module">
 // Transição (0,6 s): as CORTINAS do Vignelli. A cortina preta entra da esquerda (power2.inOut) e cobre a tela no meio; uma coluna
 // vermelha de 1/6 da largura despenca por cima dela e some para baixo; a cortina sai pela direita, mostrando o plano novo. A tela só
 // fica toda coberta por um instante (o corte acontece aí). Técnica: heygen-com/hyperframes · registry/examples/vignelli.
-const P = window.MOTOR MORPH, W = P.largura || 1920, H = P.altura || 1080, DUR = .6;
+const P = window.MOTOR_MORPH, W = P.largura || 1920, H = P.altura || 1080, DUR = .6;
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh'; document.body.appendChild(cv);
 const g = cv.getContext('2d');
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), eio = x => { x = clamp(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };

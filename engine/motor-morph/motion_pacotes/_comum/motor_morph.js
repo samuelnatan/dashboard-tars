@@ -1,7 +1,7 @@
 // Ajudante comum das cenas dos pacotes de motion (docs/MOTION-PACOTES.md). Opcional: a cena pode fazer tudo sozinha.
 // Uso: <script src="/_comum/motor_morph.js"></script> depois do gsap.
 (function () {
-  const P = window.MOTOR MORPH || {};
+  const P = window.MOTOR_MORPH || {};
   const PX = {
     campos: P.campos || {},
     W: P.largura || 1920,

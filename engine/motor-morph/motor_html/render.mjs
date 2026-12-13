@@ -14,6 +14,28 @@ import { instalar as instalarRotulos } from "./rotulos.mjs";
 import { servidor } from "./servidor.mjs";
 import { criarPerfil, apagarNoFim } from "./perfil.mjs";
 
+// diag-erro:inicio
+// Diagnóstico de erro (OCE-64): o Puppeteer devolve só "Waiting failed" e deixa o motivo real em error.cause. A linha
+// {falhou, erro} segue string; ganha no fim a cadeia de causas (até 3 níveis, 300 caracteres no total), sempre redigida.
+const redigir = t => String(t)
+  .replace(/\b(bearer|basic)\s+[^\s"',;}]+/gi, "$1 [redigido]")
+  .replace(/\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key)\s*(["']?)\s*[:=]\s*(["'])(?:\\.|(?!\3).)*\3/gi, '$1$2: "[redigido]"')
+  .replace(/\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key)\s*[:=]\s*[^\r\n,}]+/gi, "$1: [redigido]")
+  .replace(/\b(token|access[_-]?token|api[_-]?key|key|secret|password|passwd|senha|sig|signature)(["']?)\s*[:=]\s*(["'])(?:\\.|(?!\3).)*\3/gi, '$1$2: "[redigido]"')
+  .replace(/\b(token|access[_-]?token|api[_-]?key|key|secret|password|passwd|senha|sig|signature)=[^&\s"',;}]+/gi, "$1=[redigido]")
+  .replace(/\b(?:sk|pk|ghp|gho|ghs|github_pat|xox[abp]|AIza)[-_A-Za-z0-9]{12,}/g, "[redigido]")
+  .replace(/\/\/[^\/\s:@]+:[^@\s\/]+@/g, "//[redigido]@")
+  .replace(/(Users[\\/])[^\\/\s]+/gi, "$1[usuario]")
+  .replace(/(\/home\/)[^\/\s]+/g, "$1[usuario]");
+const textoDe = x => redigir(x instanceof Error ? x.message : typeof x === "string" ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })());
+const descreverErro = e => {
+  const principal = textoDe(e?.message || e).slice(0, 400);
+  const causas = [];
+  const vistos = new Set();
+  for (let c = e?.cause; c != null && causas.length < 3 && !vistos.has(c); c = c?.cause) { vistos.add(c); causas.push(textoDe(c?.message || c)); }
+  return causas.length ? `${principal} | causa: ${causas.join(" <- ").slice(0, 300)}` : principal;
+};
+// diag-erro:fim
 const job = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const FPS = job.fps || 30;
 // relógio próprio (render/renderAt): o modelo lê a duração injetada como a de projeto dele, e a cena mais curta que ela
@@ -68,7 +90,7 @@ function codificador(destino, w, h) {
   let erro = "";
   p.stderr.on("data", d => { erro += d; });
   return { escrever: b => new Promise(ok => (p.stdin.write(b) ? ok() : p.stdin.once("drain", ok))),
-           fechar: () => new Promise((ok, falha) => { p.on("close", c => (c === 0 ? ok() : falha(new Error(CODIFICADOR[1] + " falhou: " + erro.slice(-400))))); p.stdin.end(); }) };
+           fechar: () => new Promise((ok, falha) => { p.on("close", c => (c === 0 ? ok() : falha(new Error(CODIFICADOR[1] + " falhou: " + redigir(erro).slice(-400))))); p.stdin.end(); }) };
 }
 
 // troca os textos de demonstração pelos do roteiro, do maior para o menor, sem estourar o layout
@@ -459,7 +481,7 @@ const pagina = await navegador.newPage();
 // vídeo em outro idioma: os textos fixos das cenas (escritos em português no HTML) saem no idioma do roteiro
 if (job.rotulos && Object.keys(job.rotulos).length) await pagina.evaluateOnNewDocument(instalarRotulos, job.rotulos);
 await pagina.exposeFunction("__motorMorphBloco", b64 => { fs.writeSync(blocoFd, Buffer.from(b64, "base64")); });
-pagina.on("pageerror", e => console.error("erro na cena:", String(e.message).slice(0, 300)));
+pagina.on("pageerror", e => console.error("erro na cena:", descreverErro(e).slice(0, 300)));
 let falhas = 0;
 for (const c of job.cenas) {
  try {
@@ -468,7 +490,7 @@ for (const c of job.cenas) {
   // dados do MOTOR MORPH (textos do roteiro, paleta, duração, formato) chegam antes de qualquer script da cena
   const durDado = c.acelerar === false ? c.quadros / FPS : Math.max(c.quadros / FPS, relogioProprio(c.html) ? DUR_PROJETO : 0);
   const dados = { ...(c.dados || {}), largura: w, altura: h, dur: durDado, fps: FPS, alpha: !!(c.alpha || (c.dados && c.dados.alpha)) };
-  const injecao = await pagina.evaluateOnNewDocument(`window.MOTOR MORPH = ${JSON.stringify(dados)};`);
+  const injecao = await pagina.evaluateOnNewDocument(`window.MOTOR_MORPH = ${JSON.stringify(dados)};`);
   if (c.conferir) await pagina.evaluateOnNewDocument(() => {  // validador: anota o tamanho real do texto desenhado em canvas 2D
     window.__motorMorphCanvas = [];
     for (const nome of ["fillText", "strokeText"]) {
@@ -713,8 +735,8 @@ for (const c of job.cenas) {
     } catch (e) {  // não conferiu ou falhou no meio: a cena volta inteira para o caminho de sempre (foto por quadro)
       fs.closeSync(blocoFd); blocoFd = null; fs.rmSync(bruto, { force: true });
       if (!String(e.message || e).includes("NAO_CONFERE")) {
-        console.error(`modo rápido falhou na cena ${path.basename(c.destino)}: ${String(e.message || e).slice(0, 200)}`);
-        motivoLento = `o modo rápido falhou neste Chrome (${versaoChrome}): ${String(e.message || e).slice(0, 160)}`;
+        console.error(`modo rápido falhou na cena ${redigir(path.basename(c.destino))}: ${descreverErro(e).slice(0, 200)}`);
+        motivoLento = `o modo rápido falhou neste Chrome (${redigir(versaoChrome)}): ${descreverErro(e).slice(0, 160)}`;
         // a pintura HTML no canvas é que quebrou (API do Chrome mudou): nenhuma cena deste Chrome tenta de novo
         if (/drawElementImage|drawable|não pintou/i.test(String(e.message || e))) anotar(chaveChrome, false);
         await pagina.evaluate(() => { if (document.getElementById("__motorMorphCv") && window.__motorMorphDesembrulhar) window.__motorMorphDesembrulhar(); }).catch(() => {});
@@ -728,7 +750,7 @@ for (const c of job.cenas) {
     const r = spawnSync(job.ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-f", "h264", "-r", String(FPS), "-i", bruto, "-c", "copy",
       "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0", "-r", String(FPS), saida]);
     fs.unlinkSync(bruto);
-    if (r.status !== 0) throw new Error("embalar MP4 falhou: " + String(r.stderr).slice(-300));
+    if (r.status !== 0) throw new Error("embalar MP4 falhou: " + redigir(r.stderr).slice(-300));
   }
   for (let q = 0; q < (rapido ? 0 : n); q++) {
     const t = Math.min(info.dur - 0.001, t0 + (q / FPS) * escala);
@@ -740,7 +762,7 @@ for (const c of job.cenas) {
   console.log(JSON.stringify({ ok: c.destino, quadros: n, rapido, motivo_lento: rapido ? null : motivoLento, conferencia: difRapido, relogio, dur_template: info.dur, textos_trocados: info.textos, fora_da_tela: fora, texto_pequeno: pequenos, reserva }));
  } catch (e) {  // uma cena com defeito não derruba o lote: registra e segue (a produção confere cada arquivo depois)
   falhas++;
-  console.log(JSON.stringify({ falhou: c.destino, erro: String(e.message || e).slice(0, 400) }));
+  console.log(JSON.stringify({ falhou: c.destino, erro: descreverErro(e) }));
  }
 }
 await navegador.close();

@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<script>window.MOTOR MORPH = Object.assign(window.MOTOR MORPH || {}, { dur: 0.5, alpha: true }); document.documentElement.classList.add("alpha");</script>
+<script>window.MOTOR_MORPH = Object.assign(window.MOTOR_MORPH || {}, { dur: 0.5, alpha: true }); document.documentElement.classList.add("alpha");</script>
 <style>html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent}</style>
 </head><body>
 <script type="module">
 // Moldura da edição (laço de 0,5 s, parada): tela cheia de Vignelli. Dois blocos chapados encostados na borda, como no original:
 // um fio vermelho de 10 px no topo e uma barra preta embaixo com o módulo vermelho de uma coluna (de 6) no canto esquerdo.
 // O meio fica vazio. Técnica: heygen-com/hyperframes · registry/examples/vignelli.
-const P = window.MOTOR MORPH, W = P.largura || 1920, H = P.altura || 1080, S = Math.min(W, H) / 1080;
+const P = window.MOTOR_MORPH, W = P.largura || 1920, H = P.altura || 1080, S = Math.min(W, H) / 1080;
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh'; document.body.appendChild(cv);
 const g = cv.getContext('2d');
 window.DUR = 0.5;

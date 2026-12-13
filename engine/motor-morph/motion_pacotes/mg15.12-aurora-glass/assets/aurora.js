@@ -38,7 +38,7 @@ const ORIG = ['#040312', '#3320A8', '#7050FF', '#FFFFFF', '#34CFF0', '#B653F0'];
 const COR = (PX.cores(ORIG) || ORIG);
 // fundo1 = base índigo, fundo2 = índigo das manchas, acento = violeta, texto, extra1 = ciano, extra2 = magenta
 const PAL = { base: COR[0], indigo: COR[1], violet: COR[2], texto: COR[3], cyan: COR[4], magenta: COR[5], blue: '#2F46F2', peri: '#8C8CFF' };
-if (PX.campos && window.MOTOR MORPH && window.MOTOR_MORPH.cores) { PAL.blue = COR[2]; PAL.peri = COR[4]; }
+if (PX.campos && window.MOTOR_MORPH && window.MOTOR_MORPH.cores) { PAL.blue = COR[2]; PAL.peri = COR[4]; }
 export const CORES = PAL;
 
 // manchas da aurora: caminhos de Bézier fechados (20–40 s por volta; a cena vê um trecho), em fração da tela
