@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import type { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
+import { fileURLToPath } from 'node:url';
+import { Arquivos } from '../src/morph/arquivos.js';
+import { BibliotecaCriativa } from '../src/morph/biblioteca/biblioteca.js';
+import { BrainArquivos, type PortaBrain } from '../src/morph/brain-port.js';
+import { Execucao } from '../src/morph/execucao.js';
+import { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
+import { StudioLab } from '../src/morph/lab.js';
+import { tratarLab } from '../src/morph/lab-rotas.js';
+import { Memoria } from '../src/morph/memoria.js';
 
 type Resp = { status: number; corpo: any };
 const PORTA = '4439';
@@ -43,7 +52,7 @@ test('Studio Lab (OCE-65): versões imutáveis, reprodução por hash, feedback 
   process.env.MORPH_CONEXOES = 'fake';
   process.env.MORPH_APROVADORES = 'aprovador-a, aprovador-b';
 
-  const { server, portaExecucao, biblioteca } = await import('../src/main.js');
+  const { server, portaExecucao, biblioteca, lab } = await import('../src/main.js');
   const fake = portaExecucao as ExecucaoFalsa;
   await new Promise<void>(resolve => server.listen(0, 'localhost', resolve));
   t.after(async () => {
@@ -332,7 +341,265 @@ test('Studio Lab (OCE-65): versões imutáveis, reprodução por hash, feedback 
   assert.equal(resumoExp.corpo.versoes.length, 2);
   assert.equal(resumoExp.corpo.promocoes.length, 1);
 
-  // 7. Prova final: nenhum arquivo nem registro de canal, DNA, produção, revisão, memória de canal ou Review Center mudou.
+  // 7. Recuperação no servidor principal com canal testemunha: interrupção após gravar vN.json e antes do índice SQLite.
+  const exp2 = await pedir('POST', `${L}/experimentos`, {
+    titulo: 'Recuperação de versão órfã sem tocar em canal', categoria: 'motion', estilo: 'code2mp4.brutalist',
+  }, 'aprovador-a');
+  assert.equal(exp2.status, 201);
+  assert.equal(exp2.corpo.id, 'lab-0002');
+  const v2Base = await pedir('POST', `${L}/experimentos/lab-0002/versoes`, {
+    autor: 'operador-lab', entradas: ['estilo:code2mp4.brutalist'], parametros: { fps: 30 }, instrucao: 'Base inicial v1.',
+  });
+  assert.equal(v2Base.status, 201);
+
+  const brainOriginal = (lab as unknown as { brain: PortaBrain }).brain;
+  let falharAposEscrita = true;
+  (lab as unknown as { brain: PortaBrain }).brain = {
+    lerJson: rel => brainOriginal.lerJson(rel),
+    listarPastas: rel => brainOriginal.listarPastas(rel),
+    escreverJson: async (rel, valor, opcoes) => {
+      await brainOriginal.escreverJson(rel, valor, opcoes);
+      if (falharAposEscrita && rel.endsWith('/versoes/v2.json')) {
+        falharAposEscrita = false;
+        throw new Error('interrupção simulada após gravar v2.json e antes do índice');
+      }
+    },
+  };
+  try {
+    const corpoRetry = {
+      autor: 'operador-lab', entradas: ['estilo:code2mp4.brutalist'],
+      parametros: { fps: 60, engine: 'gsap' }, instrucao: 'Versão 2 interrompida após escrita no TARS-BRAIN.',
+    };
+    const interrompida = await pedir('POST', `${L}/experimentos/lab-0002/versoes`, corpoRetry);
+    assert.equal(interrompida.status, 500);
+    const arqOrfao = join(brain, '04-memoria', 'morph', 'lab', 'experimentos', 'lab-0002', 'versoes', 'v2.json');
+    const bytesOrfao = await readFile(arqOrfao, 'utf8');
+    const jsonOrfao = JSON.parse(bytesOrfao);
+    assert.equal(jsonOrfao.n, 2);
+
+    const recuperadaRetry = await pedir('POST', `${L}/experimentos/lab-0002/versoes`, corpoRetry);
+    assert.equal(recuperadaRetry.status, 201, JSON.stringify(recuperadaRetry.corpo));
+    assert.deepEqual([recuperadaRetry.corpo.n, recuperadaRetry.corpo.deN, recuperadaRetry.corpo.hash], [2, 1, jsonOrfao.hash]);
+    assert.equal(await readFile(arqOrfao, 'utf8'), bytesOrfao, 'v2.json não foi sobrescrito nem duplicado');
+
+    const v3Seguinte = await pedir('POST', `${L}/experimentos/lab-0002/versoes`, {
+      autor: 'operador-lab', entradas: ['estilo:code2mp4.brutalist'], parametros: { fps: 60, duracaoSeg: 5 }, instrucao: 'Versão 3 após recuperação.',
+    });
+    assert.equal(v3Seguinte.status, 201);
+    assert.deepEqual([v3Seguinte.corpo.n, v3Seguinte.corpo.deN], [3, 2]);
+    assert.deepEqual((await pedir('GET', `${L}/experimentos/lab-0002`)).corpo.versoes.map((v: { n: number }) => v.n), [1, 2, 3]);
+  } finally {
+    (lab as unknown as { brain: PortaBrain }).brain = brainOriginal;
+  }
+
+  // 8. Prova final: nenhum arquivo nem registro de canal, DNA, produção, revisão, memória de canal ou Review Center mudou.
   const depoisDoLab = await estadoCanal();
   assert.deepEqual(depoisDoLab, antesDoLab);
+});
+
+test('Studio Lab (OCE-65): reconciliação determinística após interrupção entre vN.json e morph_lab_versoes (reinício, retry sem duplicata, próxima versão distinta sem perda, órfão inválido preservado e concorrência)', async t => {
+  const brain = await mkdtemp(join(tmpdir(), 'painel-lab-rec-brain-'));
+  const dados = await mkdtemp(join(tmpdir(), 'painel-lab-rec-dados-'));
+  const arqBanco = join(dados, 'lab-rec.sqlite');
+  const raizMotor = resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph');
+
+  let interromperSe: ((rel: string) => boolean) | null = null;
+  const montarSessao = async () => {
+    const db = new DatabaseSync(arqBanco);
+    const brainReal = new BrainArquivos(() => brain);
+    const brainInterceptado: PortaBrain = {
+      lerJson: rel => brainReal.lerJson(rel),
+      listarPastas: rel => brainReal.listarPastas(rel),
+      escreverJson: async (rel, valor, opcoes) => {
+        await brainReal.escreverJson(rel, valor, opcoes);
+        if (interromperSe?.(rel)) {
+          interromperSe = null;
+          throw new Error(`queda determinística após gravar ${rel} e antes de morph_lab_versoes`);
+        }
+      },
+    };
+    const arquivos = new Arquivos(() => brain);
+    const fake = new ExecucaoFalsa();
+    const execucao = new Execucao(db, fake);
+    const biblioteca = new BibliotecaCriativa(db, { raizMotor });
+    const memoria = new Memoria(brainReal, arquivos, db, { aprovadores: () => ['aprovador-a'] });
+    const studio = new StudioLab(db, brainInterceptado, execucao, biblioteca, memoria, {
+      aprovadores: () => ['aprovador-a'],
+      raiz: () => brain,
+    });
+    const srv = createServer(async (req, res) => {
+      const json = (status: number, d: unknown) => {
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(d));
+      };
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      try {
+        const login = typeof req.headers['x-identidade-teste'] === 'string' ? req.headers['x-identidade-teste'] : null;
+        if (await tratarLab(studio, req, url.pathname, url.searchParams, json, () => login)) return;
+        json(404, { erro: 'Rota inexistente.' });
+      } catch {
+        json(500, { erro: 'Falha interna.' });
+      }
+    });
+    await new Promise<void>(r => srv.listen(0, 'localhost', r));
+    const end = srv.address();
+    assert.ok(end && typeof end !== 'string');
+    const pedir = (metodo: 'GET' | 'POST', path: string, corpo?: unknown, identidade?: string) => new Promise<Resp>((res, rej) => {
+      const dado = corpo === undefined ? undefined : JSON.stringify(corpo);
+      const headers: Record<string, string | number> = {};
+      if (identidade) headers['x-identidade-teste'] = identidade;
+      if (dado !== undefined) Object.assign(headers, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(dado) });
+      const req = request({ host: 'localhost', port: end.port, path, method: metodo, headers }, r => {
+        let txt = '';
+        r.setEncoding('utf8');
+        r.on('data', p => { txt += p; });
+        r.on('end', () => res({ status: r.statusCode ?? 0, corpo: txt ? JSON.parse(txt) : null }));
+      });
+      req.on('error', rej);
+      if (dado !== undefined) req.write(dado);
+      req.end();
+    });
+    const fechar = async () => {
+      await new Promise<void>(r => srv.close(() => r()));
+      db.close();
+    };
+    return { db, pedir, fechar };
+  };
+
+  let sessao = await montarSessao();
+  t.after(async () => {
+    await sessao.fechar().catch(() => undefined);
+    for (const p of [brain, dados]) await rm(p, { recursive: true, force: true }).catch(() => undefined);
+  });
+
+  const L = '/api/morph/lab';
+  const exp = await sessao.pedir('POST', `${L}/experimentos`, {
+    autor: 'operador-lab', titulo: 'Experimento de recuperação determinística', categoria: 'estilo', estilo: 'code2mp4.brutalist',
+  });
+  assert.equal(exp.status, 201);
+  assert.equal(exp.corpo.id, 'lab-0001');
+  const pastaVersoes = join(brain, '04-memoria', 'morph', 'lab', 'experimentos', 'lab-0001', 'versoes');
+
+  // 1. Queda na primeira versão (v1, MAX(n) inicial nulo) + reinício completo do banco/servidor + retry idempotente.
+  const p1 = {
+    autor: 'operador-lab', entradas: ['estilo:code2mp4.brutalist'],
+    parametros: { fps: 30, engine: 'gsap' }, instrucao: 'Primeira versão interrompida antes do índice.',
+  };
+  interromperSe = rel => rel.endsWith('/versoes/v1.json');
+  assert.equal((await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, p1)).status, 500);
+  assert.equal(
+    (sessao.db.prepare('SELECT COUNT(*) AS c FROM morph_lab_versoes WHERE experimento = ?').get('lab-0001') as { c: number }).c,
+    0,
+    'morph_lab_versoes permaneceu sem v1 após a queda',
+  );
+  const bytesV1Antes = await readFile(join(pastaVersoes, 'v1.json'), 'utf8');
+  const v1Disco = JSON.parse(bytesV1Antes);
+
+  // Simula reinício do processo abrindo nova conexão SQLite e nova instância de StudioLab sobre o mesmo brain/banco.
+  await sessao.fechar();
+  sessao = await montarSessao();
+
+  const retryV1 = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, p1);
+  assert.equal(retryV1.status, 201, JSON.stringify(retryV1.corpo));
+  assert.deepEqual([retryV1.corpo.n, retryV1.corpo.deN, retryV1.corpo.hash, retryV1.corpo.criadoEm], [1, null, v1Disco.hash, v1Disco.criadoEm]);
+  assert.equal(await readFile(join(pastaVersoes, 'v1.json'), 'utf8'), bytesV1Antes, 'v1.json intacto, sem sobrescrita');
+
+  // Semântica anterior preservada para versões já indexadas: repetir o mesmo corpo sem queda cria nova versão (v2, deN=1).
+  const v2RepetidaIntencional = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, p1);
+  assert.equal(v2RepetidaIntencional.status, 201);
+  assert.deepEqual([v2RepetidaIntencional.corpo.n, v2RepetidaIntencional.corpo.deN], [2, 1]);
+
+  // 2. Queda em v3 seguida de leitura GET antes do retry: GET reconcilia v3, retry ainda reconhece v3 sem duplicar, e replay/promoção funcionam.
+  const p3 = {
+    autor: 'operador-lab', entradas: ['estilo:code2mp4.brutalist'],
+    parametros: { fps: 60, contraste: 'alto', engine: 'gsap' }, instrucao: 'Versão 3 reconciliada na leitura antes do retry.',
+  };
+  interromperSe = rel => rel.endsWith('/versoes/v3.json');
+  assert.equal((await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, p3)).status, 500);
+  const v3Disco = JSON.parse(await readFile(join(pastaVersoes, 'v3.json'), 'utf8'));
+
+  const resumoAposQueda = await sessao.pedir('GET', `${L}/experimentos/lab-0001`);
+  assert.equal(resumoAposQueda.status, 200);
+  assert.deepEqual(resumoAposQueda.corpo.versoes.map((v: { n: number }) => v.n), [1, 2, 3]);
+  const v3Lida = await sessao.pedir('GET', `${L}/experimentos/lab-0001/versoes/3`);
+  assert.equal(v3Lida.status, 200);
+  assert.equal(v3Lida.corpo.hash, v3Disco.hash);
+
+  const retryV3 = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, p3);
+  assert.equal(retryV3.status, 201);
+  assert.deepEqual([retryV3.corpo.n, retryV3.corpo.hash], [3, v3Disco.hash], 'retry após GET não gera duplicata v4');
+
+  const execOrig = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes/3/reproduzir`, { autor: 'operador-lab', hash: v3Disco.hash });
+  assert.equal(execOrig.status, 201);
+  assert.equal(execOrig.corpo.original, true);
+  assert.equal((await sessao.pedir('POST', `${L}/experimentos/lab-0001/execucoes/${execOrig.corpo.id}/saidas`, {
+    autor: 'executor-falso', nome: 'amostra.html', texto: '<div>v3 recuperada</div>',
+  })).status, 201);
+  const execReplay = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes/3/reproduzir`, { autor: 'operador-lab', hash: v3Disco.hash });
+  assert.equal(execReplay.status, 201);
+  const replaySaida = await sessao.pedir('POST', `${L}/experimentos/lab-0001/execucoes/${execReplay.corpo.id}/saidas`, {
+    autor: 'executor-falso', nome: 'amostra.html', texto: '<div>v3 recuperada</div>',
+  });
+  assert.equal(replaySaida.corpo.comparacao, 'igual');
+  assert.equal((await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes/3/feedback`, {
+    autor: 'operador-lab', hash: v3Disco.hash, texto: 'Versão recuperada reproduz sem divergência.',
+  })).status, 201);
+  const promoV3 = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes/3/promover`, {
+    confirmado: true, hash: v3Disco.hash, nota: 'Promoção de versão recuperada.',
+  }, 'aprovador-a');
+  assert.equal(promoV3.status, 201, JSON.stringify(promoV3.corpo));
+  assert.equal(promoV3.corpo.itemBiblioteca, 'estilo:lab-0001-v3');
+
+  // 3. Queda em v4 com payload A seguida diretamente de payload B distinto (sem retry de A): v4 é reconciliada sem perda e B vira v5.
+  interromperSe = rel => rel.endsWith('/versoes/v4.json');
+  assert.equal((await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, {
+    autor: 'operador-lab', parametros: { variante: 'A' }, instrucao: 'Variante A gravada antes da queda.',
+  })).status, 500);
+  const v4Disco = JSON.parse(await readFile(join(pastaVersoes, 'v4.json'), 'utf8'));
+
+  const v5Distinta = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, {
+    autor: 'operador-lab', parametros: { variante: 'B' }, instrucao: 'Variante B enviada logo depois.',
+  });
+  assert.equal(v5Distinta.status, 201);
+  assert.deepEqual([v5Distinta.corpo.n, v5Distinta.corpo.deN], [5, 4]);
+  const v4Recuperada = await sessao.pedir('GET', `${L}/experimentos/lab-0001/versoes/4`);
+  assert.equal(v4Recuperada.status, 200);
+  assert.deepEqual([v4Recuperada.corpo.hash, v4Recuperada.corpo.instrucao], [v4Disco.hash, 'Variante A gravada antes da queda.']);
+
+  // 4. Órfãos inválidos em disco (JSON truncado em v6.json e hash inválido/chave proibida em v7.json): nunca apagados nem sobrescritos, não entram no índice e não travam próximas versões.
+  const arqTruncado = join(pastaVersoes, 'v6.json');
+  const arqInvalido = join(pastaVersoes, 'v7.json');
+  const conteudoTruncado = '{"contract":"morph-lab","experimento":"lab-0001","n":6';
+  const conteudoInvalido = JSON.stringify({ ...v4Disco, n: 7, parametros: { canal_id: 'proibido' } }, null, 2);
+  await writeFile(arqTruncado, conteudoTruncado);
+  await writeFile(arqInvalido, conteudoInvalido);
+
+  assert.deepEqual((await sessao.pedir('GET', `${L}/experimentos/lab-0001`)).corpo.versoes.map((v: { n: number }) => v.n), [1, 2, 3, 4, 5]);
+  assert.equal((await sessao.pedir('GET', `${L}/experimentos/lab-0001/versoes/6`)).status, 404);
+  assert.equal((await sessao.pedir('GET', `${L}/experimentos/lab-0001/versoes/7`)).status, 404);
+
+  const v8AposOrfaosInvalidos = await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, {
+    autor: 'operador-lab', parametros: { variante: 'C' }, instrucao: 'Segue livre em v8 sem apagar nem sobrescrever v6/v7.',
+  });
+  assert.equal(v8AposOrfaosInvalidos.status, 201, JSON.stringify(v8AposOrfaosInvalidos.corpo));
+  assert.deepEqual([v8AposOrfaosInvalidos.corpo.n, v8AposOrfaosInvalidos.corpo.deN], [8, 5]);
+  assert.equal(await readFile(arqTruncado, 'utf8'), conteudoTruncado, 'órfão truncado não foi apagado nem sobrescrito');
+  assert.equal(await readFile(arqInvalido, 'utf8'), conteudoInvalido, 'órfão inválido não foi apagado nem sobrescrito');
+
+  // 5. Concorrência após queda em v9: chamadas simultâneas reconciliam v9 e gravam as próximas versões em ordem sem perda nem conflito.
+  interromperSe = rel => rel.endsWith('/versoes/v9.json');
+  assert.equal((await sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, {
+    autor: 'operador-lab', parametros: { lote: 0 }, instrucao: 'Versão 9 interrompida antes de rajada concorrente.',
+  })).status, 500);
+  const concorrentes = await Promise.all([1, 2, 3, 4].map(i =>
+    sessao.pedir('POST', `${L}/experimentos/lab-0001/versoes`, {
+      autor: 'operador-lab', parametros: { lote: i }, instrucao: `Versão concorrente ${i}`,
+    }),
+  ));
+  assert.deepEqual(concorrentes.map(r => r.status), [201, 201, 201, 201]);
+  assert.deepEqual(concorrentes.map(r => r.corpo.n).sort((a, b) => a - b), [10, 11, 12, 13]);
+  assert.deepEqual(
+    (await sessao.pedir('GET', `${L}/experimentos/lab-0001`)).corpo.versoes.map((v: { n: number }) => v.n),
+    [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13],
+  );
 });

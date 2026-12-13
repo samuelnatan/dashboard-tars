@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   categoriasLab, contratoLab, versaoSchemaLab,
@@ -9,7 +9,7 @@ import type { EntradaBiblioteca, JsonValor, TipoBiblioteca } from '../../../shar
 import type { PedidoDeEtapa, StatusExecucao } from '../../../shared/morph-execucao.js';
 import { resolverSeguro } from './arquivos-seguranca.js';
 import { motivoDeExclusao } from './biblioteca/escopo.js';
-import type { PortaBrain } from './brain-port.js';
+import { BrainConflito, type PortaBrain } from './brain-port.js';
 import { canonico, sha256 } from './dna-compilador.js';
 import { instalarBlobExclusivo } from './revisoes.js';
 import type { Aprendizado, Evidencia, TipoAprendizado } from './memoria.js';
@@ -29,7 +29,9 @@ const RAIZ = '04-memoria/morph/lab';
 const ID = /^lab-\d{4,}$/;
 const ESTILO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
 const AUTOR = /^[\p{L}\p{N}][\p{L}\p{N} ._@-]{0,59}$/u;
+const LOGIN_AUTENTICADO = /^[a-z0-9][a-z0-9._@-]{1,63}$/i;
 const SHA = /^[a-f0-9]{64}$/;
+const CHAVES_VERSAO = new Set(['contract', 'schema_version', 'experimento', 'n', 'deN', 'parametros', 'entradas', 'instrucao', 'criadoPor', 'criadoEm', 'hash']);
 const NOME_SAIDA = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,79}$/u;
 const LIMITE_SAIDA = 40_000;
 /** Chaves que ligariam o experimento a um canal ou a uma produção: proibidas em qualquer lugar do corpo. */
@@ -80,6 +82,7 @@ export class StudioLab {
     db.exec(`
       CREATE TABLE IF NOT EXISTS morph_lab_experimentos (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, titulo TEXT NOT NULL, categoria TEXT NOT NULL, estilo TEXT NOT NULL, criado_por TEXT NOT NULL, criado_em TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS morph_lab_versoes (experimento TEXT NOT NULL, n INTEGER NOT NULL, hash TEXT NOT NULL, criado_por TEXT NOT NULL, criado_em TEXT NOT NULL, PRIMARY KEY (experimento, n));
+      CREATE TABLE IF NOT EXISTS morph_lab_versoes_recuperadas (experimento TEXT PRIMARY KEY, n INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS morph_lab_execucoes (id TEXT PRIMARY KEY, experimento TEXT NOT NULL, n INTEGER NOT NULL, versao_hash TEXT NOT NULL, execucao_id TEXT NOT NULL, original INTEGER NOT NULL, criado_por TEXT NOT NULL, criado_em TEXT NOT NULL);
       CREATE UNIQUE INDEX IF NOT EXISTS morph_lab_execucao_original ON morph_lab_execucoes (experimento, n) WHERE original = 1;
       CREATE TABLE IF NOT EXISTS morph_lab_saidas (execucao TEXT NOT NULL, nome TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, criado_por TEXT NOT NULL, criado_em TEXT NOT NULL, PRIMARY KEY (execucao, nome));
@@ -164,17 +167,101 @@ export class StudioLab {
 
   async obterExperimento(id: string) {
     const experimento = await this.experimento(id);
-    const versoes = this.db.prepare('SELECT n, hash, criado_por, criado_em FROM morph_lab_versoes WHERE experimento = ? ORDER BY n').all(id) as { n: number; hash: string; criado_por: string; criado_em: string }[];
-    const promocoes = this.db.prepare('SELECT * FROM morph_lab_promocoes WHERE experimento = ? ORDER BY n').all(id) as Record<string, unknown>[];
-    return {
-      experimento,
-      versoes: versoes.map(v => ({ n: v.n, hash: v.hash, criadoPor: v.criado_por, criadoEm: v.criado_em })),
-      promocoes: promocoes.map(p => this.promocaoDe(p)),
-    };
+    return this.serializar(`exp:${id}`, async () => {
+      await this.reconciliarVersoesTrancado(id);
+      const versoes = this.db.prepare('SELECT n, hash, criado_por, criado_em FROM morph_lab_versoes WHERE experimento = ? ORDER BY n').all(id) as { n: number; hash: string; criado_por: string; criado_em: string }[];
+      const promocoes = this.db.prepare('SELECT * FROM morph_lab_promocoes WHERE experimento = ? ORDER BY n').all(id) as Record<string, unknown>[];
+      return {
+        experimento,
+        versoes: versoes.map(v => ({ n: v.n, hash: v.hash, criadoPor: v.criado_por, criadoEm: v.criado_em })),
+        promocoes: promocoes.map(p => this.promocaoDe(p)),
+      };
+    });
   }
 
   // ---------- versões ----------
   private hashDaVersao(v: Omit<VersaoLab, 'hash'>): string { return sha256(canonico(v)); }
+
+  private versaoIntegraEmDisco(idExp: string, n: number, bruto: unknown): VersaoLab | null {
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+    const o = bruto as Record<string, unknown>;
+    const chaves = Object.keys(o);
+    if (chaves.length !== CHAVES_VERSAO.size || chaves.some(k => !CHAVES_VERSAO.has(k))) return null;
+    if (o.contract !== contratoLab || o.schema_version !== versaoSchemaLab || o.experimento !== idExp || o.n !== n) return null;
+    if (o.deN !== null && (typeof o.deN !== 'number' || !Number.isInteger(o.deN) || o.deN < 1 || o.deN >= n)) return null;
+    if (!o.parametros || typeof o.parametros !== 'object' || Array.isArray(o.parametros)) return null;
+    if (!Array.isArray(o.entradas) || o.entradas.length > 50 || o.entradas.some(e => {
+      if (!e || typeof e !== 'object' || Array.isArray(e)) return true;
+      const eo = e as Record<string, unknown>;
+      return Object.keys(eo).length !== 2 || typeof eo.id !== 'string' || !eo.id || typeof eo.versao !== 'string' || !eo.versao;
+    })) return null;
+    if (new Set((o.entradas as { id: string }[]).map(e => e.id)).size !== o.entradas.length) return null;
+    if (typeof o.instrucao !== 'string' || !o.instrucao.trim() || o.instrucao.length > 2000) return null;
+    if (typeof o.criadoPor !== 'string' || (!AUTOR.test(o.criadoPor) && !LOGIN_AUTENTICADO.test(o.criadoPor))) return null;
+    if (typeof o.criadoEm !== 'string' || !o.criadoEm || Number.isNaN(Date.parse(o.criadoEm))) return null;
+    if (typeof o.hash !== 'string' || !SHA.test(o.hash)) return null;
+    try { proibirCanalEFable({ parametros: o.parametros, instrucao: o.instrucao }); } catch { return null; }
+    if (motivoDeExclusao(o.instrucao, JSON.stringify(o.parametros))) return null;
+    const { hash, ...resto } = o as unknown as VersaoLab;
+    if (this.hashDaVersao(resto) !== hash) return null;
+    return o as unknown as VersaoLab;
+  }
+
+  /**
+   * Reconcilia arquivos `vN.json` íntegros no TARS-BRAIN que ficaram sem linha em `morph_lab_versoes` após interrupção entre a
+   * gravação do arquivo e a atualização do índice. Nunca sobrescreve versões, nunca altera hashes registrados e nunca apaga órfãos.
+   * Só chamar dentro de `serializar('exp:' + idExp, ...)`.
+   */
+  private async reconciliarVersoesTrancado(idExp: string): Promise<void> {
+    const exp = await this.brain.lerJson(this.arquivoExp(idExp)).catch(() => null) as ExperimentoLab | null;
+    if (!exp || exp.contract !== contratoLab || exp.id !== idExp) return;
+    const ultimaAntes = (this.db.prepare('SELECT MAX(n) AS n FROM morph_lab_versoes WHERE experimento = ?').get(idExp) as { n: number | null }).n ?? 0;
+    const candidatos = new Set<number>();
+    const raiz = this.opcoes.raiz();
+    if (raiz) {
+      try {
+        const dir = await resolverSeguro(raiz, `${RAIZ}/experimentos/${idExp}/versoes`);
+        for (const nome of await readdir(dir)) {
+          const m = /^v([1-9]\d*)\.json$/.exec(nome);
+          if (m) {
+            const n = Number(m[1]);
+            if (Number.isSafeInteger(n) && n > ultimaAntes) candidatos.add(n);
+          }
+        }
+      } catch { /* pasta de versões ainda não existe */ }
+    }
+    for (let n = ultimaAntes + 1; n <= ultimaAntes + 64; n++) {
+      if (candidatos.has(n)) continue;
+      let bruto: unknown = null;
+      try { bruto = await this.brain.lerJson(this.arquivoVersao(idExp, n)); } catch { bruto = null; }
+      if (bruto === null) break;
+      candidatos.add(n);
+    }
+    if (!candidatos.size) return;
+
+    let maiorRecuperada = 0;
+    for (const n of [...candidatos].sort((a, b) => a - b)) {
+      let bruto: unknown;
+      try { bruto = await this.brain.lerJson(this.arquivoVersao(idExp, n)); } catch { continue; }
+      const v = this.versaoIntegraEmDisco(idExp, n, bruto);
+      if (!v) continue;
+      if (v.deN !== null && !this.db.prepare('SELECT 1 FROM morph_lab_versoes WHERE experimento = ? AND n = ?').get(idExp, v.deN)) continue;
+      const info = this.db.prepare('INSERT OR IGNORE INTO morph_lab_versoes (experimento, n, hash, criado_por, criado_em) VALUES (?, ?, ?, ?, ?)')
+        .run(idExp, v.n, v.hash, v.criadoPor, v.criadoEm);
+      if (info.changes > 0 && v.n > maiorRecuperada) maiorRecuperada = v.n;
+    }
+    if (maiorRecuperada > 0) {
+      this.db.prepare('INSERT OR REPLACE INTO morph_lab_versoes_recuperadas (experimento, n) VALUES (?, ?)').run(idExp, maiorRecuperada);
+    }
+  }
+
+  private async lerVersaoConferida(idExp: string, n: number): Promise<VersaoLab | null> {
+    const indice = this.db.prepare('SELECT hash FROM morph_lab_versoes WHERE experimento = ? AND n = ?').get(idExp, n) as { hash: string } | undefined;
+    if (!indice) return null;
+    const bruto = await this.brain.lerJson(this.arquivoVersao(idExp, n)).catch(() => null);
+    const v = this.versaoIntegraEmDisco(idExp, n, bruto);
+    return v && v.hash === indice.hash ? v : null;
+  }
 
   criarVersao(idExp: string, corpo: Record<string, unknown>, identidade: string | null): Promise<VersaoLab> {
     const por = this.autor(identidade, corpo);
@@ -195,15 +282,56 @@ export class StudioLab {
         if (e.disponibilidade === 'indisponivel') throw new LabErro(409, `O item ${e.id} está indisponível (travado ou da versão paga); o Lab não contorna travas.`, 'ENTRADA_INDISPONIVEL');
         return { id: e.id, versao: e.versao };
       });
-      const ultima = (this.db.prepare('SELECT MAX(n) AS n FROM morph_lab_versoes WHERE experimento = ?').get(idExp) as { n: number | null }).n ?? 0;
-      const de = corpo.de === undefined ? (ultima || null) : corpo.de as number;
+      await this.reconciliarVersoesTrancado(idExp);
+      let ultima = (this.db.prepare('SELECT MAX(n) AS n FROM morph_lab_versoes WHERE experimento = ?').get(idExp) as { n: number | null }).n ?? 0;
+
+      const rec = this.db.prepare('SELECT n FROM morph_lab_versoes_recuperadas WHERE experimento = ?').get(idExp) as { n: number } | undefined;
+      if (rec && rec.n === ultima) {
+        const anterior = (this.db.prepare('SELECT MAX(n) AS n FROM morph_lab_versoes WHERE experimento = ? AND n < ?').get(idExp, rec.n) as { n: number | null }).n ?? null;
+        const deSeRetry = corpo.de === undefined ? anterior : corpo.de as number;
+        const vRec = await this.lerVersaoConferida(idExp, rec.n);
+        if (
+          vRec &&
+          vRec.criadoPor === por &&
+          vRec.deN === deSeRetry &&
+          vRec.instrucao === instrucao &&
+          canonico(vRec.parametros) === canonico(parametros) &&
+          canonico(vRec.entradas) === canonico(entradas)
+        ) {
+          this.db.prepare('DELETE FROM morph_lab_versoes_recuperadas WHERE experimento = ?').run(idExp);
+          return vRec;
+        }
+      }
+
+      let de = corpo.de === undefined ? (ultima || null) : corpo.de as number;
       if (de !== null && !this.db.prepare('SELECT 1 FROM morph_lab_versoes WHERE experimento = ? AND n = ?').get(idExp, de)) throw new LabErro(404, 'A versão de origem não existe.');
-      const n = ultima + 1;
-      const base = { contract: contratoLab, schema_version: versaoSchemaLab, experimento: idExp, n, deN: de, parametros: parametros as Record<string, unknown>, entradas, instrucao, criadoPor: por, criadoEm: agora() } as const;
-      const versao: VersaoLab = { ...base, hash: this.hashDaVersao(base) };
-      await this.brain.escreverJson(this.arquivoVersao(idExp, n), versao, { criar: true });
-      this.db.prepare('INSERT INTO morph_lab_versoes (experimento, n, hash, criado_por, criado_em) VALUES (?, ?, ?, ?, ?)').run(idExp, n, versao.hash, por, versao.criadoEm);
-      return versao;
+      let n = ultima + 1;
+      for (let tentativa = 0; tentativa < 64; tentativa++) {
+        const base = { contract: contratoLab, schema_version: versaoSchemaLab, experimento: idExp, n, deN: de, parametros: parametros as Record<string, unknown>, entradas, instrucao, criadoPor: por, criadoEm: agora() } as const;
+        const versao: VersaoLab = { ...base, hash: this.hashDaVersao(base) };
+        try {
+          await this.brain.escreverJson(this.arquivoVersao(idExp, n), versao, { criar: true });
+        } catch (e) {
+          if (e instanceof BrainConflito) {
+            await this.reconciliarVersoesTrancado(idExp);
+            const novaUltima = (this.db.prepare('SELECT MAX(n) AS n FROM morph_lab_versoes WHERE experimento = ?').get(idExp) as { n: number | null }).n ?? 0;
+            if (novaUltima > ultima) {
+              ultima = novaUltima;
+              if (corpo.de === undefined) de = ultima || null;
+              n = Math.max(n + 1, ultima + 1);
+            } else {
+              // Arquivo órfão inválido/truncado em vN.json: não sobrescreve nem apaga a cegas; avança para o próximo número livre.
+              n++;
+            }
+            continue;
+          }
+          throw e;
+        }
+        this.db.prepare('INSERT INTO morph_lab_versoes (experimento, n, hash, criado_por, criado_em) VALUES (?, ?, ?, ?, ?)').run(idExp, n, versao.hash, por, versao.criadoEm);
+        this.db.prepare('DELETE FROM morph_lab_versoes_recuperadas WHERE experimento = ?').run(idExp);
+        return versao;
+      }
+      throw new LabErro(409, 'Não foi possível reservar o número da versão; verifique arquivos órfãos do experimento.', 'VERSAO_OCUPADA');
     });
   }
 
@@ -211,9 +339,19 @@ export class StudioLab {
   async obterVersao(idExp: string, n: number): Promise<VersaoLab> {
     this.id(idExp);
     if (!Number.isInteger(n) || n < 1) throw new LabErro(400, 'Número de versão inválido.');
-    const indice = this.db.prepare('SELECT hash FROM morph_lab_versoes WHERE experimento = ? AND n = ?').get(idExp, n) as { hash: string } | undefined;
-    const v = await this.brain.lerJson(this.arquivoVersao(idExp, n)) as VersaoLab | null;
-    if (!indice || !v) throw new LabErro(404, 'Versão indisponível.');
+    let indice = this.db.prepare('SELECT hash FROM morph_lab_versoes WHERE experimento = ? AND n = ?').get(idExp, n) as { hash: string } | undefined;
+    if (!indice) {
+      await this.serializar(`exp:${idExp}`, () => this.reconciliarVersoesTrancado(idExp));
+      indice = this.db.prepare('SELECT hash FROM morph_lab_versoes WHERE experimento = ? AND n = ?').get(idExp, n) as { hash: string } | undefined;
+    }
+    if (!indice) throw new LabErro(404, 'Versão indisponível.');
+    let v: VersaoLab | null;
+    try { v = await this.brain.lerJson(this.arquivoVersao(idExp, n)) as VersaoLab | null; }
+    catch (e) {
+      if (e instanceof SyntaxError) throw new LabErro(409, 'A versão em disco não confere com o hash registrado; ela não é usada.', 'VERSAO_ADULTERADA');
+      throw e;
+    }
+    if (!v) throw new LabErro(404, 'Versão indisponível.');
     const { hash, ...resto } = v;
     if (hash !== indice.hash || this.hashDaVersao(resto) !== hash) throw new LabErro(409, 'A versão em disco não confere com o hash registrado; ela não é usada.', 'VERSAO_ADULTERADA');
     return v;
@@ -247,6 +385,7 @@ export class StudioLab {
       const original = this.db.prepare('SELECT 1 FROM morph_lab_execucoes WHERE experimento = ? AND n = ? AND original = 1').get(idExp, n) ? 0 : 1;
       this.db.prepare('INSERT INTO morph_lab_execucoes (id, experimento, n, versao_hash, execucao_id, original, criado_por, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, idExp, n, v.hash, status.ref.id, original, por, agora());
+      this.db.prepare('DELETE FROM morph_lab_versoes_recuperadas WHERE experimento = ? AND n <= ?').run(idExp, n);
       return this.execucaoLab(id);
     });
   }
@@ -355,6 +494,7 @@ export class StudioLab {
     });
     const em = agora();
     this.db.prepare('INSERT INTO morph_lab_feedback (id, experimento, n, versao_hash, texto, autor, criado_em, aprendizado_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, idExp, n, v.hash, t, por, em, aprendizado.id);
+    this.db.prepare('DELETE FROM morph_lab_versoes_recuperadas WHERE experimento = ? AND n <= ?').run(idExp, n);
     return { id, experimento: idExp, n, versaoHash: v.hash, texto: t, autor: por, criadoEm: em, aprendizadoId: aprendizado.id };
   }
 
@@ -413,6 +553,7 @@ export class StudioLab {
       try {
         this.db.prepare('INSERT INTO morph_lab_promocoes (experimento, n, versao_hash, item_biblioteca, promovido_por, promovido_em, nota) VALUES (?, ?, ?, ?, ?, ?, ?)')
           .run(idExp, n, v.hash, entrada.id, identidade, agora(), nota);
+        this.db.prepare('DELETE FROM morph_lab_versoes_recuperadas WHERE experimento = ? AND n <= ?').run(idExp, n);
         this.biblioteca.promoverDoLab(entrada, identidade);
         this.db.exec('COMMIT');
       } catch (e) {

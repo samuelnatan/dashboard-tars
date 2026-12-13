@@ -21,7 +21,7 @@ O Studio Lab opera fora de qualquer canal ou produção:
 | Versão imutável (`vN`) | `<brain>/04-memoria/morph/lab/experimentos/<id>/versoes/v<n>.json` | Parâmetros, itens da biblioteca, instrução e hash SHA-256 |
 | Saídas por conteúdo | `<brain>/04-memoria/morph/lab/_ASSETS/sha256/<2>/<sha256>` | Blobs imutáveis instalados com link exclusivo |
 | Aprendizados do Lab | `<brain>/04-memoria/morph/lab/estilo-<estilo>.json` | Feedback no escopo de estilo, sem canal |
-| Índices e execuções | SQLite `morph_lab_*` e `morph_biblioteca_promovidos` | Contadores, execuções, saídas e promoções |
+| Índices e execuções | SQLite `morph_lab_*` e `morph_biblioteca_promovidos` | Contadores, recuperação de versões, execuções, saídas e promoções |
 
 ## Modelo de experimento, versão e reprodução
 
@@ -30,6 +30,15 @@ O Studio Lab opera fora de qualquer canal ou produção:
 2. **Versão (`VersaoLab`):** imutável, numerada `1..N`, opcionalmente derivada de `deN`, guardando `parametros`, `entradas`
    (ids e versões vistas na Creative Library) e `instrucao`. O `hash` é o SHA-256 do JSON canônico de todos os outros campos;
    na leitura, o hash em disco é recalculado e qualquer adulteração bloqueia uso e promoção (`409 VERSAO_ADULTERADA`).
+   - **Reconciliação e recuperação após interrupção:** se o processo cair depois de gravar `versoes/v<n>.json` no TARS-BRAIN e
+     antes de inserir a linha em `morph_lab_versoes`, leituras (`obterExperimento`, `obterVersao`) e novas escritas
+     (`criarVersao`) reconciliam os `v<n>.json` íntegros (contrato, experimento, número, linhagem `deN`, guardas de escopo/canal
+     e hash SHA-256 conferidos) com `INSERT OR IGNORE` sob exclusão mútua por experimento, sem sobrescrever versões nem alterar
+     hashes registrados. A última versão reconciliada fica marcada em `morph_lab_versoes_recuperadas` até ser confirmada ou
+     superada: um retry imediato de `POST /experimentos/<id>/versoes` com os mesmos insumos devolve a própria `v<n>` recuperada
+     (sem perda e sem duplicata), enquanto uma chamada seguinte com outros insumos preserva `v<n>` e avança para `v<n+1>`.
+     Arquivos órfãos truncados ou inválidos nunca são indexados, sobrescritos nem apagados a cegas; a criação seguinte avança para
+     o próximo número livre em disco.
 3. **Reprodução (`ExecucaoLab`):** exige o `hash` exato da versão vista (`400 HASH_OBRIGATORIO` / `409 HASH_DIVERGENTE`) e
    despacha um pedido isolado pela Execution port (`etapa: lab_<categoria>`, destino `lab:<id>@v<n>#<execId>`). A primeira
    execução da versão é marcada `original: true`; reproduções seguintes comparam automaticamente seus blobs de saída por nome e
@@ -74,8 +83,10 @@ mesmo fluxo de promoção com aprovação autenticada da Creative Memory (doc 23
 ## Testes e pendências
 
 - `server/test/morph-lab.test.ts`: suíte HTTP com `ExecucaoFalsa` e `MotorFalso` (zero chamadas pagas), cobrindo guardas contra
-  canal/Fable/OmniVoice/itens pagos, criação e adulteração de versão, reprodução determinística e divergente por hash, leitura
-  de saída por hash, feedback na memória de estilo sem vazamento para canal, promoção com e sem identidade autenticada (incluindo
-  concorrência) e comparação criptográfica completa da árvore e das APIs de um canal testemunha antes e depois do fluxo.
+  canal/Fable/OmniVoice/itens pagos, criação e adulteração de versão, reconciliação determinística após interrupção entre a
+  escrita de `v<n>.json` e o índice SQLite (incluindo reinício do banco, retry sem duplicata, próxima versão distinta sem perda,
+  órfãos truncados/inválidos preservados sem bloqueio e chamadas concorrentes), reprodução determinística e divergente por hash,
+  leitura de saída por hash, feedback na memória de estilo sem vazamento para canal, promoção com e sem identidade autenticada
+  (incluindo concorrência) e comparação criptográfica completa da árvore e das APIs de um canal testemunha antes e depois do fluxo.
 - **Pendências:** interface visual do Studio Lab no shell do MORPH (OCE-51) e promoção de estado `importado → funcional` mediante
   render real de amostras na fronteira do motor (OCE-64).
