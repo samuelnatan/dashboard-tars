@@ -14,11 +14,11 @@ export const testarFish: ProviderTester = async secret => {
   return response.ok;
 };
 
-export async function tratarConnections(vault: ConnectionsVault, req: IncomingMessage, path: string, json: Json, tester = testarFish, official: unknown[] = []): Promise<boolean> {
+export async function tratarConnections(vault: ConnectionsVault, req: IncomingMessage, path: string, json: Json, tester = testarFish, official: unknown[] = [], legacyConfigured = false, legacyFallback?: string): Promise<boolean> {
   if (path !== rotasConnections.base && !path.startsWith(`${rotasConnections.base}/`)) return false;
   const route = path.slice(rotasConnections.base.length).replace(/^\//, '');
   try {
-    if (req.method === 'GET' && !route) { json(200, { ...vault.list(), official }); return true; }
+    if (req.method === 'GET' && !route) { json(200, { ...vault.list(legacyConfigured), official }); return true; }
     if (req.method !== 'POST') { json(405, { erro: 'Método não permitido.' }); return true; }
     const body = await lerCorpo(req);
     const match = /^providers\/([a-z-]+)\/(secret|remove|settings|test)$/.exec(route);
@@ -28,7 +28,7 @@ export async function tratarConnections(vault: ConnectionsVault, req: IncomingMe
     else if (action === 'remove') await vault.removeSecret(provider!);
     else if (action === 'settings') await vault.update(provider!, body.model, body.scopes);
     else {
-      const secret = vault.secretFor(provider!, 'morph-voice');
+      const secret = vault.secretFor(provider!, 'morph-voice', legacyFallback);
       if (!secret) { json(409, { erro: 'Autorize o escopo MORPH Voz antes de testar.' }); return true; }
       let available = false;
       try { available = await tester(secret); } catch { available = false; }
@@ -36,7 +36,7 @@ export async function tratarConnections(vault: ConnectionsVault, req: IncomingMe
       json(200, { available, testedAt: vault.list().providers[0]!.lastTestAt });
       return true;
     }
-    json(200, { ...vault.list(), official });
+    json(200, { ...vault.list(legacyConfigured), official });
     return true;
   } catch (error) {
     // Never serialize exception text: it may contain user input or provider response data.

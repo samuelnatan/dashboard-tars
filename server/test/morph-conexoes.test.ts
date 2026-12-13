@@ -73,6 +73,9 @@ function fakeProvedor(id: string, modelos: { id: string; esforcos: string[] }[],
 
 test('API de conexões e presets: status, precedência global < canal < etapa, alternativo autorizado, modelo efetivo e limite de uso', async t => {
   const dados = await mkdtemp(join(tmpdir(), 'painel-conexoes-'));
+  const fishEnvironmentBefore = process.env.FISH_AUDIO_API_KEY;
+  const voiceModeBefore = process.env.MORPH_VOZ;
+  process.env.FISH_AUDIO_API_KEY = 'synthetic-legacy-fish-key';
   process.env.BRAIN_ROOT = dados;
   process.env.PAINEL_DADOS = dados;
   process.env.PAINEL_PORTA = String(PORTA);
@@ -81,6 +84,7 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   process.env.MORPH_MOTOR = 'desligado';
   process.env.MORPH_EXECUCAO = 'fake';
   process.env.MORPH_CONEXOES = 'fake';
+  process.env.MORPH_VOZ = 'real';
   const { server, conexoes, portaExecucao } = await import('../src/main.js');
   const fake = portaExecucao as unknown as ExecucaoFalsa;
   conexoes.registrar(fakeProvedor('claude', [
@@ -92,6 +96,10 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
+    if (fishEnvironmentBefore === undefined) delete process.env.FISH_AUDIO_API_KEY;
+    else process.env.FISH_AUDIO_API_KEY = fishEnvironmentBefore;
+    if (voiceModeBefore === undefined) delete process.env.MORPH_VOZ;
+    else process.env.MORPH_VOZ = voiceModeBefore;
     await rm(dados, { recursive: true, force: true }).catch(() => undefined);
   });
   const porta = (server.address() as { port: number }).port;
@@ -118,6 +126,14 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
 
   // Connections & Secrets: strict CSRF/origin rejection and API redaction.
   const securityBase = '/api/settings/connections';
+  assert.equal(process.env.FISH_AUDIO_API_KEY, undefined, 'legacy secret is removed from child-process environment after capture');
+  const fishStatus = async () => (await pedir('GET', '/api/morph/voz/provedores')).corpo.find((p: { id: string }) => p.id === 'fish');
+  assert.equal((await fishStatus()).configurado, false, 'legacy key is unavailable without explicit module scope');
+  assert.equal((await pedir('GET', securityBase)).corpo.providers[0].configured, false);
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/settings`, { model: 's3-pro-free', scopes: ['morph-voice'] })).status, 200);
+  assert.equal((await fishStatus()).configurado, true, 'legacy env key remains compatible when MORPH Voice is explicitly authorized');
+  assert.equal((await pedir('GET', securityBase)).corpo.providers[0].configured, true);
+  await pedir('POST', `${securityBase}/providers/fish/settings`, { model: 's3-pro-free', scopes: [] });
   assert.equal((await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' }, host, { 'x-painel': '0' })).status, 403);
   assert.equal((await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' }, host, { origin: 'http://attacker.test' })).status, 403);
   const stored = await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' });
