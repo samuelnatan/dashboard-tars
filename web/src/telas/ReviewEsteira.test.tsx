@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { rotaFilaMorph, rotaRevisao, rotaRevisaoMorph } from '../lib/rota';
+import { rotaFilaMorph, rotaRevisao, rotaRevisaoMorph, useParametrosRota } from '../lib/rota';
 import { PaginaFilaMorph, PaginaRevisaoMorph } from './ReviewEsteira';
+import { ReviewCenter } from './Revisao';
 
 afterEach(() => {
   cleanup();
@@ -182,4 +183,30 @@ it('exibe prévia 480p, envia feedback preso ao hash e trata conflito 409 de has
     'href',
     `#/revisao/morph/canal-a/ep001/rev-0002?hash=${hash2}`,
   );
+});
+
+it('exibe links da fila da esteira no Review Center e resolve pathname sem hash', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/revisoes') return Response.json([]);
+    if (url === '/api/morph/arquivos/canais') return Response.json({ canais: [{ id: 'canal-a', nome: 'Canal A' }] });
+    if (url === '/api/morph/arquivos/canais/canal-a/episodios') {
+      return Response.json({ episodios: [{ episodio: 'ep001', titulo: 'Episódio 1' }], problemas: [] });
+    }
+    return Response.json({});
+  }));
+
+  render(<ReviewCenter />);
+  const linkFila = await screen.findByRole('link', { name: /Abrir fila da esteira/i });
+  expect(linkFila).toHaveAttribute('href', '#/revisao/morph/canal-a/ep001');
+
+  window.history.replaceState({}, '', `/revisao/morph/canal-a/ep001/rev-0001?hash=${hash1}`);
+  window.location.hash = '';
+  function Sonda() {
+    const p = useParametrosRota();
+    return <span data-testid="rota">{JSON.stringify(p)}</span>;
+  }
+  render(<Sonda />);
+  expect(screen.getByTestId('rota')).toHaveTextContent(`"tela":"revisao_morph"`);
+  expect(screen.getByTestId('rota')).toHaveTextContent(`"hash":"${hash1}"`);
+  window.history.replaceState({}, '', '/');
 });

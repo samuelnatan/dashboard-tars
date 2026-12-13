@@ -155,6 +155,73 @@ function CartaoPrevia480p({
   );
 }
 
+interface CanalMorphResumo {
+  id: string;
+  nome: string;
+}
+
+interface EpisodioMorphResumo {
+  episodio: string;
+  titulo: string;
+}
+
+export function FilaEsteiraResumo() {
+  const [itens, setItens] = useState<{ canal: string; canalNome: string; episodio: string; titulo: string }[]>([]);
+
+  useEffect(() => {
+    let ativo = true;
+    void lerJson<{ canais: CanalMorphResumo[] }>('/api/morph/arquivos/canais')
+      .then(async ({ canais }) => {
+        const grupos = await Promise.all(
+          canais.map(async c => {
+            try {
+              const { episodios } = await lerJson<{ episodios: EpisodioMorphResumo[] }>(
+                `/api/morph/arquivos/canais/${encodeURIComponent(c.id)}/episodios`,
+              );
+              return episodios.map(ep => ({
+                canal: c.id,
+                canalNome: c.nome,
+                episodio: ep.episodio,
+                titulo: ep.titulo,
+              }));
+            } catch {
+              return [];
+            }
+          }),
+        );
+        if (ativo) setItens(grupos.flat());
+      })
+      .catch(() => undefined);
+    return () => { ativo = false; };
+  }, []);
+
+  if (!itens.length) return null;
+  return (
+    <section className="review-section" aria-label="Fila da esteira MORPH">
+      <h2>Esteira MORPH · Filas por episódio</h2>
+      <div className="review-grid">
+        {itens.map(item => (
+          <article className="review-card" key={`${item.canal}:${item.episodio}`}>
+            <div className="review-card-top">
+              <span>{item.canalNome}</span>
+              <span className="review-chip">Esteira</span>
+            </div>
+            <h3>
+              <a href={rotaFilaMorph(item.canal, item.episodio)}>{item.titulo || item.episodio}</a>
+            </h3>
+            <div className="review-card-bottom">
+              <span>{item.episodio}</span>
+              <a href={rotaFilaMorph(item.canal, item.episodio)}>
+                Abrir fila da esteira <ArrowUpRight size={15} aria-hidden />
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function PaginaFilaMorph({ canal, episodio }: { canal: string; episodio: string }) {
   const [dados, setDados] = useState<RespostaFila | null>(null);
   const [erro, setErro] = useState<string | null>(null);
