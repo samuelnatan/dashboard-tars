@@ -8,20 +8,26 @@ import { PrecisaDeVoce } from './componentes/PrecisaDeVoce';
 import { Topo } from './componentes/Topo';
 import type { FonteDados } from './dados/fonte';
 import { ProvedorPainel, usePainel } from './dados/painel';
-import { useParametrosRota, useRota } from './lib/rota';
+import { useDetalhe, useParametrosRota, useRota, useSecaoMorph } from './lib/rota';
+import { Morph } from './telas/Morph';
 import { useAtalhos } from './lib/useAtalhos';
 import { ProvedorFoco, useFoco } from './lib/useFoco';
-import { EmBreve } from './telas/EmBreve';
+import { CanaisResumo, LowTicket } from './telas/Areas';
 import { Foco } from './telas/Foco';
 import { Home } from './telas/Home';
 import { Canais } from './telas/Canais';
 import { PaginaRevisao, PaginaVideo, RecentesRevisao, ReviewCenter } from './telas/Revisao';
+import { PaginaFilaMorph, PaginaRevisaoMorph } from './telas/ReviewEsteira';
 
 function Conteudo() {
   const rota = useRota();
+  const detalhe = useDetalhe();
   const destino = useParametrosRota();
+  const secaoMorph = useSecaoMorph();
+  const modoMorph = rota === 'morph';
   const { status, acaoFoco, ocupado } = usePainel();
   const { sessao, pausada } = useFoco();
+  const modoRevisao = destino.tela === 'revisao' || destino.tela === 'recentes' || destino.tela === 'video' || destino.tela === 'fila_morph' || destino.tela === 'revisao_morph';
 
   const alternarPausa = useCallback(() => {
     if (!sessao) return false;
@@ -32,20 +38,28 @@ function Conteudo() {
   useAtalhos(alternarPausa);
 
   let tela;
-  if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') {
+  if (modoMorph) tela = <Morph secao={secaoMorph} />;
+  else if (destino.tela === 'revisao_morph') {
+    tela = <PaginaRevisaoMorph key={`${destino.canal}:${destino.episodio}:${destino.ref}:${destino.hash ?? ''}`} canal={destino.canal} episodio={destino.episodio} referencia={destino.ref} hashEsperado={destino.hash} />;
+  }
+  else if (destino.tela === 'fila_morph') {
+    tela = <PaginaFilaMorph key={`${destino.canal}:${destino.episodio}`} canal={destino.canal} episodio={destino.episodio} />;
+  }
+  else if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') {
     tela = <PaginaRevisao id={destino.id} artefato={destino.artefato} />;
   }
   else if (destino.tela === 'revisao') tela = <ReviewCenter />;
   else if (destino.tela === 'recentes') tela = <RecentesRevisao />;
   else if (destino.tela === 'video' && 'videoId' in destino && typeof destino.videoId === 'string' && typeof destino.canalId === 'string') tela = <PaginaVideo canalId={destino.canalId} videoId={destino.videoId} />;
-  else if (rota === 'canais') tela = <Canais />;
-  else if (rota === 'lowticket') tela = <EmBreve area="LowTicket" versao="v0.4.0" oQue="Ofertas, etapas G0–G9 e vendas cruzadas com os canais." />;
+  else if (rota === 'canais') tela = detalhe ? <CanaisResumo id={detalhe} /> : <><Canais /><CanaisResumo id="" /></>;
+  else if (rota === 'lowticket') tela = <LowTicket id={detalhe} />;
   else if (status === 'carregando') tela = <EsqueletoHome />;
   else if (status === 'erro') tela = <ErroCarga />;
   else tela = rota === 'foco' ? <Foco /> : <Home />;
 
   return (
-    <div className="casca">
+    <div data-app={modoMorph ? 'morph' : 'tars'}
+      className={`casca${modoRevisao || modoMorph ? ' casca-revisao' : ''}`}>
       <a
         className="pular"
         href="#conteudo"
@@ -64,7 +78,7 @@ function Conteudo() {
           {tela}
         </main>
       </div>
-      <aside className="trilho" aria-label="Precisa de você e agents">
+      {!modoRevisao && !modoMorph && <aside className="trilho" aria-label="Precisa de você e agents">
         {status === 'pronto' && (
           <div className="trilho-interno">
             <PrecisaDeVoce />
@@ -72,7 +86,7 @@ function Conteudo() {
             <Atividade />
           </div>
         )}
-      </aside>
+      </aside>}
       <Aviso />
     </div>
   );

@@ -1,11 +1,14 @@
-import { Clapperboard, House, ShoppingBag, Timer, ClipboardCheck, Clock3 } from 'lucide-react';
+import { AudioLines, Clapperboard, ClipboardCheck, Clock3, Film, FileText, House, Library, Server, ShoppingBag, Timer, LayoutDashboard } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { usePainel } from '../dados/painel';
-import { caminhos, type Rota } from '../lib/rota';
+import { appDaRota } from '../lib/apps';
+import { caminhoMorph, caminhos, type Rota, type SecaoMorph, useSecaoMorph } from '../lib/rota';
+import { SeletorApps } from './SeletorApps';
 import type { Fonte, SaudeFonte } from '../dados/contrato';
 
 interface Item {
-  rota: Rota;
+  rota: string;
+  href?: string;
   rotulo: string;
   icone: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
   emBreve?: string;
@@ -19,21 +22,31 @@ const PAINEL: Item[] = [
 ];
 const AREAS: Item[] = [
   { rota: 'canais', rotulo: 'Canais', icone: Clapperboard },
-  { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag, emBreve: 'v0.4' },
+  { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag },
 ];
+
+const MORPH: Item[] = [
+  { rota: 'estudio', href: caminhoMorph('estudio'), rotulo: 'Estúdio', icone: LayoutDashboard },
+  { rota: 'roteiro', href: caminhoMorph('roteiro'), rotulo: 'Roteiro', icone: FileText },
+  { rota: 'voz', href: caminhoMorph('voz'), rotulo: 'Voz e narração', icone: AudioLines },
+  { rota: 'cenas', href: caminhoMorph('cenas'), rotulo: 'Cenas e mídia', icone: Film },
+  { rota: 'render', href: caminhoMorph('render'), rotulo: 'Render', icone: Server },
+  { rota: 'biblioteca', href: caminhoMorph('biblioteca'), rotulo: 'Biblioteca criativa', icone: Library },
+];
+const MORPH_REVISAO: Item[] = [{ rota: 'revisao', rotulo: 'Review Center', icone: ClipboardCheck }];
 
 const nomeFonte: Record<Exclude<Fonte, 'painel'>, string> = { linear: 'Linear', orca: 'Orca', brain: 'TARS-BRAIN' };
 const estadoFonte: Record<SaudeFonte['estado'], string> = { ok: 'ok', atrasado: 'atrasado', erro: 'com erro', desligado: 'desligado' };
 
-function Grupo({ titulo, itens, atual }: { titulo: string; itens: Item[]; atual: Rota }) {
+function Grupo({ titulo, itens, atual }: { titulo: string; itens: Item[]; atual: string }) {
   return (
     <div className="nav-grupo">
       <p className="nav-grupo-titulo">{titulo}</p>
       <ul>
-        {itens.map(({ rota, rotulo, icone: Icone, emBreve }) => (
+        {itens.map(({ rota, href, rotulo, icone: Icone, emBreve }) => (
           <li key={rota}>
             <a
-              href={caminhos[rota]}
+              href={href ?? caminhos[rota as Rota]}
               className="nav-item"
               aria-current={atual === rota ? 'page' : undefined}
               data-em-breve={emBreve ? '' : undefined}
@@ -52,20 +65,24 @@ function Grupo({ titulo, itens, atual }: { titulo: string; itens: Item[]; atual:
 
 export function Navegacao({ atual }: { atual: Rota }) {
   const { estado } = usePainel();
+  const app = appDaRota(atual);
+  const secao: SecaoMorph = useSecaoMorph();
   return (
-    <nav className="nav" aria-label="Áreas do painel">
+    <nav className="nav" aria-label={app === 'morph' ? 'Áreas do MORPH Studio' : 'Áreas do painel'}>
       <div className="nav-interno">
-      <a href={caminhos.home} className="nav-marca" aria-label="TARS, ir para a Home">
-        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="var(--acento)" />
-          <rect x="8" y="8" width="16" height="4" rx="2" fill="var(--acento-tinta)" />
-          <rect x="14" y="12" width="4" height="12" rx="2" fill="var(--acento-tinta)" />
-        </svg>
-        <span className="nav-rotulo nav-marca-nome">TARS</span>
-      </a>
-      <Grupo titulo="Painel" itens={PAINEL} atual={atual} />
-      <Grupo titulo="Áreas" itens={AREAS} atual={atual} />
-      {estado && (
+      <SeletorApps atual={app} />
+      {app === 'morph' ? (
+        <>
+          <Grupo titulo="Produção" itens={MORPH} atual={secao} />
+          <Grupo titulo="Revisão" itens={MORPH_REVISAO} atual="" />
+        </>
+      ) : (
+        <>
+          <Grupo titulo="Painel" itens={PAINEL} atual={atual} />
+          <Grupo titulo="Áreas" itens={AREAS} atual={atual} />
+        </>
+      )}
+      {app === 'tars' && estado && (
         <ul className="nav-fontes" aria-label="Saúde das fontes">
           {(Object.keys(nomeFonte) as (keyof typeof nomeFonte)[]).map((f) => {
             const s = estado.saude[f];

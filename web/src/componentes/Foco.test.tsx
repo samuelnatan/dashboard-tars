@@ -27,8 +27,7 @@ describe('Foco (OCE-28)', () => {
       expect(within(cartao).getByRole('button', { name: `Focar em ${id}` })).toBeInTheDocument();
     }
     for (const id of ['OCE-14', 'OCE-17']) {
-      const cartao = screen.getByRole('article', { name: new RegExp(id) });
-      expect(within(cartao).queryByRole('button', { name: /Focar/ })).toBeNull();
+      expect(screen.queryByRole('article', { name: new RegExp(id) })).toBeNull();
       await expect(fonte.iniciarFoco({ tarefa_id: id, tipo: 'livre', mover_para_em_andamento: true }))
         .rejects.toMatchObject({ status: 403 });
     }
@@ -120,7 +119,7 @@ describe('Foco (OCE-28)', () => {
     renderizarApp();
     await iniciarNaOce31(user);
     await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
-    expect(screen.getByText(/2h20 de foco hoje/)).toBeInTheDocument();
+    expect(screen.getByText(/2h20 hoje/)).toBeInTheDocument();
     expect(screen.getByText(/1h15 nesta tarefa/)).toBeInTheDocument();
   });
 

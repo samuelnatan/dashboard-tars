@@ -7,6 +7,7 @@ import { basename, join } from 'node:path';
 import { etapasMotor, type EtapaMotor, type JobRender, type RelatorioArquivo, type StreamRelatorio } from '../../../shared/morph.js';
 import type { PortaMotor } from './porta.js';
 import { problemasDoRelatorio } from './validacao.js';
+import { argsFfmpegVertical, ehVertical, entradasVertical, problemasEntradasVertical, timeoutVerticalMs } from './vertical.js';
 
 /**
  * Executor de render do SamPC (ou de qualquer máquina). Sem IA: pega job da fila, roda o Motor MORPH,
@@ -48,19 +49,64 @@ export class ClienteFila {
 
 export interface Medidas { duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null }
 
-function executar(exe: string, args: string[], timeoutMs = 120_000): Promise<{ codigo: number | null; saida: string; erro: string; expirou: boolean }> {
+type Lancar = typeof spawn;
+
+/** Windows: `taskkill /T /F` derruba a árvore inteira de uma vez (`filho.kill()` só atingiria o processo raiz). */
+function taskkillArvore(pid: number, lancar: Lancar): void {
+  const k = lancar('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' });
+  k.on?.('error', () => undefined);
+}
+
+/** Pedido de encerramento: grupo POSIX com SIGTERM; Windows já usa a árvore (`taskkill /T /F`). */
+export function encerrarProcesso(filho: Pick<ReturnType<typeof spawn>, 'pid' | 'kill'>, plataforma: NodeJS.Platform = process.platform, lancar: Lancar = spawn): void {
+  try {
+    if (plataforma === 'win32') {
+      if (filho.pid) taskkillArvore(filho.pid, lancar); else filho.kill();
+    } else if (filho.pid) process.kill(-filho.pid, 'SIGTERM');
+    else filho.kill();
+  } catch { /* já saiu */ }
+}
+
+/** Fallback após 2 s: SIGKILL no grupo POSIX (mesmo se o líder já saiu) ou nova rodada de `taskkill /T /F`. */
+export function matarArvore(filho: Pick<ReturnType<typeof spawn>, 'pid' | 'kill'>, plataforma: NodeJS.Platform = process.platform, lancar: Lancar = spawn): void {
+  try {
+    if (plataforma === 'win32' && filho.pid) taskkillArvore(filho.pid, lancar);
+    else if (filho.pid) process.kill(-filho.pid, 'SIGKILL');
+    else filho.kill('SIGKILL');
+  } catch { /* já saiu */ }
+}
+
+export function executar(
+  exe: string,
+  args: string[],
+  timeoutMs = 120_000,
+  opcoes?: { cancelado?: () => boolean; pollMs?: number },
+): Promise<{ codigo: number | null; saida: string; erro: string; expirou: boolean; cancelado: boolean }> {
   return new Promise((resolve, reject) => {
-    const filho = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const filho = spawn(exe, args, { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     let saida = '';
     let erro = '';
     let expirou = false;
+    let cancelado = false;
+    let encerrando = false;
     let prazoForcado: NodeJS.Timeout | undefined;
-    filho.stdout.on('data', d => { saida = (saida + d).slice(-2_000_000); });
-    filho.stderr.on('data', d => { erro = (erro + d).slice(-20_000); });
-    const prazo = setTimeout(() => { expirou = true; filho.kill(); prazoForcado = setTimeout(() => filho.kill('SIGKILL'), 2000); }, timeoutMs);
-    const limpar = () => { clearTimeout(prazo); if (prazoForcado) clearTimeout(prazoForcado); };
+    const encerrar = () => {
+      if (encerrando) return;
+      encerrando = true;
+      encerrarProcesso(filho);
+      prazoForcado = setTimeout(() => matarArvore(filho), 2000);
+    };
+    filho.stdout?.on('data', d => { saida = (saida + d).slice(-2_000_000); });
+    filho.stderr?.on('data', d => { erro = (erro + d).slice(-20_000); });
+    const prazo = setTimeout(() => { expirou = true; encerrar(); }, timeoutMs);
+    const vigia = opcoes?.cancelado
+      ? setInterval(() => { if (opcoes.cancelado!()) { cancelado = true; encerrar(); } }, opcoes.pollMs ?? 200)
+      : undefined;
+    const limpar = () => { clearTimeout(prazo); if (prazoForcado) clearTimeout(prazoForcado); if (vigia) clearInterval(vigia); };
     filho.once('error', e => { limpar(); reject(e); });
-    filho.once('close', codigo => { limpar(); resolve({ codigo, saida, erro, expirou }); });
+    // Líder saiu durante o encerramento: netos que ignoraram o SIGTERM/kill não podem sobreviver ao job.
+    filho.once('exit', () => { if (encerrando) matarArvore(filho); });
+    filho.once('close', codigo => { limpar(); resolve({ codigo, saida, erro, expirou, cancelado }); });
   });
 }
 
@@ -117,6 +163,9 @@ export interface OpcoesExecutor {
   medir: (arquivo: string) => Promise<Medidas>;
   /** Extrai um quadro de um vídeo para uma imagem nova (amostra estática). */
   extrairQuadro?: (video: string, destino: string, segundos: number) => Promise<void>;
+  /** FFmpeg do perfil 9:16 (padrão: `ffmpeg` do PATH) e o encoder de vídeo (padrão `libx264`; `h264_nvenc` onde houver GPU). */
+  ffmpeg?: string;
+  encoderVertical?: string;
   /** Sai quando a fila fica sem trabalho por este tempo. */
   ociosoMs?: number;
   pollMs?: number;
@@ -202,6 +251,7 @@ export class ExecutorRender {
     };
     let copiaProjeto: string | null = null;
     let arquivoFinal: string | null = null;
+    let arquivoParcial: string | null = null;
     try {
       const entradas = job.entradas as { projeto?: unknown; ate?: unknown; desde?: unknown; arquivo?: unknown; timeout_s?: unknown };
       if (job.etapa === 'amostra') {
@@ -220,9 +270,41 @@ export class ExecutorRender {
       const mestre = join(this.o.dados, 'projetos', projeto);
       if (!(await stat(mestre).catch(() => null))?.isDirectory()) throw new Definitivo(`O projeto ${projeto} não existe na pasta de dados do motor.`);
 
+      const vertical = ehVertical(job.entradas);
+      let produzido: string;
+      let pastaCopia = '';
+      if (vertical) {
+        // Perfil 9:16 (OCE-70): só FFmpeg sobre material já existente; o Motor MORPH importado não participa (9:16 dele é da versão paga).
+        const problemasV = problemasEntradasVertical(job.entradas);
+        if (problemasV.length) throw new Definitivo(problemasV.join('; ') + '.');
+        const ev = entradasVertical(job.entradas);
+        const fonte = join(mestre, ev.fonte);
+        if (!(await stat(fonte).catch(() => null))?.isFile()) throw new Definitivo(`A fonte ${ev.fonte} não existe no projeto ${projeto}.`);
+        await mkdir(join(this.o.saida, '.parciais'), { recursive: true });
+        produzido = join(this.o.saida, '.parciais', `${job.id.slice(0, 8)}-t${cerca}.mp4`);
+        arquivoParcial = produzido;
+        estado.mensagem = 'FFmpeg vertical 9:16';
+        await bater();
+        if (estado.perdido) throw new Abortado();
+        if (this.parado) throw new Error('O executor foi encerrado durante o render.');
+        await registrar(`FFmpeg: ${ev.duracao_s} s de ${ev.fonte} a partir de ${ev.inicio_s} s, enquadrado em 1080x1920.`);
+        const timeoutMs = timeoutVerticalMs(job.entradas);
+        const r = await executar(
+          this.o.ffmpeg ?? 'ffmpeg',
+          argsFfmpegVertical(fonte, produzido, ev, this.o.encoderVertical),
+          timeoutMs,
+          { cancelado: () => estado.perdido || this.parado, pollMs: this.pollMs },
+        );
+        if (estado.perdido || (r.cancelado && !this.parado)) throw new Abortado();
+        if (this.parado || r.cancelado) throw new Error('O executor foi encerrado durante o render.');
+        if (r.expirou) throw new Error(`Tempo máximo do render 9:16 excedido (${Math.round(timeoutMs / 1000)} s).`);
+        if (r.codigo !== 0) throw new Error(`FFmpeg falhou: ${r.erro.trim().split(/\r?\n/).at(-1) ?? r.codigo}`);
+        estado.progresso = 0.9;
+        estado.mensagem = 'validando o arquivo';
+      } else {
       // O mestre nunca é tocado: o render roda numa cópia de trabalho, com nome próprio por tentativa.
       copiaProjeto = `${projeto}-r${job.id.slice(0, 8)}-t${cerca}`;
-      const pastaCopia = join(this.o.dados, 'projetos', copiaProjeto);
+      pastaCopia = join(this.o.dados, 'projetos', copiaProjeto);
       estado.mensagem = 'copiando o projeto';
       await bater();
       await cp(mestre, pastaCopia, { recursive: true, errorOnExist: true, force: false });
@@ -259,7 +341,8 @@ export class ExecutorRender {
       // Arquivo novo, validado e só então declarado.
       estado.mensagem = 'validando o arquivo';
       estado.progresso = 0.92;
-      const produzido = join(pastaCopia, relativo);
+      produzido = join(pastaCopia, relativo);
+      }
       if (!(await stat(produzido).catch(() => null))?.isFile()) throw new Error(`O motor não gerou ${relativo}.`);
       const hash = await sha256(produzido);
       const ext = (basename(produzido).match(/\.[A-Za-z0-9]+$/)?.[0] ?? '.mp4').toLowerCase();
@@ -283,7 +366,7 @@ export class ExecutorRender {
         throw new Error(`O Dashboard reprovou o arquivo (${r.status}): ${String(r.corpo.erro ?? '')}`.slice(0, 300));
       }
       arquivoFinal = null; // aceito: fica
-      await rm(pastaCopia, { recursive: true, force: true }); // a cópia de trabalho já cumpriu o papel
+      if (pastaCopia) await rm(pastaCopia, { recursive: true, force: true }); // a cópia de trabalho já cumpriu o papel
       copiaProjeto = null;
     } catch (erro) {
       if (erro instanceof Abortado) {
@@ -296,6 +379,7 @@ export class ExecutorRender {
         this.escrever(`[${job.id.slice(0, 8)}] falhou: ${mensagem}`);
       }
     } finally {
+      if (arquivoParcial) await rm(arquivoParcial, { force: true }).catch(() => undefined);
       clearInterval(batimento);
     }
   }

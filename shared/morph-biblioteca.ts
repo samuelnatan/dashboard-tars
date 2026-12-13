@@ -30,7 +30,7 @@ export interface ProvenienciaBiblioteca {
   /** De onde veio (repositório ou projeto de origem), como registrado na fonte. */
   origem: string;
   /** Qual fonte do MORPH ou do legado alimentou o item. */
-  fonte: 'motor-morph/motion_pacotes' | 'legado';
+  fonte: 'motor-morph/motion_pacotes' | 'legado' | 'studio-lab';
   /** Caminho relativo à raiz da fonte; nunca absoluto. */
   caminho: string;
 }

@@ -13,10 +13,11 @@ export function AgentsAoVivo() {
   const agora = useAgora(30_000);
   if (!estado) return null;
   const tarefas = new Map(estado.tarefas.map((t) => [t.id, t]));
-  const bots = estado.agents.filter((a) => a.tipo === 'bot');
-  const workers = [...estado.agents.filter((a) => a.tipo === 'worker')].sort((a, b) => ordem[a.estado] - ordem[b.estado]);
-  const rodando = estado.agents.filter((a) => a.estado === 'working').length;
-  const bloqueados = estado.agents.filter((a) => a.estado === 'blocked').length;
+  const bots = estado.agents.filter((a) => a.tipo === 'bot' && (a.estado === 'working' || a.estado === 'blocked'));
+  const workers = [...estado.agents.filter((a) => a.tipo === 'worker' && (a.estado === 'working' || a.estado === 'blocked'))].sort((a, b) => ordem[a.estado] - ordem[b.estado]);
+  const historico = estado.agents.filter((a) => a.tipo === 'worker' && (a.estado === 'done' || a.estado === 'idle'));
+  const rodando = [...bots, ...workers].filter((a) => a.estado === 'working').length;
+  const bloqueados = [...bots, ...workers].filter((a) => a.estado === 'blocked').length;
   const orcaFora = estado.saude.orca.estado === 'erro' || estado.saude.orca.estado === 'desligado';
 
   const linha = (a: Agent) => {
@@ -53,7 +54,7 @@ export function AgentsAoVivo() {
       <AvisoFonte fonte="orca" bloco="os agents" />
       {orcaFora && estado.agents.length === 0 ? (
         <p className="vazio">O Orca não está rodando. Abra o Orca para ver os agents aqui.</p>
-      ) : estado.agents.length === 0 ? (
+      ) : bots.length + workers.length === 0 ? (
         <p className="vazio">Nenhum bot ou worker no Orca agora.</p>
       ) : (
         <>
@@ -68,6 +69,7 @@ export function AgentsAoVivo() {
               </ul>
             </>
           )}
+          {historico.length > 0 && <details className="agents-history"><summary>Histórico de workers · {historico.length}</summary><ul className="agents-lista" aria-label="Histórico de workers">{historico.map(linha)}</ul></details>}
         </>
       )}
     </section>

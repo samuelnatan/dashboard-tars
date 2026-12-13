@@ -34,7 +34,7 @@ export function FocoPorArea() {
     <section className="bloco foco-area" aria-labelledby="titulo-foco-area">
       <header className="bloco-cabecalho">
         <h2 id="titulo-foco-area">Foco por área e projeto</h2>
-        <p className="bloco-sub">acumulado nas tarefas do quadro</p>
+        <p className="bloco-sub">tempo acumulado nas suas tarefas</p>
       </header>
       {total === 0 ? (
         <p className="vazio">Nenhum foco registrado ainda. Conclua um pomodoro para ver a divisão por área.</p>

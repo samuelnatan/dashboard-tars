@@ -10,7 +10,7 @@ import { SupervisorMotor } from './supervisor.js';
 interface Config {
   url: string; host: string; token: string; nome: string; saida: string; ocioso_s?: number; poll_ms?: number;
   motor: { python: string; cwd: string; dados: string; script: string };
-  ffprobe?: string; ffmpeg?: string;
+  ffprobe?: string; ffmpeg?: string; encoder_vertical?: string;
 }
 
 async function lerConfig(): Promise<Config> {
@@ -40,6 +40,7 @@ const executor = new ExecutorRender({
   dados: c.motor.dados, saida: c.saida,
   medir: arquivo => medirComFfmpeg(arquivo, c.ffprobe, c.ffmpeg),
   extrairQuadro: (video, destino, seg) => extrairQuadroComFfmpeg(video, destino, seg, c.ffmpeg),
+  ffmpeg: c.ffmpeg, encoderVertical: c.encoder_vertical,
   ociosoMs: (c.ocioso_s ?? 30) * 1000, pollMs: c.poll_ms,
   log: texto => console.log(new Date().toISOString().slice(11, 19), texto),
 });

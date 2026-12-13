@@ -71,7 +71,7 @@ export class ReviewEsteira {
     return {
       canal, episodio, revisaoId, hash,
       api: `/api/morph/review/${c}/${e}/revisoes/${encodeURIComponent(revisaoId)}`,
-      caminho: `/revisao/morph/${c}/${e}/${encodeURIComponent(revisaoId)}?hash=${hash}`,
+      caminho: `#/revisao/morph/${c}/${e}/${encodeURIComponent(revisaoId)}?hash=${hash}`,
     };
   }
 

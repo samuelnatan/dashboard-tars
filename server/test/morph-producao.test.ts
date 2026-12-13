@@ -83,7 +83,8 @@ test('Autopilot nunca atravessa portão: para em cada um, nada é aprovado sozin
   fake.estado = 'concluida';
 
   assert.equal((await pedir('POST', `${B}/esteiras/16x9`, { ...todas('autopilot'), versao: 0, confirmado: false })).status, 400, 'configurar exige confirmação');
-  const cfg = await pedir('POST', `${B}/esteiras/16x9`, { ...todas('autopilot'), versao: 0 });
+  // O QA exige o job de render de um arquivo real (OCE-73): aqui fica fora da esteira e é coberto em morph-qa.test.ts.
+  const cfg = await pedir('POST', `${B}/esteiras/16x9`, { ...todas('autopilot', { qa: { ativa: false } }), versao: 0 });
   assert.equal(cfg.status, 200, JSON.stringify(cfg.corpo));
   assert.equal(cfg.corpo.versao, 1);
   assert.equal((await pedir('POST', `${B}/esteiras/16x9`, { ...todas('autopilot'), versao: 0 })).status, 409, 'versão velha');

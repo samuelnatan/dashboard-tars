@@ -37,6 +37,10 @@ import { tratarProducao } from './morph/producao-rotas.js';
 import { BibliotecaCriativa } from './morph/biblioteca/biblioteca.js';
 import { tratarBiblioteca } from './morph/biblioteca/rotas.js';
 import { Amostras } from './morph/biblioteca/amostras.js';
+import { StudioLab } from './morph/lab.js';
+import { tratarLab } from './morph/lab-rotas.js';
+import { Qa } from './morph/qa.js';
+import { tratarQa } from './morph/qa-rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { Memoria } from './morph/memoria.js';
 import { tratarMemoria } from './morph/memoria-rotas.js';
@@ -62,7 +66,7 @@ if (process.env.NODE_TEST_CONTEXT === undefined) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
 }
-import { rotas, tarefaPessoal, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
+import { rotas, tarefaPessoal, type Brain, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
 const estado: EstadoPainel = {
@@ -96,7 +100,7 @@ export const render = criarRender(db, porta, pastaDados());
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
-const brain = new Cache(db, eventos, 'brain', null);
+const brain = new Cache<Brain | null>(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 export const portaExecucao = portaDeExecucao(process.env, db);
 const execucao = new Execucao(db, portaExecucao);
@@ -125,10 +129,16 @@ export const amostrasBiblioteca = new Amostras(db, () => render.modo !== 'ssh' ?
   listar: limite => render.fila.listar(limite),
   recebido: jobId => render.recebedor?.obter(jobId) ?? null,
 }));
+export const qa = new Qa(db, canais, brainCanais, dna, execucao, conexoes, memoria, render.fila);
+producao.definirQa(qa);
 const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
 const brainRoot = process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
+export const lab = new StudioLab(db, brainCanais, execucao, biblioteca, memoria, {
+  aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','),
+  raiz: () => process.env.BRAIN_ROOT || brainRoot,
+});
 const ackDelay = Number(process.env.PAINEL_REVIEW_ACK_TIMEOUT_MS);
 const feedbackReview = new FeedbackReview(db, revisoes, linha => postarDecisao(reviewWebhook, brainRoot, linha), texto => {
   const semWebhook = reviewWebhook ? texto.replaceAll(reviewWebhook.href, '[configuração privada]') : texto;
@@ -164,7 +174,7 @@ function snapshot(): EstadoPainel {
   if (reviewTest) return { ...estado, evento_id: eventos.cursor };
   const totais = foco.totais();
   return {
-    ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
+    ...estado, areas, brain: brain.valor, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
     foco_ativo: foco.ativa(), foco_hoje_s: totais.hoje_s,
     agents: orca.valor.agents,
     decisoes: filaDecisao(linear.valor.issues, orca.valor),
@@ -274,8 +284,10 @@ export const server = createServer(async (req, res) => {
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
+      if (await tratarQa(qa, req, path, json)) return;
       if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
       if (await tratarBiblioteca(biblioteca, amostrasBiblioteca, req, path, searchParams, json)) return;
+      if (await tratarLab(lab, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {
           const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);
