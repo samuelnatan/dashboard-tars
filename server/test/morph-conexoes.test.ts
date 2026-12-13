@@ -73,6 +73,9 @@ function fakeProvedor(id: string, modelos: { id: string; esforcos: string[] }[],
 
 test('API de conexões e presets: status, precedência global < canal < etapa, alternativo autorizado, modelo efetivo e limite de uso', async t => {
   const dados = await mkdtemp(join(tmpdir(), 'painel-conexoes-'));
+  const fishEnvironmentBefore = process.env.FISH_AUDIO_API_KEY;
+  const voiceModeBefore = process.env.MORPH_VOZ;
+  process.env.FISH_AUDIO_API_KEY = 'synthetic-legacy-fish-key';
   process.env.BRAIN_ROOT = dados;
   process.env.PAINEL_DADOS = dados;
   process.env.PAINEL_PORTA = String(PORTA);
@@ -81,6 +84,7 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   process.env.MORPH_MOTOR = 'desligado';
   process.env.MORPH_EXECUCAO = 'fake';
   process.env.MORPH_CONEXOES = 'fake';
+  process.env.MORPH_VOZ = 'real';
   const { server, conexoes, portaExecucao } = await import('../src/main.js');
   const fake = portaExecucao as unknown as ExecucaoFalsa;
   conexoes.registrar(fakeProvedor('claude', [
@@ -92,15 +96,19 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
+    if (fishEnvironmentBefore === undefined) delete process.env.FISH_AUDIO_API_KEY;
+    else process.env.FISH_AUDIO_API_KEY = fishEnvironmentBefore;
+    if (voiceModeBefore === undefined) delete process.env.MORPH_VOZ;
+    else process.env.MORPH_VOZ = voiceModeBefore;
     await rm(dados, { recursive: true, force: true }).catch(() => undefined);
   });
   const porta = (server.address() as { port: number }).port;
   const host = `127.0.0.1:${PORTA}`;
-  const pedir = (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host) => new Promise<Resp>((resolve, reject) => {
+  const pedir = (metodo: 'GET' | 'POST', path: string, corpo?: unknown, hostHeader = host, headersExtra: Record<string, string> = {}) => new Promise<Resp>((resolve, reject) => {
     const dado = corpo === undefined ? undefined : JSON.stringify(corpo);
     const req = request({
       host: '127.0.0.1', port: porta, path, method: metodo,
-      headers: { host: hostHeader, ...(dado ? { 'content-type': 'application/json', 'x-painel': '1', origin: `http://${host}`, 'content-length': Buffer.byteLength(dado) } : {}) },
+      headers: { host: hostHeader, ...(dado ? { 'content-type': 'application/json', 'x-painel': '1', origin: `http://${host}`, 'content-length': Buffer.byteLength(dado) } : {}), ...headersExtra },
     }, res => {
       let texto = '';
       res.setEncoding('utf8');
@@ -115,6 +123,26 @@ test('API de conexões e presets: status, precedência global < canal < etapa, a
   const salvar = (corpo: Record<string, unknown>) => pedir('POST', `${b}/presets`, { autor: 'samuel', ...corpo });
 
   assert.equal((await pedir('GET', b, undefined, 'example.test:4436')).status, 403, 'Host estranho é recusado');
+
+  // Connections & Secrets: strict CSRF/origin rejection and API redaction.
+  const securityBase = '/api/settings/connections';
+  assert.equal(process.env.FISH_AUDIO_API_KEY, undefined, 'legacy secret is removed from child-process environment after capture');
+  const fishStatus = async () => (await pedir('GET', '/api/morph/voz/provedores')).corpo.find((p: { id: string }) => p.id === 'fish');
+  assert.equal((await fishStatus()).configurado, false, 'legacy key is unavailable without explicit module scope');
+  assert.equal((await pedir('GET', securityBase)).corpo.providers[0].configured, false);
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/settings`, { model: 's3-pro-free', scopes: ['morph-voice'] })).status, 200);
+  assert.equal((await fishStatus()).configurado, true, 'legacy env key remains compatible when MORPH Voice is explicitly authorized');
+  assert.equal((await pedir('GET', securityBase)).corpo.providers[0].configured, true);
+  await pedir('POST', `${securityBase}/providers/fish/settings`, { model: 's3-pro-free', scopes: [] });
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' }, host, { 'x-painel': '0' })).status, 403);
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' }, host, { origin: 'http://attacker.test' })).status, 403);
+  const stored = await pedir('POST', `${securityBase}/providers/fish/secret`, { secret: 'synthetic-secret-for-test' });
+  assert.equal(stored.status, 200);
+  assert.equal(JSON.stringify(stored.corpo).includes('synthetic-secret-for-test'), false);
+  const listed = await pedir('GET', securityBase);
+  assert.equal(JSON.stringify(listed.corpo).includes('synthetic-secret-for-test'), false);
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/test`, {})).status, 409, 'test route refuses absent module scope without contacting Fish');
+  assert.equal((await pedir('POST', `${securityBase}/providers/fish/remove`, {})).status, 200);
 
   // Status real por provedor: nada testado ainda; depois do teste, disponibilidade, login e modelos descobertos.
   const antes = (await pedir('GET', b)).corpo;

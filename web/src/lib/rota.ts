@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Rotas da v0.1.0. Hash para funcionar servido como estático pelo servidor. */
-export type Rota = 'home' | 'foco' | 'canais' | 'lowticket' | 'revisao' | 'recentes' | 'video' | 'morph';
+export type Rota = 'home' | 'foco' | 'canais' | 'lowticket' | 'revisao' | 'recentes' | 'video' | 'morph' | 'settings';
 
 export const caminhos: Record<Rota, string> = {
   home: '#/',
@@ -12,6 +12,7 @@ export const caminhos: Record<Rota, string> = {
   recentes: '#/recentes',
   video: '#/canais',
   morph: '#/morph',
+  settings: '#/settings/connections',
 };
 
 function caminhoDaRota(): string {
@@ -27,7 +28,7 @@ function caminhoDaRota(): string {
 function lerRota(): Rota {
   const hash = caminhoDaRota().replace(/^#\/?/, '').split(/[/?]/);
   if (hash[0] === 'canais' && hash.includes('videos')) return 'video';
-  return hash[0] === 'foco' || hash[0] === 'canais' || hash[0] === 'lowticket' || hash[0] === 'revisao' || hash[0] === 'recentes' || hash[0] === 'morph'
+  return hash[0] === 'settings' || hash[0] === 'foco' || hash[0] === 'canais' || hash[0] === 'lowticket' || hash[0] === 'revisao' || hash[0] === 'recentes' || hash[0] === 'morph'
     ? hash[0] as Rota : 'home';
 }
 

@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
+// Never let a machine-level production marker enable the vault in the dev server.
+process.env.PAINEL_EXECUTION_MODE = 'development';
+
 const processes = [
   spawn(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'server', '--watch'], { stdio: 'inherit' }),
   spawn(process.execPath, ['--watch', 'dist/server/src/main.js', '--dev'], { stdio: 'inherit' }),

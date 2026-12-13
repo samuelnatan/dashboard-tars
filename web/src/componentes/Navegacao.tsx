@@ -1,4 +1,4 @@
-import { AudioLines, Clapperboard, ClipboardCheck, Clock3, Film, FileText, House, Library, Scale, Server, ShoppingBag, Timer, LayoutDashboard } from 'lucide-react';
+import { AudioLines, Clapperboard, ClipboardCheck, Clock3, Film, FileText, House, Library, Scale, Server, ShoppingBag, Timer, LayoutDashboard, Settings } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { usePainel } from '../dados/painel';
 import { appDaRota } from '../lib/apps';
@@ -23,6 +23,7 @@ const PAINEL: Item[] = [
 const AREAS: Item[] = [
   { rota: 'canais', rotulo: 'Canais', icone: Clapperboard },
   { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag },
+  { rota: 'settings', rotulo: 'Settings · Connections', icone: Settings },
 ];
 
 const MORPH: Item[] = [
