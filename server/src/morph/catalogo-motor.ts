@@ -1,5 +1,5 @@
 import { copyFileSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, join, parse, resolve } from 'node:path';
+import { dirname, join, parse, resolve, sep } from 'node:path';
 
 /**
  * Dados oficiais do catálogo de motion no root efetivo do executor (OCE-64).
@@ -111,6 +111,40 @@ export function conferirCatalogoMotor(dados: string, estilos: readonly string[],
       catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') p.push(`Destino inseguro: ${(e as Error).message}`); }
     }
     if (!achou) p.push(`motion_pacotes/${id}/pacote.json ausente.`);
+  }
+  return p;
+}
+
+/**
+ * Fontes que o estilo declara em `assets/*.css` (`url(*.ttf|otf|woff|woff2)`) e que faltam no root de dados (OCE-64).
+ *
+ * Binários (fontes, GSAP) nunca entram no git: o importador os descarta e quem os provisiona é `scripts/morph-import/provisionar_binarios.py`
+ * (origem fixada pelo importador, regras.py). Sem a fonte, o servidor local do motor responde 404 e cenas que fazem `await document.fonts.load(...)`
+ * sem `catch` (ex.: `lemo.archive-lighttable/assets/mesa.js`) nunca chegam a `window.READY`: o motor só falha 30 s depois, com
+ * `Waiting failed | Runtime.callFunctionOn timed out`. Esta conferência troca esse sintoma por uma causa nomeada, antes de abrir o navegador.
+ * Não altera timeouts nem o comportamento do motor original; só lê.
+ */
+export function conferirFontesDoEstilo(dados: string, estilos: readonly string[]): string[] {
+  const p: string[] = [];
+  let raiz: string;
+  try { raiz = realpathSync(join(dados, 'motion_pacotes')); } catch { return p; } // sem pacotes: conferirCatalogoMotor já relata
+  for (const id of estilos) {
+    if (!ESTILO_VALIDO.test(id)) continue;
+    const assets = join(raiz, id, 'assets');
+    let css: string[];
+    try { css = readdirSync(assets).filter(n => n.toLowerCase().endsWith('.css')); } catch { continue; }
+    for (const arq of css) {
+      let txt: string;
+      try { txt = readFileSync(join(assets, arq), 'utf8'); } catch { continue; }
+      for (const m of txt.matchAll(/url\(\s*(['"]?)([^)'"?#]+\.(?:ttf|otf|woff2?))\1\s*\)/gi)) {
+        const ref = m[2]!.trim();
+        if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(ref)) continue; // só relativos ao estilo; nada de URL ou caminho absoluto
+        const alvo = resolve(assets, ref);
+        if (!alvo.startsWith(resolve(assets) + sep)) continue; // sai da pasta de assets: ignora
+        const msg = `fonte ${id}/assets/${ref} ausente (binário fora do git; provisionar com scripts/morph-import/provisionar_binarios.py).`;
+        if (!existsSync(alvo) && !p.includes(msg)) p.push(msg);
+      }
+    }
   }
   return p;
 }

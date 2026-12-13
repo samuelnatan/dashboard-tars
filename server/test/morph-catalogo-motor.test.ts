@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import type { JobRender } from '../../shared/morph.js';
 import { Amostras, ErroAmostras, type FarmaDeAmostras } from '../src/morph/biblioteca/amostras.js';
 import { BibliotecaCriativa } from '../src/morph/biblioteca/biblioteca.js';
-import { conferirCatalogoMotor, garantirCatalogoMotor } from '../src/morph/catalogo-motor.js';
+import { conferirCatalogoMotor, conferirFontesDoEstilo, garantirCatalogoMotor } from '../src/morph/catalogo-motor.js';
 import { executar } from '../src/morph/executor.js';
 
 const IDS = ['lemo.archive-lighttable', 'lemo.kino-montage', 'lemo.satellite-briefing', 'motor_morph.arquivo', 'motor_morph.webdoc'];
@@ -96,6 +96,24 @@ test('sem fonte oficial e sem os pacotes, a conferência falha e aponta o arquiv
     assert.match(r.problemas.join('|'), /id de estilo inválido/);
     writeFileSync(join(dados, 'motion_pacotes', 'catalogo.json'), '{ruim');
     assert.match(conferirCatalogoMotor(dados, []).join('|'), /catalogo\.json não é JSON válido/);
+  } finally { rmSync(dados, { recursive: true, force: true }); }
+});
+
+test('regressão OCE-64: fonte declarada no CSS do estilo e ausente no root de dados é nomeada antes do motor abrir o navegador', () => {
+  const dados = pasta();
+  try {
+    const r0 = garantirCatalogoMotor(programa, dados, ['lemo.archive-lighttable']);
+    assert.equal(r0.ok, true, r0.problemas.join('; ')); // o catálogo (texto) está completo; os binários nunca vêm do git
+    const faltas = conferirFontesDoEstilo(dados, ['lemo.archive-lighttable', '../fuga']);
+    assert.deepEqual(faltas.map(f => f.match(/assets\/(\S+) ausente/)![1]).sort(),
+      ['IBMPlexMono-400.ttf', 'IBMPlexMono-500.ttf', 'IBMPlexSans-400.ttf', 'IBMPlexSans-500.ttf', 'IBMPlexSerif-500.ttf']);
+    assert.match(faltas[0]!, /provisionar_binarios\.py/);
+    // provisionadas, a conferência passa; caminho absoluto, URL e fuga do diretório de assets são ignorados
+    const assets = join(dados, 'motion_pacotes', 'lemo.archive-lighttable', 'assets');
+    for (const n of ['IBMPlexMono-400', 'IBMPlexMono-500', 'IBMPlexSans-400', 'IBMPlexSans-500', 'IBMPlexSerif-500']) writeFileSync(join(assets, `${n}.ttf`), 'x');
+    writeFileSync(join(assets, 'extra.css'), "@font-face{src:url(https://x/a.ttf)}@font-face{src:url(/etc/b.ttf)}@font-face{src:url('../../c.ttf')}");
+    assert.deepEqual(conferirFontesDoEstilo(dados, ['lemo.archive-lighttable']), []);
+    assert.deepEqual(conferirFontesDoEstilo(join(dados, 'nao-existe'), ['lemo.archive-lighttable']), []);
   } finally { rmSync(dados, { recursive: true, force: true }); }
 });
 

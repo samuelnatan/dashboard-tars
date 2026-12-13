@@ -1,4 +1,4 @@
-import { garantirCatalogoMotor } from './catalogo-motor.js';
+import { conferirFontesDoEstilo, garantirCatalogoMotor } from './catalogo-motor.js';
 
 /**
  * Conferência/sincronização do catálogo no executor, chamada pelo coordenador por SSH antes de aceitar amostras.
@@ -11,5 +11,7 @@ try { config = JSON.parse(texto) as typeof config; } catch { console.error('conf
 if (typeof config.dados !== 'string' || !Array.isArray(config.estilos) || !config.estilos.length ||
     (config.programa !== null && typeof config.programa !== 'string')) { console.error('configuração incompleta'); process.exit(2); }
 const r = garantirCatalogoMotor(config.programa, config.dados, config.estilos);
+r.problemas.push(...conferirFontesDoEstilo(config.dados, config.estilos));
+r.ok = r.problemas.length === 0;
 console.log(JSON.stringify(r));
 process.exit(r.ok ? 0 : 3);
