@@ -4,7 +4,7 @@ import { ClienteFila, ExecutorRender, extrairQuadroComFfmpeg, medirComFfmpeg } f
 import { SupervisorMotor } from './supervisor.js';
 
 /**
- * Ponto de entrada do executor (roda no SamPC, lançado por SSH pelo coordenador do Samnote).
+ * Ponto de entrada do executor (roda no executor remoto, lançado por SSH pelo coordenador).
  * A configuração, com o token, chega por uma linha JSON na entrada padrão. Sai sozinho quando a fila fica ociosa.
  */
 interface Config {

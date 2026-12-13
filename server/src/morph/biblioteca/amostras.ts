@@ -46,7 +46,7 @@ export class ErroAmostras extends Error {
 export const pacoteDoId = (id: string): string => id.replace(/^estilo:/, '');
 
 /**
- * Amostras reais por estilo: o arquivo fica fora do git (SamPC e pasta de recebidos do Samnote) e a Creative Library guarda só o
+ * Amostras reais por estilo: o arquivo fica fora do git no executor e no armazenamento do recebedor; a Creative Library guarda só o
  * hash, o resumo do ffprobe e a verificação visual. Sem amostra recebida e verificada, o estilo nunca é funcional.
  */
 export class Amostras {
@@ -127,7 +127,7 @@ export class Amostras {
       }
       if (job.estado !== 'concluido' || !job.saida) continue;
       const rec = farm.recebido(job.id);
-      if (!rec) continue; // só vale depois de recebida e conferida no Samnote
+      if (!rec) continue; // só vale depois de recebida e conferida pelo recebedor
       if (rec.sha256 !== job.saida.sha256) continue;
       if (problemasDoRelatorio(job.saida, job.entradas).length) continue;
       const atual = this.db.prepare('SELECT sha256 FROM morph_biblioteca_amostra WHERE estilo_id = ? AND tipo = ?').get(id, tipo) as { sha256: string } | undefined;
