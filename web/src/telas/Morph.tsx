@@ -1,5 +1,6 @@
 import { secoesInfo } from '../lib/morph';
 import { caminhoMorph, type SecaoMorph } from '../lib/rota';
+import { MorphVoz } from './MorphVoz';
 import { ProvenienciaLicencas } from './ProvenienciaLicencas';
 
 /** Shell do MORPH: cada seção ainda é um destino navegável; o conteúdo entra nas issues de M03 em diante. */
@@ -22,6 +23,8 @@ export function Morph({ secao }: { secao: SecaoMorph }) {
             </li>
           ))}
         </ul>
+      ) : secao === 'voz' ? (
+        <MorphVoz />
       ) : (
         <p className="morph-vazio">Esta seção chega nas próximas entregas do MORPH. A navegação já está ativa.</p>
       )}
