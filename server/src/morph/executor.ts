@@ -7,6 +7,7 @@ import { basename, join } from 'node:path';
 import { etapasMotor, type EtapaMotor, type JobRender, type RelatorioArquivo, type StreamRelatorio } from '../../../shared/morph.js';
 import type { PortaMotor } from './porta.js';
 import { problemasDoRelatorio } from './validacao.js';
+import { argsFfmpegVertical, ehVertical, entradasVertical, problemasEntradasVertical } from './vertical.js';
 
 /**
  * Executor de render do SamPC (ou de qualquer máquina). Sem IA: pega job da fila, roda o Motor MORPH,
@@ -105,6 +106,9 @@ export interface OpcoesExecutor {
   /** Pasta das saídas validadas. Só recebe arquivos novos. */
   saida: string;
   medir: (arquivo: string) => Promise<Medidas>;
+  /** FFmpeg do perfil 9:16 (padrão: `ffmpeg` do PATH) e o encoder de vídeo (padrão `libx264`; `h264_nvenc` onde houver GPU). */
+  ffmpeg?: string;
+  encoderVertical?: string;
   /** Sai quando a fila fica sem trabalho por este tempo. */
   ociosoMs?: number;
   pollMs?: number;
@@ -190,6 +194,7 @@ export class ExecutorRender {
     };
     let copiaProjeto: string | null = null;
     let arquivoFinal: string | null = null;
+    let arquivoParcial: string | null = null;
     try {
       const entradas = job.entradas as { projeto?: unknown; ate?: unknown; desde?: unknown; arquivo?: unknown; timeout_s?: unknown };
       if (job.etapa !== 'render') throw new Definitivo(`Etapa de job desconhecida: ${job.etapa}.`);
@@ -203,9 +208,30 @@ export class ExecutorRender {
       const mestre = join(this.o.dados, 'projetos', projeto);
       if (!(await stat(mestre).catch(() => null))?.isDirectory()) throw new Definitivo(`O projeto ${projeto} não existe na pasta de dados do motor.`);
 
+      const vertical = ehVertical(job.entradas);
+      let produzido: string;
+      let pastaCopia = '';
+      if (vertical) {
+        // Perfil 9:16 (OCE-70): só FFmpeg sobre material já existente; o Motor MORPH importado não participa (9:16 dele é da versão paga).
+        const problemasV = problemasEntradasVertical(job.entradas);
+        if (problemasV.length) throw new Definitivo(problemasV.join('; ') + '.');
+        const ev = entradasVertical(job.entradas);
+        const fonte = join(mestre, ev.fonte);
+        if (!(await stat(fonte).catch(() => null))?.isFile()) throw new Definitivo(`A fonte ${ev.fonte} não existe no projeto ${projeto}.`);
+        await mkdir(join(this.o.saida, '.parciais'), { recursive: true });
+        produzido = join(this.o.saida, '.parciais', `${job.id.slice(0, 8)}-t${cerca}.mp4`);
+        arquivoParcial = produzido;
+        estado.mensagem = 'FFmpeg vertical 9:16';
+        await bater();
+        await registrar(`FFmpeg: ${ev.duracao_s} s de ${ev.fonte} a partir de ${ev.inicio_s} s, enquadrado em 1080x1920.`);
+        const r = await executar(this.o.ffmpeg ?? 'ffmpeg', argsFfmpegVertical(fonte, produzido, ev, this.o.encoderVertical), 600_000);
+        if (r.codigo !== 0) throw new Error(`FFmpeg falhou: ${r.erro.trim().split(/\r?\n/).at(-1) ?? r.codigo}`);
+        estado.progresso = 0.9;
+        if (estado.perdido) throw new Abortado();
+      } else {
       // O mestre nunca é tocado: o render roda numa cópia de trabalho, com nome próprio por tentativa.
       copiaProjeto = `${projeto}-r${job.id.slice(0, 8)}-t${cerca}`;
-      const pastaCopia = join(this.o.dados, 'projetos', copiaProjeto);
+      pastaCopia = join(this.o.dados, 'projetos', copiaProjeto);
       estado.mensagem = 'copiando o projeto';
       await bater();
       await cp(mestre, pastaCopia, { recursive: true, errorOnExist: true, force: false });
@@ -242,7 +268,8 @@ export class ExecutorRender {
       // Arquivo novo, validado e só então declarado.
       estado.mensagem = 'validando o arquivo';
       estado.progresso = 0.92;
-      const produzido = join(pastaCopia, relativo);
+      produzido = join(pastaCopia, relativo);
+      }
       if (!(await stat(produzido).catch(() => null))?.isFile()) throw new Error(`O motor não gerou ${relativo}.`);
       const hash = await sha256(produzido);
       const ext = (basename(produzido).match(/\.[A-Za-z0-9]+$/)?.[0] ?? '.mp4').toLowerCase();
@@ -266,7 +293,7 @@ export class ExecutorRender {
         throw new Error(`O Dashboard reprovou o arquivo (${r.status}): ${String(r.corpo.erro ?? '')}`.slice(0, 300));
       }
       arquivoFinal = null; // aceito: fica
-      await rm(pastaCopia, { recursive: true, force: true }); // a cópia de trabalho já cumpriu o papel
+      if (pastaCopia) await rm(pastaCopia, { recursive: true, force: true }); // a cópia de trabalho já cumpriu o papel
       copiaProjeto = null;
     } catch (erro) {
       if (erro instanceof Abortado) {
@@ -279,6 +306,7 @@ export class ExecutorRender {
         this.escrever(`[${job.id.slice(0, 8)}] falhou: ${mensagem}`);
       }
     } finally {
+      if (arquivoParcial) await rm(arquivoParcial, { force: true }).catch(() => undefined);
       clearInterval(batimento);
     }
   }

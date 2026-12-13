@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { EstadoJobRender, JobRender, LogRender, RelatorioArquivo, SaidaRender } from '../../../shared/morph.js';
 import { transacao } from '../banco.js';
 import { canonico, chaveJob, problemasDoRelatorio } from './validacao.js';
+import { ehVertical, problemasEntradasVertical } from './vertical.js';
 
 export { canonico, chaveJob, problemasDoRelatorio } from './validacao.js';
 
@@ -90,6 +91,11 @@ export class FilaRender {
     if (typeof etapa !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(etapa)) throw new ErroFila(400, 'invalido', 'Etapa inválida.');
     if (!entradas || typeof entradas !== 'object' || Array.isArray(entradas) || canonico(entradas).length > 20_000) {
       throw new ErroFila(400, 'invalido', 'Entradas inválidas.');
+    }
+    if (ehVertical(entradas)) {
+      const problemas = problemasEntradasVertical(entradas);
+      if (etapa !== 'render') problemas.unshift('o perfil 9:16 só existe na etapa render');
+      if (problemas.length) throw new ErroFila(400, 'invalido', `Entradas do perfil 9:16 inválidas: ${problemas.join('; ')}.`);
     }
     const chave = chaveJob(etapa, entradas);
     return transacao(this.db, () => {
