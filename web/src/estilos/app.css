@@ -1419,7 +1419,7 @@ a.id-tarefa:hover {
     border-right: 0;
   }
   .nav-interno {
-    position: static;
+    position: relative; /* contém os rótulos só-leitor, que senão estouram a largura */
     height: auto;
     flex-direction: row;
     align-items: center;
@@ -1511,3 +1511,176 @@ a.id-tarefa:hover {
 .canais-lista img { width: 42px; height: 42px; border-radius: 50%; }
 .canais-lista span { display: grid; gap: 3px; }
 .canais-mensagem, .canais-nota { color: var(--tinta-3); }
+
+/* ---------- Seletor de aplicações e shell do MORPH (OCE-51) ---------- */
+.seletor-apps {
+  position: relative;
+}
+.seletor-apps-botao {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--e-1) var(--e-2);
+  border: 1px solid transparent;
+  border-radius: var(--raio-sm);
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  cursor: pointer;
+}
+.seletor-apps-botao:hover,
+.seletor-apps-botao[aria-expanded='true'] {
+  background: var(--superficie-3);
+}
+.seletor-apps-botao:focus-visible,
+.seletor-apps-opcao:focus-visible {
+  outline: none;
+  box-shadow: var(--anel-foco);
+}
+.seletor-apps-nome {
+  font-weight: 700;
+  font-size: var(--t-lg);
+  white-space: nowrap;
+}
+.seletor-apps-botao .lucide {
+  margin-left: auto;
+  color: var(--tinta-3);
+}
+.seletor-apps-marca {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: var(--t-sm);
+  background: var(--acento);
+  color: var(--acento-tinta);
+}
+.seletor-apps-marca[data-app='tars'] {
+  background: oklch(0.9 0.19 124);
+  color: oklch(0.2 0.04 124);
+}
+.seletor-apps-marca[data-app='morph'] {
+  background: var(--morph);
+  color: var(--morph-tinta);
+}
+.seletor-apps-lista {
+  position: absolute;
+  z-index: var(--z-popover);
+  top: calc(100% + var(--e-2));
+  left: 0;
+  min-width: 248px;
+  display: grid;
+  gap: 2px;
+  padding: var(--e-2);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-md);
+  box-shadow: var(--sombra-elevada);
+}
+.seletor-apps-opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 48px;
+  padding: var(--e-2) var(--e-3);
+  border-radius: var(--raio-sm);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.seletor-apps-opcao:hover {
+  background: var(--superficie-3);
+}
+.seletor-apps-opcao[aria-current='true'] {
+  background: var(--superficie-3);
+}
+.seletor-apps-textos {
+  display: grid;
+  min-width: 0;
+}
+.seletor-apps-titulo {
+  font-weight: 600;
+}
+.seletor-apps-desc {
+  font-size: var(--t-xs);
+  color: var(--tinta-3);
+}
+.seletor-apps-opcao > svg:last-child {
+  margin-left: auto;
+  color: var(--acento-texto);
+}
+
+.morph-tela {
+  display: grid;
+  gap: var(--e-4);
+  max-width: 880px;
+  align-content: start;
+}
+.morph-atalhos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--e-3);
+}
+.morph-atalho {
+  display: grid;
+  gap: var(--e-1);
+  height: 100%;
+  padding: var(--e-4);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-md);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.morph-atalho span {
+  font-size: var(--t-sm);
+  color: var(--tinta-3);
+}
+.morph-atalho:hover {
+  border-color: var(--acento);
+}
+.morph-atalho:focus-visible {
+  outline: none;
+  box-shadow: var(--anel-foco);
+}
+.morph-vazio {
+  color: var(--tinta-3);
+}
+
+@media (max-width: 1439px) {
+  .seletor-apps-botao {
+    justify-content: center;
+    padding: 0;
+  }
+  .seletor-apps-lista {
+    left: 0;
+  }
+  .seletor-apps-lista .seletor-apps-desc {
+    display: block;
+  }
+}
+@media (max-width: 760px) {
+  .seletor-apps {
+    flex: none;
+  }
+  .seletor-apps-botao {
+    width: auto;
+    padding: var(--e-1);
+  }
+  /* A barra do topo rola na horizontal e cortaria a lista: fixa abaixo dela. */
+  .seletor-apps-lista {
+    position: fixed;
+    top: 60px;
+    left: var(--e-4);
+    right: var(--e-4);
+    min-width: 0;
+  }
+}
+.morph-tela > .em-breve-selo,
+.morph-tela > .botao {
+  justify-self: start;
+}

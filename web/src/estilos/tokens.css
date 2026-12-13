@@ -103,3 +103,25 @@
     --dur-media: 0ms;
   }
 }
+
+/*
+ * Acento secundário do MORPH Studio (OCE-51): violeta. Dentro de
+ * .casca[data-app='morph'] ele assume o papel de --acento, então botões,
+ * seleção e foco herdam a cor sem regras novas. O verde segue sendo do TARS.
+ */
+:root {
+  --morph: oklch(0.78 0.13 295);
+  --morph-hover: oklch(0.83 0.12 295);
+  --morph-tinta: oklch(0.2 0.04 295);
+  --morph-suave: oklch(0.78 0.13 295 / 0.14);
+  --morph-trilho: oklch(0.4 0.08 295);
+  --morph-texto: oklch(0.82 0.12 295);
+}
+[data-app='morph'] {
+  --acento: var(--morph);
+  --acento-hover: var(--morph-hover);
+  --acento-tinta: var(--morph-tinta);
+  --acento-suave: var(--morph-suave);
+  --acento-trilho: var(--morph-trilho);
+  --acento-texto: var(--morph-texto);
+}
