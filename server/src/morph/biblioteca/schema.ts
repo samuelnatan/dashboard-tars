@@ -51,7 +51,7 @@ export function validarEntrada(x: unknown): string[] {
   else if ((x.amostras as { ref: string }[]).some(a => absoluto.test(a.ref))) p.push('amostra com caminho absoluto');
   else if ((x.amostras as { ref: string }[]).some(a => escapaDaRaiz(a.ref))) p.push('amostra com caminho que sai da raiz (..)');
   const pr = x.proveniencia;
-  if (!eObjeto(pr) || !eTexto(pr.origem) || !eTexto(pr.caminho) || !['motor-morph/motion_pacotes', 'legado'].includes(pr.fonte as string)) p.push('proveniencia inválida');
+  if (!eObjeto(pr) || !eTexto(pr.origem) || !eTexto(pr.caminho) || !['motor-morph/motion_pacotes', 'legado', 'studio-lab'].includes(pr.fonte as string)) p.push('proveniencia inválida');
   else if (absoluto.test(pr.caminho)) p.push('proveniencia com caminho absoluto');
   else if (escapaDaRaiz(pr.caminho)) p.push('proveniencia com caminho que sai da raiz (..)');
   const l = x.licenca;

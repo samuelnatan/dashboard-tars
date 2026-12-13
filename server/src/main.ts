@@ -36,6 +36,8 @@ import { RoteiroSkills } from './morph/roteiro-skills.js';
 import { tratarProducao } from './morph/producao-rotas.js';
 import { BibliotecaCriativa } from './morph/biblioteca/biblioteca.js';
 import { tratarBiblioteca } from './morph/biblioteca/rotas.js';
+import { StudioLab } from './morph/lab.js';
+import { tratarLab } from './morph/lab-rotas.js';
 import { BrainArquivos } from './morph/brain-port.js';
 import { Memoria } from './morph/memoria.js';
 import { tratarMemoria } from './morph/memoria-rotas.js';
@@ -123,6 +125,10 @@ const revisoes = new Revisoes(db, eventos, reviewTest);
 const reviewWebhook = carregarWebhookReview();
 const reviewOwner = process.env.PAINEL_REVIEW_OWNER?.toLowerCase();
 const brainRoot = process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : '');
+export const lab = new StudioLab(db, brainCanais, execucao, biblioteca, memoria, {
+  aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','),
+  raiz: () => process.env.BRAIN_ROOT || brainRoot,
+});
 const ackDelay = Number(process.env.PAINEL_REVIEW_ACK_TIMEOUT_MS);
 const feedbackReview = new FeedbackReview(db, revisoes, linha => postarDecisao(reviewWebhook, brainRoot, linha), texto => {
   const semWebhook = reviewWebhook ? texto.replaceAll(reviewWebhook.href, '[configuração privada]') : texto;
@@ -270,6 +276,7 @@ export const server = createServer(async (req, res) => {
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
       if (await tratarProducao(producao, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
       if (await tratarBiblioteca(biblioteca, req, path, searchParams, json)) return;
+      if (await tratarLab(lab, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return;
       if (path === rotasCanais.base || path.startsWith(rotasCanais.base + '/')) {
         try {
           const p = path.slice(rotasCanais.base.length).split('/').filter(Boolean).map(decodeURIComponent);
