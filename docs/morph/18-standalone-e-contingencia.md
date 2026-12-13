@@ -25,8 +25,10 @@ um ambiente mínimo (sem as variáveis do Dashboard).
 - Descoberta do executável: variável de ambiente (como `codex_exe` e `claude_exe`), PATH,
   `~/.local/bin/claude` e `agy` em `LOCALAPPDATA`; o Claude Code de dentro do app desktop
   (`Claude-Data`) nunca é usado.
-- Execução não interativa com o pedido pela entrada padrão (`codex exec ... -`, `claude --print`,
-  `agy --print`), somente leitura no Codex.
+- Execução não interativa com o pedido pela entrada padrão:
+  - Codex: `codex exec --skip-git-repo-check --ephemeral --color never --sandbox read-only -` (prompt em texto puro e saída em texto, somente leitura).
+  - Claude Code: `claude --print --output-format text` (prompt em texto puro e saída em texto).
+  - Antigravity: `agy --input-format stream-json --output-format stream-json` (envia `{"event":"user","message":{"content":...}}` por `stdin` e lê incrementalmente linha a linha o último evento `result` em `stdout`, exigindo `status === "SUCCESS"`).
 - Detecção de login vencido pelo texto do erro.
 
 ## Adaptador Standalone

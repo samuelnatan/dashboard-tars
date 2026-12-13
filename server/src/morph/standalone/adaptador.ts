@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import type { CapacidadesExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../../shared/morph-execucao.js';
 import { CLIS, SEM_LOGIN, detectarTodas, localizar, type CliDef, type CliDetectada, type CliId } from './clis.js';
 
@@ -53,23 +54,37 @@ export function promptDoPedido(p: PedidoDeEtapa): string {
   ].join('\n');
 }
 
+interface EventoStreamJson {
+  event?: string;
+  error?: string | { message?: string };
+  message?: string | { content?: string };
+  result?: { status?: string; response?: string; error?: string | { message?: string }; message?: string };
+}
+
+function extrairTextoErro(val: unknown): string {
+  if (typeof val === 'string') return val.trim();
+  if (val && typeof val === 'object' && 'message' in val && typeof (val as { message?: unknown }).message === 'string') {
+    return (val as { message: string }).message.trim();
+  }
+  return '';
+}
+
+function detalheDoResultado(evento: EventoStreamJson | null): string | null {
+  if (!evento) return null;
+  const candidatos = [
+    extrairTextoErro(evento.result?.error),
+    extrairTextoErro(evento.result?.message),
+    extrairTextoErro(evento.result?.response),
+    extrairTextoErro(evento.error),
+    extrairTextoErro(evento.message),
+  ];
+  return candidatos.find(Boolean) ?? null;
+}
+
 function entradaDaCli(def: CliDef, prompt: string): string {
   return def.id === 'antigravity'
     ? `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`
     : prompt;
-}
-
-function respostaDaCli(def: CliDef, stdout: string): string | null {
-  if (def.id !== 'antigravity') return stdout.trim() || null;
-  for (const linha of stdout.trim().split(/\r?\n/).reverse()) {
-    try {
-      const evento = JSON.parse(linha) as { event?: string; result?: { status?: string; response?: string } };
-      if (evento.event === 'result' && evento.result?.status === 'SUCCESS' && typeof evento.result.response === 'string') {
-        return evento.result.response.trim() || null;
-      }
-    } catch { /* ignora eventos de progresso incompletos ou desconhecidos */ }
-  }
-  return null;
 }
 
 interface Rodada { estado: StatusExecucao['estado']; detalhe: string | null; cli: CliDef; proc: ChildProcess | null }
@@ -121,31 +136,101 @@ export class AdaptadorStandalone implements PortaExecucao {
     });
     const r: Rodada = { estado: 'rodando', detalhe: null, cli: def, proc };
     this.rodadas.set(ref.id, r);
-    let saida = '', erro = '';
-    proc.stdout?.on('data', (d: Buffer) => { if (saida.length < 1_000_000) saida += d.toString('utf8'); });
-    proc.stderr?.on('data', (d: Buffer) => { if (erro.length < 100_000) erro += d.toString('utf8'); });
+    let saida = '', erro = '', linhaPendente = '', ultimosTrechos = '';
+    let ultimoResult: EventoStreamJson | null = null;
+    const decOut = new StringDecoder('utf8');
+    const decErr = new StringDecoder('utf8');
+    const processarLinhaStream = (linha: string) => {
+      const limpa = linha.trim();
+      if (!limpa) return;
+      ultimosTrechos = `${ultimosTrechos}\n${limpa}`.slice(-4000);
+      try {
+        const evento = JSON.parse(limpa) as EventoStreamJson;
+        if (evento.event === 'result') ultimoResult = evento;
+      } catch { /* ignora eventos de progresso incompletos ou desconhecidos */ }
+    };
+    const alimentarStream = (chunk: string) => {
+      linhaPendente += chunk;
+      let idx = linhaPendente.indexOf('\n');
+      while (idx !== -1) {
+        processarLinhaStream(linhaPendente.slice(0, idx));
+        linhaPendente = linhaPendente.slice(idx + 1);
+        idx = linhaPendente.indexOf('\n');
+      }
+      if (linhaPendente.length > 1_000_000) linhaPendente = linhaPendente.slice(-1_000_000);
+    };
+    proc.stdout?.on('data', (d: Buffer) => {
+      const chunk = decOut.write(d);
+      if (def.id === 'antigravity') alimentarStream(chunk);
+      else if (saida.length < 1_000_000) saida += chunk.slice(0, 1_000_000 - saida.length);
+    });
+    proc.stderr?.on('data', (d: Buffer) => {
+      const chunk = decErr.write(d);
+      if (erro.length < 100_000) erro += chunk.slice(0, 100_000 - erro.length);
+    });
     const perder = () => { if (r.estado === 'rodando') { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: a CLI foi encerrada e nada foi gravado.'; } try { proc.kill(); } catch { /* já saiu */ } };
     const batida = guarda ? setInterval(() => { if (r.estado === 'rodando' && !guarda.renovar()) perder(); }, this.o.batidaMs ?? 5 * 60_000) : null;
     batida?.unref();
-    const prazo = setTimeout(() => { if (r.estado === 'rodando') { r.estado = 'falhou'; r.detalhe = 'A CLI estourou o prazo.'; proc.kill(); } }, this.o.prazoMs ?? 20 * 60_000);
+    const prazo = setTimeout(() => { if (r.estado === 'rodando') { r.estado = 'falhou'; r.detalhe = 'A CLI estourou o prazo.'; try { proc.kill(); } catch { /* já saiu */ } } }, this.o.prazoMs ?? 20 * 60_000);
     prazo.unref();
     proc.once('error', e => { clearTimeout(prazo); if (batida) clearInterval(batida); r.estado = 'falhou'; r.detalhe = `Falha ao abrir ${def.nome}: ${e.message.slice(0, 120)}`; r.proc = null; });
-    proc.once('close', code => {
+    proc.once('close', async code => {
       clearTimeout(prazo);
       if (batida) clearInterval(batida);
       r.proc = null;
+      const restoOut = decOut.end();
+      const restoErr = decErr.end();
+      if (restoErr && erro.length < 100_000) erro += restoErr.slice(0, 100_000 - erro.length);
+      if (def.id === 'antigravity') {
+        if (restoOut) alimentarStream(restoOut);
+        if (linhaPendente.trim()) processarLinhaStream(linhaPendente);
+        linhaPendente = '';
+      } else if (restoOut && saida.length < 1_000_000) {
+        saida += restoOut.slice(0, 1_000_000 - saida.length);
+      }
       if (r.estado !== 'rodando') return; // cancelada ou já falhou por prazo
-      const texto = `${erro}\n${saida}`.slice(-4000);
+      const detalheFalha = def.id === 'antigravity' ? detalheDoResultado(ultimoResult) : null;
+      const temSemLogin = SEM_LOGIN.test(erro.slice(-4000)) || (detalheFalha ? SEM_LOGIN.test(detalheFalha) : false)
+        || SEM_LOGIN.test((def.id === 'antigravity' ? ultimosTrechos : saida).slice(-4000));
       if (code === 0) {
-        const resposta = respostaDaCli(def, saida);
-        if (!resposta) { r.estado = 'falhou'; r.detalhe = `${def.nome} encerrou sem resultado bem-sucedido.`; return; }
-        if (guarda && !guarda.finalizar()) { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: o resultado foi descartado e nada foi gravado.'; return; }
+        const resposta = def.id === 'antigravity'
+          ? (ultimoResult?.result?.status === 'SUCCESS' && typeof ultimoResult.result.response === 'string' ? ultimoResult.result.response.trim() || null : null)
+          : (saida.trim() || null);
+        if (!resposta) {
+          if (temSemLogin) {
+            r.estado = 'falhou'; r.detalhe = `${def.nome} sem login válido. Entre pelo fluxo oficial: ${def.loginOficial}. O MORPH não faz login.`;
+          } else {
+            const motivo = (detalheFalha || erro.trim()).slice(0, 400);
+            r.estado = 'falhou'; r.detalhe = motivo ? `${def.nome} encerrou sem resultado bem-sucedido: ${motivo}` : `${def.nome} encerrou sem resultado bem-sucedido.`;
+          }
+          return;
+        }
+        if (guarda && !guarda.renovar()) { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: o resultado foi descartado e nada foi gravado.'; return; }
+        const arquivoSaida = join(pasta, 'saida.txt');
+        try {
+          await writeFile(arquivoSaida, resposta);
+        } catch (err) {
+          if (r.estado === 'rodando') {
+            r.estado = 'falhou';
+            r.detalhe = `Falha ao gravar saída de ${def.nome}: ${(err as Error).message.slice(0, 200)}`;
+          }
+          return;
+        }
+        if (r.estado !== 'rodando') {
+          await rm(arquivoSaida, { force: true }).catch(() => undefined);
+          return;
+        }
+        if (guarda && !guarda.finalizar()) {
+          await rm(arquivoSaida, { force: true }).catch(() => undefined);
+          r.estado = 'cancelada'; r.detalhe = 'Lease perdido: o resultado foi descartado e nada foi gravado.';
+          return;
+        }
         r.estado = 'concluida'; r.detalhe = resposta.slice(0, 500);
-        void writeFile(join(pasta, 'saida.txt'), resposta).catch(() => undefined);
-      } else if (SEM_LOGIN.test(texto)) {
+      } else if (temSemLogin) {
         r.estado = 'falhou'; r.detalhe = `${def.nome} sem login válido. Entre pelo fluxo oficial: ${def.loginOficial}. O MORPH não faz login.`;
       } else {
-        r.estado = 'falhou'; r.detalhe = `${def.nome} terminou com código ${code ?? 'sinal'}.`;
+        const motivo = (detalheFalha || erro.trim()).slice(0, 300);
+        r.estado = 'falhou'; r.detalhe = motivo ? `${def.nome} terminou com código ${code ?? 'sinal'}: ${motivo}` : `${def.nome} terminou com código ${code ?? 'sinal'}.`;
       }
     });
     proc.stdin?.on('error', () => undefined);

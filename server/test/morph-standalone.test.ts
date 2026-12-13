@@ -30,8 +30,8 @@ const esperar = async (cond: () => boolean | Promise<boolean>, ms = 30_000) => {
 };
 const dir = (t: import('node:test').TestContext) => mkdtemp(join(tmpdir(), 'painel-standalone-')).then(p => { t.after(() => rm(p, { recursive: true, force: true }).catch(() => undefined)); return p; });
 /** Lança a CLI falsa no lugar da CLI real: nenhuma IA é chamada e nada gasta. */
-const lancador = (modo: string, registro: { env?: NodeJS.ProcessEnv; cwd?: string }[] = []): Lancador => (_exe, _args, op) => {
-  registro.push({ env: op.env as NodeJS.ProcessEnv, cwd: String(op.cwd) });
+const lancador = (modo: string, registro: { env?: NodeJS.ProcessEnv; cwd?: string; exe?: string; args?: string[] }[] = []): Lancador => (exe, args, op) => {
+  registro.push({ env: op.env as NodeJS.ProcessEnv, cwd: String(op.cwd), exe, args: [...args] });
   return spawn(process.execPath, [falsa, modo], op);
 };
 const standalone = (dados: string, modo: string, extra: Partial<ConstructorParameters<typeof AdaptadorStandalone>[0]> = {}) =>
@@ -76,6 +76,77 @@ test('Antigravity: resultado sem status SUCCESS falha e não grava saída', asyn
   assert.equal(s.estado, 'falhou');
   assert.match(s.detalhe ?? '', /sem resultado bem-sucedido/);
   assert.equal(await existe(join(dados, 'standalone', ref.id, 'saida.txt')), false);
+});
+
+test('Antigravity: stream-json > 1 MB com progressos, JSON inválido e UTF-8 partido entre chunks preserva o result', async t => {
+  const dados = await dir(t);
+  const registro: { args?: string[] }[] = [];
+  const a = standalone(dados, 'agy-grande-utf8', {
+    preferida: 'antigravity',
+    detectar: async () => [pronta('antigravity')],
+    lancar: lancador('agy-grande-utf8', registro),
+  });
+  const ref = { id: 'agy-grande', videoId: 'video-agy', etapa: 'roteiro' };
+  await a.run(pedido('roteiro', 'video-agy'), ref);
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando');
+  assert.deepEqual(registro[0]?.args, ['--input-format', 'stream-json', '--output-format', 'stream-json']);
+  const s = await a.status(ref);
+  assert.equal(s.estado, 'concluida');
+  assert.equal(await readFile(join(dados, 'standalone', ref.id, 'saida.txt'), 'utf8'), 'ação, coração, 🚀 — fim');
+});
+
+test('Antigravity: status FAILED com exit code 0 preserva detalhe e reconhece SEM_LOGIN', async t => {
+  const dados = await dir(t);
+  const a1 = standalone(dados, 'agy-falha-detalhe', { preferida: 'antigravity', detectar: async () => [pronta('antigravity')] });
+  const r1 = { id: 'agy-f1', videoId: 'video-agy', etapa: 'roteiro' };
+  await a1.run(pedido('roteiro', 'video-agy'), r1);
+  await esperar(async () => (await a1.status(r1)).estado !== 'rodando');
+  const s1 = await a1.status(r1);
+  assert.equal(s1.estado, 'falhou');
+  assert.match(s1.detalhe ?? '', /quota exceeded on upstream/);
+
+  const a2 = standalone(dados, 'agy-falha-semlogin', { preferida: 'antigravity', detectar: async () => [pronta('antigravity')] });
+  const r2 = { id: 'agy-f2', videoId: 'video-agy', etapa: 'roteiro' };
+  await a2.run(pedido('roteiro', 'video-agy'), r2);
+  await esperar(async () => (await a2.status(r2)).estado !== 'rodando');
+  const s2 = await a2.status(r2);
+  assert.equal(s2.estado, 'falhou');
+  assert.match(s2.detalhe ?? '', /sem login válido/);
+
+  const a3 = standalone(dados, 'agy-stderr-semlogin-stdout-longo', { preferida: 'antigravity', detectar: async () => [pronta('antigravity')] });
+  const r3 = { id: 'agy-f3', videoId: 'video-agy', etapa: 'roteiro' };
+  await a3.run(pedido('roteiro', 'video-agy'), r3);
+  await esperar(async () => (await a3.status(r3)).estado !== 'rodando');
+  assert.match((await a3.status(r3)).detalhe ?? '', /sem login válido/);
+
+  const a4 = standalone(dados, 'agy-multiplos-result', { preferida: 'antigravity', detectar: async () => [pronta('antigravity')] });
+  const r4 = { id: 'agy-f4', videoId: 'video-agy', etapa: 'roteiro' };
+  await a4.run(pedido('roteiro', 'video-agy'), r4);
+  await esperar(async () => (await a4.status(r4)).estado !== 'rodando');
+  const s4 = await a4.status(r4);
+  assert.equal(s4.estado, 'falhou');
+  assert.match(s4.detalhe ?? '', /segundo falhou/);
+  assert.equal(await existe(join(dados, 'standalone', r4.id, 'saida.txt')), false);
+});
+
+test('falha ao persistir saida.txt propaga erro e não marca execução nem lease como concluídos', async t => {
+  const dados = await dir(t);
+  const l = new Leases(new DatabaseSync(':memory:'));
+  const libera = join(dados, 'libera-erro-escrita');
+  const a = standalone(dados, `segura:${libera}`);
+  const lease = l.adquirir('v-err', 'roteiro', 'claude');
+  const ref = { id: 'erro-escrita', videoId: 'v-err', etapa: 'roteiro' };
+  await a.run(pedido('roteiro', 'v-err'), ref, {
+    renovar: () => l.renovar('v-err', 'roteiro', 'claude', lease.token),
+    finalizar: () => l.concluir('v-err', 'roteiro', 'claude', lease.token),
+  });
+  await rm(join(dados, 'standalone', ref.id), { recursive: true, force: true });
+  await writeFile(libera, '');
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando');
+  const s = await a.status(ref);
+  assert.equal(s.estado, 'falhou');
+  assert.match(s.detalhe ?? '', /Falha ao gravar saída/);
+  assert.equal(l.atual('v-err', 'roteiro')?.estado, 'ativo', 'lease não foi marcado concluído quando a escrita falhou');
 });
 
 test('o Claude Code de dentro do app desktop nunca é usado', async t => {
