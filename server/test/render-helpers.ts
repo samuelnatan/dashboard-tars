@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { renameSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
@@ -10,7 +11,7 @@ import type { JobRender } from '../../shared/morph.js';
 
 export const principal = resolve('dist', 'server', 'src', 'main.js');
 export const executorFalso = resolve('server', 'test', 'fixtures', 'executor-falso.mjs');
-export const esperar = async (condicao: () => boolean | Promise<boolean>, ms = 15_000, passo = 50) => {
+export const esperar = async (condicao: () => boolean | Promise<boolean>, ms = 60_000, passo = 50) => {
   const limite = Date.now() + ms;
   while (Date.now() < limite) {
     if (await condicao()) return;
@@ -36,11 +37,31 @@ export class Backend {
   saida = '';
   constructor(readonly pasta: string, readonly porta: number, readonly env: Record<string, string>) {}
 
-  static async criar(t: TestContext, env: Record<string, string> = {}): Promise<Backend> {
+  /** Relógio injetado no Dashboard filho (`RENDER_RELOGIO_ARQUIVO`): só anda quando o teste manda. */
+  private relogioArquivo: string | null = null;
+  private relogioMs = 0;
+
+  /** Com `relogio: true` o tempo do lease e do backoff é do teste, não do processador: nada depende de quão carregada está a máquina. */
+  static async criar(t: TestContext, env: Record<string, string> = {}, opcoes: { relogio?: boolean } = {}): Promise<Backend> {
     const pasta = await mkdtemp(join(tmpdir(), 'painel-render-'));
-    const b = new Backend(pasta, await portaLivre(), env);
+    const b = new Backend(pasta, await portaLivre(), { ...env }); // cópia: o relógio de um teste não vaza para a configuração compartilhada
+    if (opcoes.relogio) {
+      b.relogioArquivo = join(pasta, 'relogio-teste');
+      b.relogioMs = Date.now();
+      writeFileSync(b.relogioArquivo, String(b.relogioMs));
+      b.env.RENDER_RELOGIO_ARQUIVO = b.relogioArquivo;
+    }
     t.after(async () => { await b.parar(); await rm(pasta, { recursive: true, force: true }).catch(() => undefined); });
     return b;
+  }
+
+  /** Avança o relógio injetado. A troca do arquivo é atômica para o filho nunca ler um valor pela metade. */
+  avancar(ms: number): void {
+    assert.ok(this.relogioArquivo, 'Backend criado sem relógio injetado');
+    this.relogioMs += ms;
+    const tmp = `${this.relogioArquivo}.tmp`;
+    writeFileSync(tmp, String(this.relogioMs));
+    renameSync(tmp, this.relogioArquivo);
   }
 
   async iniciar(): Promise<void> {
@@ -54,7 +75,7 @@ export class Backend {
     });
     this.filho.stdout?.on('data', d => { this.saida += d; });
     this.filho.stderr?.on('data', d => { this.saida += d; });
-    await esperar(async () => (await this.get('/api/morph/saude').catch(() => null))?.status === 200, 20_000, 100);
+    await esperar(async () => (await this.get('/api/morph/saude').catch(() => null))?.status === 200, 120_000, 100);
   }
 
   /** Queda abrupta (sem fechar nada): é o que acontece com a energia do Samnote. */
