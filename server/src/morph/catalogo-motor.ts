@@ -1,4 +1,5 @@
-import { copyFileSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, copyFileSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, join, parse, resolve, sep } from 'node:path';
 
 /**
@@ -56,7 +57,18 @@ function criarDiretoriosSeguros(caminho: string): void {
   }
 }
 
-/** Copia só arquivos ausentes (`COPYFILE_EXCL`). Arquivo presente com tamanho diferente é divergência: fica como está e é relatado. */
+/** SHA-256 do conteúdo, lido em blocos (sem carregar o arquivo inteiro). */
+function sha256Arquivo(caminho: string): string {
+  const h = createHash('sha256'), buf = Buffer.allocUnsafe(1 << 20), fd = openSync(caminho, 'r');
+  try { for (let n = readSync(fd, buf, 0, buf.length, null); n > 0; n = readSync(fd, buf, 0, buf.length, null)) h.update(buf.subarray(0, n)); }
+  finally { closeSync(fd); }
+  return h.digest('hex');
+}
+
+/**
+ * Copia só arquivos ausentes (`COPYFILE_EXCL`). Arquivo presente é comparado por conteúdo (SHA-256; tamanho igual não basta, OCE-64):
+ * se difere do oficial, fica como está (nunca sobrescreve) e vira problema, então o catálogo não fica `ok` e nenhum job é aceito.
+ */
 function copiarAusentes(fonte: string, destino: string, rels: string[], r: ResultadoCatalogo): void {
   for (const rel of rels) {
     const de = join(fonte, rel), para = join(destino, rel);
@@ -65,7 +77,16 @@ function copiarAusentes(fonte: string, destino: string, rels: string[], r: Resul
     try {
       const st = lstatSync(para);
       if (st.isSymbolicLink() || !st.isFile()) { r.problemas.push(`Destino inseguro (link ou não arquivo): ${rel}.`); continue; }
-      if (lstatSync(de).size !== st.size) r.divergentes.push(rel);
+      let detalhe: string | null = null; // null = conteúdo idêntico
+      try {
+        // tamanho diferente já prova divergência; tamanho igual exige conferir o conteúdo (não prova igualdade)
+        if (lstatSync(de).size !== st.size) detalhe = 'tamanho diferente';
+        else { const o = sha256Arquivo(de), d = sha256Arquivo(para); if (o !== d) detalhe = `sha256 oficial ${o.slice(0, 12)}… x destino ${d.slice(0, 12)}…`; }
+      } catch (e) { r.problemas.push(`Falha ao conferir o conteúdo de ${rel}: ${(e as Error).message}`.slice(0, 240)); continue; }
+      if (detalhe) {
+        r.divergentes.push(rel);
+        r.problemas.push(`Conteúdo divergente do oficial em ${rel} (${detalhe}; não sobrescrito): restaure o arquivo oficial antes de enfileirar.`);
+      }
       continue;
     } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') { r.problemas.push(`Falha ao inspecionar destino ${rel}: ${(e as Error).message}`.slice(0, 240)); continue; } }
     try { verificarSemLinks(destino); criarDiretoriosSeguros(dirname(para)); }

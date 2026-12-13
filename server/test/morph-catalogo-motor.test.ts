@@ -24,8 +24,8 @@ test('root de dados sem motion_pacotes é reprovado e a sincronização oficial 
     mkdirSync(join(dados, 'motion_pacotes', IDS[0]!), { recursive: true });
     writeFileSync(join(dados, 'motion_pacotes', IDS[0]!, 'pacote.json'), '{"local":true}');
     const r = garantirCatalogoMotor(programa, dados, IDS);
-    assert.deepEqual(r.problemas, []);
-    assert.equal(r.ok, true);
+    assert.equal(r.ok, false); // divergência de conteúdo falha fechado (OCE-64)
+    assert.match(r.problemas.join('|'), /Conteúdo divergente do oficial em lemo\.archive-lighttable\/pacote\.json/);
     assert.ok(r.copiados > 0);
     assert.equal(readFileSync(join(dados, 'motion_pacotes', IDS[0]!, 'pacote.json'), 'utf8'), '{"local":true}');
     assert.ok(r.divergentes.some(d => d.endsWith('pacote.json')));
@@ -33,6 +33,7 @@ test('root de dados sem motion_pacotes é reprovado e a sincronização oficial 
     assert.equal(existsSync(join(dados, 'motion_pacotes', '_previas')), false);
     const de_novo = garantirCatalogoMotor(programa, dados, IDS);
     assert.equal(de_novo.copiados, 0); // idempotente
+    assert.equal(de_novo.ok, false); // a divergência persiste até alguém restaurar o arquivo oficial
   } finally { rmSync(dados, { recursive: true, force: true }); }
 });
 
@@ -114,6 +115,48 @@ test('regressão OCE-64: fonte declarada no CSS do estilo e ausente no root de d
     writeFileSync(join(assets, 'extra.css'), "@font-face{src:url(https://x/a.ttf)}@font-face{src:url(/etc/b.ttf)}@font-face{src:url('../../c.ttf')}");
     assert.deepEqual(conferirFontesDoEstilo(dados, ['lemo.archive-lighttable']), []);
     assert.deepEqual(conferirFontesDoEstilo(join(dados, 'nao-existe'), ['lemo.archive-lighttable']), []);
+  } finally { rmSync(dados, { recursive: true, force: true }); }
+});
+
+test('regressão OCE-64 (P1): conteúdo diferente com o MESMO tamanho reprova o catálogo, não é sobrescrito e nenhum job é enfileirado', async () => {
+  const dados = pasta();
+  try {
+    const id = 'lemo.kino-montage';
+    const oficial = readFileSync(join(programa, 'motion_pacotes', id, 'pacote.json'));
+    const adulterado = Buffer.from(oficial);
+    const i = adulterado.findIndex(b => b >= 0x61 && b <= 0x79); // uma letra minúscula: troca por outra, tamanho idêntico
+    adulterado[i] = adulterado[i]! + 1;
+    assert.equal(adulterado.length, oficial.length);
+    assert.notDeepEqual(adulterado, oficial);
+    mkdirSync(join(dados, 'motion_pacotes', id), { recursive: true });
+    const alvo = join(dados, 'motion_pacotes', id, 'pacote.json');
+    writeFileSync(alvo, adulterado);
+
+    const r = garantirCatalogoMotor(programa, dados, [id]);
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.divergentes, [`${id}/pacote.json`]);
+    assert.match(r.problemas.join('|'), /Conteúdo divergente do oficial.*sha256 oficial [0-9a-f]{12}….*não sobrescrito/);
+    assert.deepEqual(readFileSync(alvo), adulterado); // bytes do destino intactos
+
+    // o gate de POST /amostras: 409, com 0 jobs enfileirados
+    const db = new DatabaseSync(':memory:');
+    const b = new BibliotecaCriativa(db, { raizMotor: programa });
+    const e = b.obter(`estilo:${id}`);
+    let enfileirados = 0;
+    const farm: FarmaDeAmostras = {
+      enfileirar: () => { enfileirados++; throw new Error('não deveria enfileirar'); },
+      listar: () => [], recebido: () => null,
+      conferirCatalogo: async estilos => { const c = garantirCatalogoMotor(programa, dados, estilos); return { ok: c.ok, problemas: c.problemas }; },
+    };
+    await assert.rejects(() => new Amostras(db, () => farm).gerar([e]), (x: unknown) => x instanceof ErroAmostras && x.status === 409 && /nenhum job foi enfileirado/.test(x.message) && /Conteúdo divergente/.test(x.message));
+    assert.equal(enfileirados, 0);
+    db.close();
+
+    // restaurado o oficial, o mesmo gate passa
+    writeFileSync(alvo, oficial);
+    const ok = garantirCatalogoMotor(programa, dados, [id]);
+    assert.equal(ok.ok, true, ok.problemas.join('; '));
+    assert.deepEqual(ok.divergentes, []);
   } finally { rmSync(dados, { recursive: true, force: true }); }
 });
 
