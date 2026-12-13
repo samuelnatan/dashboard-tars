@@ -11,6 +11,7 @@ import type { Conexoes } from './conexoes.js';
 import { DnaErro, validarAutor, type DnaDosCanais } from './dna.js';
 import { ExecucaoErro, type Execucao } from './execucao.js';
 import { RevisoesErro } from './revisoes.js';
+import type { RelatorioQa } from '../../../shared/morph-qa.js';
 import { MotorIndisponivel, MotorRecusou, type PortaMotor } from './porta.js';
 
 /** Porta das skills de roteiro (OCE-61): referências do TARS-BRAIN e do motor, por caminho e hash. */
@@ -25,6 +26,14 @@ export interface ReviewDaEsteira {
 
 export class ProducaoErro extends Error {
   constructor(readonly status: number, mensagem: string, readonly codigo?: string) { super(mensagem); }
+}
+
+/** O que a esteira precisa do QA (OCE-73); a implementação é o serviço `Qa`, ligado depois da construção. */
+export interface PortaQa {
+  iniciar(a: { canal: string; video: string; jobId: unknown; entradaEsteira?: string | null; forcar?: boolean }): Promise<RelatorioQa>;
+  atual(video: string, hash: string): RelatorioQa | null;
+  /** Assinatura do DNA e dos exemplos usados como referência; entra no hash do passo. */
+  assinatura(canal: string): Promise<string>;
 }
 
 const RAIZ = '02-projetos/CANAIS';
@@ -52,6 +61,7 @@ interface Contexto { extra: unknown; blocos: Record<string, string> }
  */
 export class Producao {
   private readonly trancas = new Trancas();
+  private qa: PortaQa | null = null;
 
   constructor(
     private readonly db: DatabaseSync, private readonly canais: Canais, private readonly arquivos: Arquivos, private readonly brain: PortaBrain,
@@ -64,6 +74,8 @@ export class Producao {
       CREATE TABLE IF NOT EXISTS morph_prod_aprovacoes (video_id TEXT NOT NULL, etapa TEXT NOT NULL, entrada_hash TEXT NOT NULL, autor TEXT NOT NULL, aprovado_em TEXT NOT NULL, PRIMARY KEY (video_id, etapa, entrada_hash));
       CREATE TABLE IF NOT EXISTS morph_prod_log (id INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT NOT NULL, etapa TEXT NOT NULL, evento TEXT NOT NULL, modo TEXT, detalhe TEXT, em TEXT NOT NULL)`);
   }
+
+  definirQa(qa: PortaQa): void { this.qa = qa; }
 
   // ---- Esteira do canal ----
 
@@ -160,6 +172,7 @@ export class Producao {
   }
 
   private async hashDna(canalId: string, etapa: string): Promise<string | null> {
+    if (etapa === 'qa') { try { return this.qa ? await this.qa.assinatura(canalId) : null; } catch { return null; } }
     if (!Object.hasOwn(etapasDna, etapa)) return null;
     try { return (await this.dna.compilar(canalId, etapa)).dnaHash; } catch { return null; }
   }
@@ -171,10 +184,10 @@ export class Producao {
 
   /** Hash da entrada de um passo: passo, executor, formato, DNA da etapa, saída do passo anterior, entrada pedida e blocos. */
   /** `skills`: o hash da fotografia das skills já tirada para esta execução (a mesma que vai no handoff); `undefined` tira uma agora. */
-  private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto, skills?: string | null): Promise<string> {
+  private async entradaHash(v: VideoRow, def: EtapaCatalogo, anterior: string | null, ctx: Contexto, skills?: string | null, dnaHash?: string | null): Promise<string> {
     const preset = def.presetEtapa ? this.conexoes.resolver(v.canal_id, def.presetEtapa).preset : null;
     const skillsHash = skills === undefined ? await this.hashSkills(v.canal_id, v.video_id, def.id) : skills;
-    return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: await this.hashDna(v.canal_id, def.etapaMotor ?? def.id), ...(skillsHash ? { skills: skillsHash } : {}), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
+    return sha({ v: 2, etapa: def.id, preset, executor: def.executor, motor: def.etapaMotor ?? null, formato: v.formato, video: v.video_id, dna: dnaHash === undefined ? await this.hashDna(v.canal_id, def.etapaMotor ?? def.id) : dnaHash, ...(skillsHash ? { skills: skillsHash } : {}), anterior, extra: ctx.extra ?? null, blocos: ctx.blocos });
   }
 
   private blocosArmazenados(videoId: string, etapa: string): { id: string; entradaHash: string; estado: string }[] {
@@ -201,6 +214,7 @@ export class Producao {
   /** Execuções de agente terminam do lado do Orca: traz o resultado para o passo antes de decidir qualquer coisa. */
   private async sincronizar(videoId: string): Promise<void> {
     for (const l of this.linhas(videoId).values()) {
+      if (l.estado === 'executando' && catalogo.get(l.etapa)?.executor === 'qa') { await this.sincronizarQa(videoId, l); continue; }
       if (l.estado !== 'executando' || !l.execucao_id) continue;
       let s;
       try { s = await this.execucao.status(l.execucao_id); } catch { continue; }
@@ -212,6 +226,22 @@ export class Producao {
         this.registrar(videoId, l.etapa, 'falhou', null, `execução ${l.execucao_id}: ${s.estado}`);
       }
     }
+  }
+
+  /** O passo de QA só termina com o veredito do relatório: parecer criativo pendente mantém o passo em execução. */
+  private async sincronizarQa(videoId: string, l: LinhaPasso): Promise<void> {
+    const hashQa = (l.contexto ? JSON.parse(l.contexto) as Contexto : null)?.extra as { qa?: string } | null;
+    const r = hashQa?.qa && this.qa ? this.qa.atual(videoId, hashQa.qa) : null;
+    if (!r) return;
+    this.aplicarQa(videoId, l.etapa, l.entrada_hash!, r);
+  }
+
+  private aplicarQa(videoId: string, etapa: string, entradaHash: string, r: RelatorioQa): 'concluida' | 'executando' | 'falhou' {
+    const novo = r.veredito === 'liberado' ? 'concluida' : r.veredito === 'pendente' ? 'executando' : 'falhou';
+    this.db.prepare("UPDATE morph_prod_etapas SET estado = ?, saida_hash = ?, execucao_id = ?, atualizado_em = ? WHERE video_id = ? AND etapa = ?")
+      .run(novo, novo === 'concluida' ? sha({ entrada: entradaHash, qa: r.hash, relatorio: r.id }) : null, r.criativo.execucaoId, new Date().toISOString(), videoId, etapa);
+    if (novo !== 'executando') this.registrar(videoId, etapa, novo === 'concluida' ? 'concluida' : 'falhou', null, `QA ${r.veredito} (relatório ${r.id})`);
+    return novo;
   }
 
   /** Estado da esteira de um vídeo. A situação de cada passo é calculada contra as entradas de agora (retomada por hash). */
@@ -309,6 +339,7 @@ export class Producao {
       if (modo === 'copilot' && corpo.confirmado !== true) throw new ProducaoErro(409, 'Modo copiloto: confirme a execução (confirmado: true).', 'CONFIRMACAO_NECESSARIA');
     }
     this.exigirAnterior(anterior);
+    if (def.executor === 'qa') return this.rodarQa(v, def, anterior, corpo, modo);
     const { ctx, blocos } = this.contexto(corpo, anterior?.saidaHash ?? null);
     // Uma só fotografia das skills por execução: o hash de entrada e o handoff usam exatamente a mesma.
     const skills = etapa === 'roteiro' && this.opcoes.roteiro ? await this.opcoes.roteiro.paraHandoff(canalId, videoId) : null;
@@ -374,6 +405,30 @@ export class Producao {
   }
 
   /**
+   * QA técnico e criativo: mede o arquivo do job informado, abre o QA criativo na Execution port e deixa o passo refletir o
+   * veredito. Só `liberado` conclui o passo; é isso que abre caminho para o master e o portão seguinte.
+   */
+  private async rodarQa(v: VideoRow, def: EtapaCatalogo, anterior: PassoDoVideo | null, corpo: Record<string, unknown>, modo: ModoProducao): Promise<ResultadoRodada> {
+    if (!this.qa) throw new ProducaoErro(503, 'O QA não está ligado nesta instalação.', 'QA_INDISPONIVEL');
+    let r: RelatorioQa;
+    try { r = await this.qa.iniciar({ canal: v.canal_id, video: v.video_id, jobId: corpo.jobId, entradaEsteira: anterior?.saidaHash ?? null, forcar: corpo.forcar === true }); } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (e instanceof ProducaoErro || !status) throw e;
+      throw new ProducaoErro(status, (e as Error).message, (e as { codigo?: string }).codigo);
+    }
+    const ctx: Contexto = { extra: { qa: r.hash }, blocos: {} };
+    const hash = await this.entradaHash(v, def, anterior?.saidaHash ?? null, ctx, undefined, r.contextoHash);
+    this.db.prepare('INSERT INTO morph_prod_etapas (video_id, etapa, estado, entrada_hash, saida_hash, execucao_id, contexto, atualizado_em) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(video_id, etapa) DO UPDATE SET estado = excluded.estado, entrada_hash = excluded.entrada_hash, saida_hash = excluded.saida_hash, execucao_id = excluded.execucao_id, contexto = excluded.contexto, atualizado_em = excluded.atualizado_em')
+      .run(v.video_id, def.id, 'executando', hash, null, r.criativo.execucaoId, JSON.stringify(ctx), new Date().toISOString());
+    this.registrar(v.video_id, def.id, 'iniciou', modo, `QA ${r.id}`);
+    const novo = this.aplicarQa(v.video_id, def.id, hash, r);
+    return {
+      etapa: def.id, resultado: novo === 'executando' ? 'em_execucao' : 'executada',
+      ...(novo === 'falhou' ? { motivo: `QA bloqueado: ${r.motivos.join(' | ').slice(0, 400)}` } : {}),
+    };
+  }
+
+  /**
    * Quem age é a identidade autenticada do Dashboard (como na OCE-72), nunca um nome do corpo: sem ela a ação fica fechada (403).
    * Um `autor` no corpo só é aceito se for exatamente a identidade autenticada.
    */
@@ -394,6 +449,7 @@ export class Producao {
       const { anterior } = await this.passoAnterior(canalId, videoId, etapa);
       const def = catalogo.get(etapa)!;
       if (def.executor === 'motor') throw new ProducaoErro(409, 'Etapa do motor: rode pela Engine port.', 'ETAPA_DO_MOTOR');
+      if (def.executor === 'qa') throw new ProducaoErro(409, 'O QA não se conclui à mão: ele passa só com o relatório técnico e criativo liberado.', 'QA_NAO_SE_PULA');
       this.exigirAnterior(anterior);
       // Passo com portão (menos a publicação): a revisão exata (id e hash do corpo, nunca a cabeça) entra na fila do Review Center antes de concluir. Prévia inválida (muda, 720p…) recusa a conclusão.
       const reviewEntrada = def.portao && etapa !== 'publicacao' ? await this.entrarNoReview(canalId, videoId, etapa, corpo, autor) : null;
@@ -463,6 +519,7 @@ export class Producao {
         if (p.situacao === 'falhou') { acao = { etapa: p.id, motivo: 'falhou' }; break; }
         if (p.modo !== 'autopilot') { acao = { etapa: p.id, motivo: p.modo === 'manual' ? 'modo_manual' : 'modo_copilot' }; break; }
         if (p.executor === 'humano') { acao = { etapa: p.id, motivo: 'etapa_humana' }; break; }
+        if (p.executor === 'qa') { acao = { etapa: p.id, motivo: 'qa_sem_arquivo' }; break; }
         if (p.executor === 'render') { acao = { etapa: p.id, motivo: 'etapa_sem_integracao' }; break; }
         if (p.executor === 'motor' && v.formato !== '16:9') { acao = { etapa: p.id, motivo: 'formato_nao_suportado' }; break; }
         try { executadas.push(await this.rodar(canalId, videoId, p.id, {}, true)); } catch (erro) {

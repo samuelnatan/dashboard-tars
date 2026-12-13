@@ -70,4 +70,16 @@ export class BrainArquivos implements PortaBrain {
     }
     return saida;
   }
+
+  /** Nomes dos arquivos `.json` de uma pasta (sem recursão). Fora de `PortaBrain`: quem usa verifica se a implementação oferece. */
+  async listarArquivos(rel: string): Promise<string[]> {
+    let alvo: string;
+    try { alvo = await resolverSeguro(this.base(), rel); } catch { return []; }
+    const saida: string[] = [];
+    for (const nome of (await readdir(alvo)).sort()) {
+      if (!nome.endsWith('.json')) continue;
+      try { if ((await stat(`${alvo}/${nome}`)).isFile()) saida.push(nome); } catch { /* entrada quebrada */ }
+    }
+    return saida;
+  }
 }
