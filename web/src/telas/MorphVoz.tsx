@@ -273,7 +273,13 @@ export function MorphVoz() {
   }, [carregarCanal, consultarVozes]);
 
   useEffect(() => {
-    void carregarConexaoInicial();
+    let ativo = true;
+    void Promise.resolve().then(() => {
+      if (ativo) void carregarConexaoInicial();
+    });
+    return () => {
+      ativo = false;
+    };
   }, [carregarConexaoInicial]);
 
   const infoProvedorAtivo = provedores.find((p) => p.id === provedorAtivo);

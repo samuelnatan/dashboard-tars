@@ -91,8 +91,8 @@ Estado inicial: todas as histórias têm pelo menos uma issue (126 de 126). As c
 | 1 | OCE-51 | — | — | — |
 | 2 | OCE-51 | — | — | — |
 | 3 | OCE-51 | — | — | — |
-| 4 | OCE-46, OCE-47, OCE-52 | — | — | — |
-| 5 | OCE-44, OCE-46, OCE-52 | — | — | — |
+| 4 | OCE-46, OCE-47, OCE-52 | OCE-52 (este PR) | `web/src/telas/ProvenienciaLicencas.test.tsx`, `server/test/morph-proveniencia.test.ts` | Página `#/morph/proveniencia` (100% de `LICENCAS.md`, commit/origem, GPL/GSAP/CC BY, lacunas desconhecidas) e varredura sem marca externa fora da página técnica |
+| 5 | OCE-44, OCE-46, OCE-52 | OCE-52 (este PR) | `web/src/telas/ProvenienciaLicencas.test.tsx`, `server/test/morph-proveniencia.test.ts` | [33-fronteira-ui-telas.md](33-fronteira-ui-telas.md): decisão por tela (portar vs montar isolado) cobrindo 31 áreas externas + casco e fronteira da OCE-66 |
 | 6 | OCE-51 | — | — | — |
 | 7 | OCE-47, OCE-50, OCE-51 | — | — | — |
 

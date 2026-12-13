@@ -1,4 +1,4 @@
-import { AudioLines, Clapperboard, ClipboardCheck, Clock3, Film, FileText, House, Library, Server, ShoppingBag, Timer, LayoutDashboard } from 'lucide-react';
+import { AudioLines, Clapperboard, ClipboardCheck, Clock3, Film, FileText, House, Library, Scale, Server, ShoppingBag, Timer, LayoutDashboard } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { usePainel } from '../dados/painel';
 import { appDaRota } from '../lib/apps';
@@ -34,6 +34,9 @@ const MORPH: Item[] = [
   { rota: 'biblioteca', href: caminhoMorph('biblioteca'), rotulo: 'Biblioteca criativa', icone: Library },
 ];
 const MORPH_REVISAO: Item[] = [{ rota: 'revisao', rotulo: 'Review Center', icone: ClipboardCheck }];
+const MORPH_TECNICO: Item[] = [
+  { rota: 'proveniencia', href: caminhoMorph('proveniencia'), rotulo: 'Proveniência e licenças', icone: Scale },
+];
 
 const nomeFonte: Record<Exclude<Fonte, 'painel'>, string> = { linear: 'Linear', orca: 'Orca', brain: 'TARS-BRAIN' };
 const estadoFonte: Record<SaudeFonte['estado'], string> = { ok: 'ok', atrasado: 'atrasado', erro: 'com erro', desligado: 'desligado' };
@@ -75,6 +78,7 @@ export function Navegacao({ atual }: { atual: Rota }) {
         <>
           <Grupo titulo="Produção" itens={MORPH} atual={secao} />
           <Grupo titulo="Revisão" itens={MORPH_REVISAO} atual="" />
+          <Grupo titulo="Técnico" itens={MORPH_TECNICO} atual={secao} />
         </>
       ) : (
         <>
