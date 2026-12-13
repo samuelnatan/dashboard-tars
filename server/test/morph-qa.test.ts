@@ -88,7 +88,10 @@ async function montar(t: import('node:test').TestContext, VIDEO: string) {
   const arquivo = (video: string, over: Record<string, unknown> = {}, altura = 1080) => {
     n++;
     const { job } = render.fila.enfileirar('previa', { video_id: video, serie: n });
-    const c = render.fila.reivindicar('executor-teste')!;
+    // A fila é compartilhada entre os testes: pula jobs de outros testes que ficaram na fila até chegar ao deste.
+    let c = render.fila.reivindicar('executor-teste');
+    while (c && c.job.id !== job.id) c = render.fila.reivindicar('executor-teste');
+    assert.ok(c, 'o job do teste foi reivindicado');
     const feito = render.fila.concluir(job.id, c.cerca, {
       nome: `previa-${n}.mp4`, caminho: `saida/previa-${n}.mp4`, bytes: 2_000_000, sha256: n.toString(16).padStart(64, 'a'), duracao_s: 42, volume_medio_db: -18,
       streams: [{ tipo: 'video', codec: 'h264', largura: Math.round(altura * 16 / 9), altura, fps: 30, duracao_s: 42 }, { tipo: 'audio', codec: 'aac', duracao_s: 42 }], ...over,
@@ -264,6 +267,38 @@ test('FFprobe sozinho nunca aprova: reprovação técnica bloqueia sem rodar o c
   // Medidas vindas do cliente são ignoradas: só o job da Render Farm vale.
   const forjado = await pedir('POST', `/api/morph/qa/canais/${canal}/videos/${VIDEO}/avaliar`, { jobId: pequeno, tecnico: { estado: 'aprovado' }, medidas: { altura: 1080 }, forcar: true });
   assert.equal(forjado.corpo.tecnico.estado, 'reprovado');
+});
+
+test('editar o conteúdo de um exemplo com o mesmo learning_id deixa o relatório e o passo de QA desatualizados', async t => {
+  const VIDEO = 'ep-qa5';
+  const { pedir, V, fake, arquivo, passo, dimensoes, brain, pasta } = await montar(t, VIDEO);
+  const jobId = arquivo(VIDEO);
+  assert.equal((await pedir('POST', `${V}/etapas/qa/rodar`, { confirmado: true, jobId })).corpo.resultado, 'em_execucao');
+  const antigo = (await pedir('GET', `/api/morph/qa/videos/${VIDEO}/relatorios`)).corpo.relatorios[0];
+  assert.ok(antigo.criativo.exemplos.aprovados.every((e: any) => /^[0-9a-f]{64}$/.test(e.hash)), 'cada exemplo traz o hash do conteúdo');
+  const ok = await pedir('POST', `/api/morph/qa/relatorios/${antigo.id}/parecer`, { execucaoId: antigo.criativo.execucaoId, dimensoes: dimensoes(), parecer: 'Tudo certo.' });
+  assert.equal(ok.corpo.veredito, 'liberado');
+  assert.equal((await passo('qa')).situacao, 'concluida');
+
+  // Mesmo learning_id, conteúdo diferente.
+  const arq = join(brain, '02-projetos', 'CANAIS', pasta, 'canal', 'APROVADOS', 'ap-01.json');
+  await writeFile(arq, JSON.stringify({ learning_id: 'ap-01', type: 'APROVADO', title: 'Abertura com pergunta direta', statement: 'Agora a regra mudou: abrir com um dado concreto.' }));
+  assert.equal((await passo('qa')).situacao, 'desatualizada', 'o passo de QA não vale mais');
+  assert.equal((await passo('master')).situacao, 'bloqueada');
+
+  // Nova avaliação da mesma entrada gera outro relatório, com o hash do exemplo novo.
+  fake.estado = 'concluida';
+  await pedir('GET', `/api/morph/execucao/execucoes/${antigo.criativo.execucaoId}`);
+  fake.estado = 'rodando';
+  const de_novo = await pedir('POST', `${V}/etapas/qa/rodar`, { confirmado: true, jobId });
+  assert.equal(de_novo.status, 200, JSON.stringify(de_novo.corpo));
+  assert.equal(de_novo.corpo.resultado, 'em_execucao');
+  const rels = (await pedir('GET', `/api/morph/qa/videos/${VIDEO}/relatorios`)).corpo.relatorios;
+  assert.equal(rels.length, 2);
+  assert.notEqual(rels[0].hash, antigo.hash, 'o hash do relatório mudou');
+  assert.notEqual(rels[0].criativo.exemplos.aprovados.find((e: any) => e.id === 'ap-01').hash, antigo.criativo.exemplos.aprovados.find((e: any) => e.id === 'ap-01').hash);
+  assert.equal(rels[0].criativo.estado, 'pendente', 'o criativo precisa avaliar de novo');
+  assert.equal((await passo('qa')).situacao, 'executando');
 });
 
 test('o veredito só é liberado com as duas partes aprovadas', async () => {

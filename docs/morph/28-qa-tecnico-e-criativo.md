@@ -22,7 +22,7 @@ Contrato `morph-qa-relatorio` (schema 1). O relatório sempre traz as duas parte
 
 | Campo | Conteúdo |
 | --- | --- |
-| `id`, `canal`, `video`, `hash` | Identidade. O `hash` cobre o job, o arquivo (sha256), a versão e o hash do DNA, o preset de QA, os exemplos e a saída do passo anterior |
+| `id`, `canal`, `video`, `hash` | Identidade. O `hash` cobre o job, o arquivo (sha256), a versão, o hash e o conteúdo do DNA, o preset de QA, o hash do conteúdo de cada exemplo (não só o `learning_id`) e a saída do passo anterior |
 | `tecnico` | `estado` (aprovado, reprovado, nao_medido), `fonte` (job da Render Farm), `arquivo` (nome, sha256, bytes, duração, resolução, volume médio), `checks[]` e `problemas[]` |
 | `criativo` | `estado` (aprovado, reprovado, pendente, nao_executado), `execucaoId`, `modelo` (provedor, modelo, esforço e nível do preset efetivo), `skills[]`, `exemplos` (aprovados e negados), `dna` (versão, hash, origem), `dimensoes[]`, `parecer` |
 | `veredito`, `motivos[]` | `liberado`, `pendente` ou `bloqueado`, com o porquê |
@@ -63,7 +63,7 @@ O passo `qa` do Production Studio tem o executor `qa`. `rodar` pede o `jobId` do
 | `liberado` | `concluida` |
 | `bloqueado` | `falhou` |
 
-O passo seguinte (`master`, portão) fica `bloqueada` enquanto o QA não for liberado, e `concluir` e `aprovar` do master dão 409. O QA não se conclui à mão (`QA_NAO_SE_PULA`). Mesma entrada reaproveita o relatório; `forcar: true` abre nova avaliação depois de ajustes. Mudar o DNA, o preset ou o passo anterior deixa o passo `desatualizada`. O QA só acrescenta bloqueio: o portão continua sendo de uma pessoa.
+O passo seguinte (`master`, portão) fica `bloqueada` enquanto o QA não for liberado, e `concluir` e `aprovar` do master dão 409. O QA não se conclui à mão (`QA_NAO_SE_PULA`). Mesma entrada reaproveita o relatório; `forcar: true` abre nova avaliação depois de ajustes. Mudar o DNA, editar o conteúdo de qualquer exemplo (mesmo com o mesmo `learning_id`), mudar o preset ou o passo anterior deixa o passo `desatualizada`, e uma nova avaliação gera outro relatório. O QA só acrescenta bloqueio: o portão continua sendo de uma pessoa.
 
 O autopilot para no QA (`qa_sem_arquivo`), pois o arquivo vem de um job escolhido.
 
@@ -89,4 +89,5 @@ O estado operacional fica no SQLite (`morph_qa_relatorios`). Uma cópia de cada 
 - o relatório sempre tem as duas partes, e o criativo roda pela Execution port com o modelo efetivo do preset;
 - arquivo tecnicamente válido reprovado no criativo não chega ao portão do master;
 - reprovação técnica bloqueia sem rodar o criativo;
+- editar um exemplo com o mesmo `learning_id` deixa o relatório e o passo desatualizados;
 - o veredito só é `liberado` com as duas partes aprovadas.

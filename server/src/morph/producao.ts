@@ -32,6 +32,8 @@ export class ProducaoErro extends Error {
 export interface PortaQa {
   iniciar(a: { canal: string; video: string; jobId: unknown; entradaEsteira?: string | null; forcar?: boolean }): Promise<RelatorioQa>;
   atual(video: string, hash: string): RelatorioQa | null;
+  /** Assinatura do DNA e dos exemplos usados como referência; entra no hash do passo. */
+  assinatura(canal: string): Promise<string>;
 }
 
 const RAIZ = '02-projetos/CANAIS';
@@ -170,7 +172,7 @@ export class Producao {
   }
 
   private async hashDna(canalId: string, etapa: string): Promise<string | null> {
-    if (etapa === 'qa') { try { const d = await this.dna.atual(canalId); return d.hash ?? `v${d.versao}`; } catch { return null; } }
+    if (etapa === 'qa') { try { return this.qa ? await this.qa.assinatura(canalId) : null; } catch { return null; } }
     if (!Object.hasOwn(etapasDna, etapa)) return null;
     try { return (await this.dna.compilar(canalId, etapa)).dnaHash; } catch { return null; }
   }

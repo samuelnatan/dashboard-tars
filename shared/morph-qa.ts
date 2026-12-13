@@ -60,7 +60,8 @@ export interface ParteCriativa {
   motivo: string | null;
 }
 
-export interface ExemploQa { id: string; tipo: string; titulo: string; resumo: string; fonte: string }
+/** `hash`: sha256 do conteúdo inteiro do arquivo do exemplo; editar o exemplo muda o hash mesmo com o mesmo `id`. */
+export interface ExemploQa { id: string; tipo: string; titulo: string; resumo: string; fonte: string; hash: string }
 
 export interface RelatorioQa {
   contract: 'morph-qa-relatorio';

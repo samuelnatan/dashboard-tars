@@ -56,6 +56,16 @@ export class Qa {
       CREATE INDEX IF NOT EXISTS morph_qa_video ON morph_qa_relatorios (video_id, criado_em)`);
   }
 
+  /**
+   * Assinatura do que o QA criativo usa como referência (conteúdo do DNA e de cada exemplo, não só os ids). A esteira a inclui no hash
+   * do passo `qa`: editar um exemplo ou o DNA deixa o relatório e o passo desatualizados.
+   */
+  async assinatura(canal: string): Promise<string> {
+    const { pasta } = await this.canais.exigirLocalizar(canal);
+    const dna = await this.dna.atual(canal).catch(() => null);
+    return assinaturaDoContexto(dna, await this.exemplos(pasta));
+  }
+
   skills() { return { skills: skillsQaCriativo, protocolo: protocolo() }; }
 
   private ler(l: Linha): RelatorioQa { return JSON.parse(l.json) as RelatorioQa; }
@@ -104,7 +114,7 @@ export class Qa {
         try { o = await this.brain.lerJson(`${base}/${nome}`) as Record<string, unknown> | null; } catch { continue; }
         if (!o || typeof o !== 'object') continue;
         const t = (v: unknown, n: number): string => typeof v === 'string' ? v.slice(0, n) : '';
-        saida[grupo].push({ id: t(o.learning_id, 80) || nome.replace(/\.json$/, ''), tipo: dir === 'GOLDEN' ? 'GOLDEN' : t(o.type, 20) || (grupo === 'aprovados' ? 'APROVADO' : 'NEGADO'), titulo: t(o.title, 160), resumo: t(o.statement, 400), fonte: `canal/${dir}/${nome}` });
+        saida[grupo].push({ id: t(o.learning_id, 80) || nome.replace(/\.json$/, ''), tipo: dir === 'GOLDEN' ? 'GOLDEN' : t(o.type, 20) || (grupo === 'aprovados' ? 'APROVADO' : 'NEGADO'), titulo: t(o.title, 160), resumo: t(o.statement, 400), fonte: `canal/${dir}/${nome}`, hash: sha(o) });
       }
     }
     return saida;
@@ -132,7 +142,7 @@ export class Qa {
     const dna: DnaAtual | null = await this.dna.atual(a.canal).catch(() => null);
     const exemplos = await this.exemplos(pasta);
     const preset = this.conexoes.resolver(a.canal, 'qa');
-    const hash = sha({ v: 1, job: job.id, arquivo: job.saida?.sha256 ?? null, dna: dna ? { v: dna.versao, h: dna.hash } : null, preset: preset.preset, exemplos: [...exemplos.aprovados, ...exemplos.negados].map(e => e.id), skills: skillsQaCriativo.map(s => s.id), entrada: a.entradaEsteira ?? null });
+    const hash = sha({ v: 2, job: job.id, arquivo: job.saida?.sha256 ?? null, contexto: assinaturaDoContexto(dna, exemplos), preset: preset.preset, skills: skillsQaCriativo.map(s => s.id), entrada: a.entradaEsteira ?? null });
     const existente = this.atual(a.video, hash);
     if (existente && !a.forcar) return existente;
 
@@ -265,6 +275,14 @@ export class Qa {
       await this.brain.escreverJson(`${RAIZ}/${pasta}/qa/${r.video}/${r.id}.json`, r);
     } catch { /* o SQLite segue sendo o estado operacional */ }
   }
+}
+
+/** Versão, hash e conteúdo (seções) do DNA, mais o hash do conteúdo de cada exemplo: qualquer edição muda a assinatura. */
+function assinaturaDoContexto(dna: DnaAtual | null, exemplos: { aprovados: ExemploQa[]; negados: ExemploQa[] }): string {
+  return sha({
+    dna: dna ? { versao: dna.versao, hash: dna.hash, origem: dna.origem, conteudo: sha(dna.secoes) } : null,
+    exemplos: [...exemplos.aprovados, ...exemplos.negados].map(e => ({ id: e.id, fonte: e.fonte, hash: e.hash })).sort((x, y) => x.fonte.localeCompare(y.fonte)),
+  });
 }
 
 function protocolo(): string[] {
