@@ -61,19 +61,23 @@ const textoDoNo = (node: ReactNode): string => {
   return '';
 };
 
-export function LeitorMarkdown({ revisao, artefato, fechar, feedback }: {
+/** Origem alternativa do texto (roteiro do MORPH): o leitor, os modos e as preferências são os mesmos. */
+export type FonteLeitor = { endpoint: string; estruturaEndpoint?: string | null };
+
+export function LeitorMarkdown({ revisao, artefato, fechar, feedback, fonte }: {
   revisao: RevisaoVideo;
   artefato: ArtefatoRevisao;
   fechar: () => void;
   feedback?: (ancora: string | null) => ReactNode;
+  fonte?: FonteLeitor;
 }) {
-  const endpoint = `/api/revisoes/${encodeURIComponent(revisao.id)}/artefatos/${encodeURIComponent(artefato.id)}`;
+  const endpoint = fonte?.endpoint ?? `/api/revisoes/${encodeURIComponent(revisao.id)}/artefatos/${encodeURIComponent(artefato.id)}`;
   const posicaoKey = `tars:posicao-leitor:${endpoint}:${artefato.sha256}`;
   const sessaoKey = `tars:sessao-leitor:${endpoint}:${artefato.sha256}`;
   const nome = artefato.caminho.split(/[\\/]/).at(-1) ?? artefato.papel;
   const narrado = eRoteiroNarrado(artefato.caminho);
-  const estrutura = narrado ? revisao.artefatos?.find(item => item.estado === 'disponivel' && eEstruturaNarrativa(item.caminho)) : undefined;
-  const estruturaEndpoint = estrutura && `/api/revisoes/${encodeURIComponent(revisao.id)}/artefatos/${encodeURIComponent(estrutura.id)}`;
+  const estrutura = narrado && !fonte ? revisao.artefatos?.find(item => item.estado === 'disponivel' && eEstruturaNarrativa(item.caminho)) : undefined;
+  const estruturaEndpoint = fonte ? fonte.estruturaEndpoint ?? undefined : estrutura && `/api/revisoes/${encodeURIComponent(revisao.id)}/artefatos/${encodeURIComponent(estrutura.id)}`;
   const dialogo = useRef<HTMLDialogElement>(null);
   const leitura = useRef<HTMLDivElement>(null);
   const artigo = useRef<HTMLElement>(null);
