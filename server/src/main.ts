@@ -63,7 +63,7 @@ if (process.env.NODE_TEST_CONTEXT === undefined) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
 }
-import { rotas, tarefaPessoal, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
+import { rotas, tarefaPessoal, type Brain, type EstadoPainel, type SaudeFonte } from '../../shared/contrato.js';
 
 const desligado: SaudeFonte = { estado: 'desligado', aviso: 'Fonte indisponível.' };
 const estado: EstadoPainel = {
@@ -97,7 +97,7 @@ export const render = criarRender(db, porta, pastaDados());
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
 const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas: [] });
-const brain = new Cache(db, eventos, 'brain', null);
+const brain = new Cache<Brain | null>(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 export const portaExecucao = portaDeExecucao(process.env, db);
 const execucao = new Execucao(db, portaExecucao);
@@ -162,7 +162,7 @@ function snapshot(): EstadoPainel {
   if (reviewTest) return { ...estado, evento_id: eventos.cursor };
   const totais = foco.totais();
   return {
-    ...estado, areas, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
+    ...estado, areas, brain: brain.valor, projetos: linear.valor.projetos, evento_id: eventos.cursor, label_pessoal: labelPessoal(),
     foco_ativo: foco.ativa(), foco_hoje_s: totais.hoje_s,
     agents: orca.valor.agents,
     decisoes: filaDecisao(linear.valor.issues, orca.valor),
