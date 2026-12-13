@@ -49,23 +49,61 @@ export class ClienteFila {
 
 export interface Medidas { duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null }
 
-function executar(exe: string, args: string[], timeoutMs = 120_000): Promise<{ codigo: number | null; saida: string; erro: string }> {
+function encerrarProcesso(filho: ReturnType<typeof spawn>): void {
+  try {
+    if (process.platform !== 'win32' && filho.pid) process.kill(-filho.pid, 'SIGTERM');
+    else filho.kill();
+  } catch { /* já saiu */ }
+}
+
+function matarArvore(filho: ReturnType<typeof spawn>): void {
+  try {
+    if (process.platform === 'win32' && filho.pid) {
+      spawn('taskkill', ['/T', '/F', '/PID', String(filho.pid)], { windowsHide: true, stdio: 'ignore' });
+    } else if (filho.pid) {
+      process.kill(-filho.pid, 'SIGKILL');
+    } else {
+      filho.kill('SIGKILL');
+    }
+  } catch { /* já saiu */ }
+}
+
+function executar(
+  exe: string,
+  args: string[],
+  timeoutMs = 120_000,
+  opcoes?: { cancelado?: () => boolean; pollMs?: number },
+): Promise<{ codigo: number | null; saida: string; erro: string; expirou: boolean; cancelado: boolean }> {
   return new Promise((resolve, reject) => {
-    const filho = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const filho = spawn(exe, args, { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     let saida = '';
     let erro = '';
-    filho.stdout.on('data', d => { saida += d; });
-    filho.stderr.on('data', d => { erro = (erro + d).slice(-20_000); });
-    const prazo = setTimeout(() => filho.kill(), timeoutMs);
-    filho.once('error', e => { clearTimeout(prazo); reject(e); });
-    filho.once('exit', codigo => { clearTimeout(prazo); resolve({ codigo, saida, erro }); });
+    let expirou = false;
+    let cancelado = false;
+    let encerrando = false;
+    let prazoForcado: NodeJS.Timeout | undefined;
+    const encerrar = () => {
+      if (encerrando) return;
+      encerrando = true;
+      encerrarProcesso(filho);
+      prazoForcado = setTimeout(() => matarArvore(filho), 2000);
+    };
+    filho.stdout?.on('data', d => { saida = (saida + d).slice(-2_000_000); });
+    filho.stderr?.on('data', d => { erro = (erro + d).slice(-20_000); });
+    const prazo = setTimeout(() => { expirou = true; encerrar(); }, timeoutMs);
+    const vigia = opcoes?.cancelado
+      ? setInterval(() => { if (opcoes.cancelado!()) { cancelado = true; encerrar(); } }, opcoes.pollMs ?? 200)
+      : undefined;
+    const limpar = () => { clearTimeout(prazo); if (prazoForcado) clearTimeout(prazoForcado); if (vigia) clearInterval(vigia); };
+    filho.once('error', e => { limpar(); reject(e); });
+    filho.once('close', codigo => { limpar(); resolve({ codigo, saida, erro, expirou, cancelado }); });
   });
 }
 
 /** Mede o arquivo com FFprobe (duração, streams, codecs) e FFmpeg `volumedetect` (áudio audível). */
 export async function medirComFfmpeg(arquivo: string, ffprobe = 'ffprobe', ffmpeg = 'ffmpeg'): Promise<Medidas> {
   const p = await executar(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', arquivo]);
-  if (p.codigo !== 0) throw new Error(`FFprobe não leu o arquivo: ${p.erro.trim().split(/\r?\n/).at(-1) ?? p.codigo}`);
+  if (p.expirou || p.codigo !== 0) throw new Error(`FFprobe ${p.expirou ? 'excedeu o prazo e foi encerrado' : 'não leu o arquivo'}: ${p.erro.trim().split(/\r?\n/).at(-1) ?? p.codigo}`);
   const j = JSON.parse(p.saida) as { format?: { duration?: string }; streams?: Record<string, unknown>[] };
   const streams: StreamRelatorio[] = [];
   for (const s of j.streams ?? []) {
@@ -83,6 +121,7 @@ export async function medirComFfmpeg(arquivo: string, ffprobe = 'ffprobe', ffmpe
   let volume: number | null = null;
   if (streams.some(s => s.tipo === 'audio')) {
     const v = await executar(ffmpeg, ['-hide_banner', '-nostats', '-i', arquivo, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], 600_000);
+    if (v.expirou || v.codigo !== 0) throw new Error(`FFmpeg volumedetect ${v.expirou ? 'excedeu o prazo e foi encerrado' : 'falhou'}: ${v.erro.trim().split(/\r?\n/).at(-1) ?? v.codigo}`);
     const m = /mean_volume:\s*(-?[\d.]+|-inf)\s*dB/.exec(v.erro);
     volume = m ? (m[1] === '-inf' ? -200 : Number(m[1])) : null;
   }
@@ -223,11 +262,22 @@ export class ExecutorRender {
         arquivoParcial = produzido;
         estado.mensagem = 'FFmpeg vertical 9:16';
         await bater();
+        if (estado.perdido) throw new Abortado();
+        if (this.parado) throw new Error('O executor foi encerrado durante o render.');
         await registrar(`FFmpeg: ${ev.duracao_s} s de ${ev.fonte} a partir de ${ev.inicio_s} s, enquadrado em 1080x1920.`);
-        const r = await executar(this.o.ffmpeg ?? 'ffmpeg', argsFfmpegVertical(fonte, produzido, ev, this.o.encoderVertical), 600_000);
+        const timeoutMs = (typeof entradas.timeout_s === 'number' && Number.isFinite(entradas.timeout_s) && entradas.timeout_s > 0 ? entradas.timeout_s : 600) * 1000;
+        const r = await executar(
+          this.o.ffmpeg ?? 'ffmpeg',
+          argsFfmpegVertical(fonte, produzido, ev, this.o.encoderVertical),
+          timeoutMs,
+          { cancelado: () => estado.perdido || this.parado, pollMs: this.pollMs },
+        );
+        if (estado.perdido || (r.cancelado && !this.parado)) throw new Abortado();
+        if (this.parado || r.cancelado) throw new Error('O executor foi encerrado durante o render.');
+        if (r.expirou) throw new Error(`Tempo máximo do render 9:16 excedido (${Math.round(timeoutMs / 1000)} s).`);
         if (r.codigo !== 0) throw new Error(`FFmpeg falhou: ${r.erro.trim().split(/\r?\n/).at(-1) ?? r.codigo}`);
         estado.progresso = 0.9;
-        if (estado.perdido) throw new Abortado();
+        estado.mensagem = 'validando o arquivo';
       } else {
       // O mestre nunca é tocado: o render roda numa cópia de trabalho, com nome próprio por tentativa.
       copiaProjeto = `${projeto}-r${job.id.slice(0, 8)}-t${cerca}`;

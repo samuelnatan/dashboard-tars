@@ -1,5 +1,6 @@
 /**
- * Perfil técnico 9:16 (OCE-70): vídeo vertical feito só com FFmpeg, motor nosso e licença LGPL/GPL do próprio FFmpeg.
+ * Perfil técnico 9:16 (OCE-70): vídeo vertical feito só com FFmpeg, fora do Motor MORPH importado.
+ * O encoder padrão (`libx264`) exige build FFmpeg compilado com suporte GPL (`--enable-gpl --enable-libx264`).
  * Não usa o Motor MORPH importado, cujo 9:16 é recurso da versão paga e continua travado.
  * Parte pura (sem I/O): serve ao executor, à fila (validação das entradas) e aos testes.
  */
