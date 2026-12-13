@@ -8,10 +8,10 @@ import { PrecisaDeVoce } from './componentes/PrecisaDeVoce';
 import { Topo } from './componentes/Topo';
 import type { FonteDados } from './dados/fonte';
 import { ProvedorPainel, usePainel } from './dados/painel';
-import { useParametrosRota, useRota } from './lib/rota';
+import { useDetalhe, useParametrosRota, useRota } from './lib/rota';
 import { useAtalhos } from './lib/useAtalhos';
 import { ProvedorFoco, useFoco } from './lib/useFoco';
-import { EmBreve } from './telas/EmBreve';
+import { CanaisResumo, LowTicket } from './telas/Areas';
 import { Foco } from './telas/Foco';
 import { Home } from './telas/Home';
 import { Canais } from './telas/Canais';
@@ -19,6 +19,7 @@ import { PaginaRevisao, PaginaVideo, RecentesRevisao, ReviewCenter } from './tel
 
 function Conteudo() {
   const rota = useRota();
+  const detalhe = useDetalhe();
   const destino = useParametrosRota();
   const { status, acaoFoco, ocupado } = usePainel();
   const { sessao, pausada } = useFoco();
@@ -39,8 +40,8 @@ function Conteudo() {
   else if (destino.tela === 'revisao') tela = <ReviewCenter />;
   else if (destino.tela === 'recentes') tela = <RecentesRevisao />;
   else if (destino.tela === 'video' && 'videoId' in destino && typeof destino.videoId === 'string' && typeof destino.canalId === 'string') tela = <PaginaVideo canalId={destino.canalId} videoId={destino.videoId} />;
-  else if (rota === 'canais') tela = <Canais />;
-  else if (rota === 'lowticket') tela = <EmBreve area="LowTicket" versao="v0.4.0" oQue="Ofertas, etapas G0–G9 e vendas cruzadas com os canais." />;
+  else if (rota === 'canais') tela = detalhe ? <CanaisResumo id={detalhe} /> : <><Canais /><CanaisResumo id="" /></>;
+  else if (rota === 'lowticket') tela = <LowTicket id={detalhe} />;
   else if (status === 'carregando') tela = <EsqueletoHome />;
   else if (status === 'erro') tela = <ErroCarga />;
   else tela = rota === 'foco' ? <Foco /> : <Home />;

@@ -19,7 +19,7 @@ const PAINEL: Item[] = [
 ];
 const AREAS: Item[] = [
   { rota: 'canais', rotulo: 'Canais', icone: Clapperboard },
-  { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag, emBreve: 'v0.4' },
+  { rota: 'lowticket', rotulo: 'LowTicket', icone: ShoppingBag },
 ];
 
 const nomeFonte: Record<Exclude<Fonte, 'painel'>, string> = { linear: 'Linear', orca: 'Orca', brain: 'TARS-BRAIN' };

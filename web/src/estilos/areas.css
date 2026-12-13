@@ -1,0 +1,39 @@
+.area-tela {
+  display: grid;
+  gap: var(--e-4);
+}
+
+.area-bloco {
+  min-width: 0;
+  padding: var(--e-5);
+  background: var(--superficie-1);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-md);
+  overflow-wrap: anywhere;
+}
+
+.area-bloco h2, .area-bloco h3 { margin: 0 0 var(--e-2); }
+.area-bloco p { margin: var(--e-2) 0; color: var(--tinta-2); }
+.area-bloco small { color: var(--tinta-3); }
+.area-voltar, .area-link { color: var(--acento-texto); text-decoration: underline; }
+.area-voltar { justify-self: start; }
+.area-bloco summary { cursor: pointer; font-weight: 600; }
+
+.area-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--e-3);
+}
+
+.area-item {
+  padding: var(--e-4);
+  border-radius: var(--raio-sm);
+  background: var(--superficie-2);
+}
+
+.area-etapas { padding-inline-start: var(--e-6); }
+.area-etapas li { padding: var(--e-3) var(--e-2); }
+.area-etapas li + li, .area-gates > div + div { border-top: 1px solid var(--borda); }
+.area-gates > div { padding-block: var(--e-2); }
+.area-gates dt { font-weight: 600; }
+.area-gates dd { margin: 0; color: var(--tinta-2); }

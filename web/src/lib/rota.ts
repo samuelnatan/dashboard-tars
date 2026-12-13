@@ -29,6 +29,15 @@ export function useRota(): Rota {
   return useSyncExternalStore(assinar, lerRota, () => 'home');
 }
 
+function lerDetalhe(): string {
+  const m = /^#\/(?:canais|lowticket)\/([^/?]+)(?:\/?$|\?)/.exec(window.location.hash);
+  return m?.[1] ? decodeURIComponent(m[1]) : '';
+}
+
+export function useDetalhe(): string {
+  return useSyncExternalStore(assinar, lerDetalhe, () => '');
+}
+
 export function irPara(rota: Rota) {
   window.location.hash = caminhos[rota];
 }

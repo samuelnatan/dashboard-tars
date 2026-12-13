@@ -1,5 +1,8 @@
 {
   "name": "@dashboard-tars/server",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
 }
