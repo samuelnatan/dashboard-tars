@@ -17,6 +17,7 @@ export interface PortaMotor {
   cancelar(id: string): Promise<boolean>;
   /** Operações do editor nativo do motor; nunca expõe a porta HTTP local ao navegador. */
   lerLinha(id: string): Promise<unknown>;
+  capacidadesRegeneracaoLinha(id: string): Promise<{ cenas: number[]; blocosProntos: number[]; desdeBloco: string[] }>;
   operarLinha(id: string, operacao: string, args: Record<string, unknown>): Promise<unknown>;
   historicoLinha(id: string, acao: 'desfazer' | 'refazer'): Promise<unknown>;
   regenerarCenaLinha(id: string, cena: number): Promise<unknown>;

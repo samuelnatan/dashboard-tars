@@ -90,6 +90,24 @@ export class Execucao {
     return this.chamar(() => this.exigirPorta().capabilities());
   }
 
+  itemDoVideo(videoId: string): number | null {
+    if (!ID.test(videoId)) return null;
+    const linha = this.db.prepare('SELECT item FROM morph_execucoes WHERE video_id = ? AND item IS NOT NULL ORDER BY atualizado_em DESC LIMIT 1').get(videoId) as { item: number } | undefined;
+    return linha?.item ?? null;
+  }
+
+  /** Envia uma pergunta contextual ao Item do vídeo já vinculado; nunca cria uma etapa ou worker. */
+  async contextualizar(videoId: string, contexto: string, pergunta: string): Promise<{ item: number; mensagem: string | null }> {
+    if (!ID.test(videoId)) throw new ExecucaoErro(400, 'videoId inválido.');
+    const textoPergunta = texto(pergunta, 1000);
+    if (!textoPergunta) throw new ExecucaoErro(400, 'Escreva o pedido contextual.');
+    const item = this.itemDoVideo(videoId);
+    if (!item) throw new ExecucaoErro(409, 'Este vídeo ainda não tem um Item TARS vinculado. Inicie uma etapa pelo fluxo de produção antes de pedir contexto.');
+    const enviar = this.exigirPorta().contextualizar;
+    if (!enviar) throw new ExecucaoErro(503, 'A porta de execução conectada não oferece pedidos contextuais ao TARS.');
+    return this.chamar(() => enviar.call(this.exigirPorta(), item, contexto.slice(0, 2500), textoPergunta));
+  }
+
   private linha(id: string): Linha {
     const l = this.db.prepare('SELECT id, video_id, etapa, item, estado FROM morph_execucoes WHERE id = ?').get(id) as Linha | undefined;
     if (!l) throw new ExecucaoErro(404, 'Execução indisponível.');

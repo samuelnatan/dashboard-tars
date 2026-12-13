@@ -77,6 +77,8 @@ export interface RetomadaComModelo { provedor: string; modelo: string; esforco: 
 export interface PortaExecucao {
   capabilities(): Promise<CapacidadesExecucao>;
   run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao): Promise<{ item: number | null; mensagem: string | null }>;
+  /** Envia uma pergunta contextual curta ao TARS no Item já vinculado ao vídeo, sem iniciar worker. */
+  contextualizar?(item: number, contexto: string, pergunta: string): Promise<{ item: number; mensagem: string | null }>;
   status(ref: ReferenciaExecucao, item: number | null): Promise<Omit<StatusExecucao, 'ref'>>;
   answer(ref: ReferenciaExecucao, item: number | null, decisao: string): Promise<void>;
   cancel(ref: ReferenciaExecucao, item: number | null, motivo: string): Promise<void>;

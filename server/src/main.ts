@@ -58,6 +58,7 @@ import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
 import { tratarConexoes } from './morph/conexoes-rotas.js';
 import { tratarVoz } from './morph/voz/rotas.js';
 import { tratarTimeline } from './morph/timeline-rotas.js';
+import { TimelinePersistencia } from './morph/timeline-persistencia.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
   try {
@@ -103,7 +104,7 @@ const orca = new Cache<EstadoOrca>(db, eventos, 'orca', { agents: [], perguntas:
 const brain = new Cache<Brain | null>(db, eventos, 'brain', null);
 const foco = new Foco(db, eventos);
 export const portaExecucao = portaDeExecucao(process.env, db);
-const execucao = new Execucao(db, portaExecucao);
+export const execucao = new Execucao(db, portaExecucao);
 export const conexoes = criarConexoes(db);
 const youtube = new YouTube(db);
 const brainCanais = new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
@@ -121,6 +122,7 @@ export const roteiroSkills = new RoteiroSkills(arquivos, () => process.env.BRAIN
 const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
 const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
 const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira, roteiro: roteiroSkills });
+const timelinePersistencia = new TimelinePersistencia(db);
 // Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
 const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
 export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
@@ -275,7 +277,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
-      if (await tratarTimeline(arquivos, morph, req, path, json)) return;
+      if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, req, path, json)) return;
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;

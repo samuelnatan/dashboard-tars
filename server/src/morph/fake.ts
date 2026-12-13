@@ -6,6 +6,7 @@ export class MotorFalso implements PortaMotor {
   readonly chamadas: string[] = [];
   private projetos = new Map<string, ProjetoMotor>();
   private linhas = new Map<string, { documento: any; desfazer: any[]; refazer: any[] }>();
+  private readonly capacidadesLinha = { cenas: [0, 1], blocosProntos: [1, 2], desdeBloco: ['voz', 'so_voz', 'tempos', 'direcao', 'midia', 'legenda', 'render_cenas', 'montagem'] };
   private proximo = 1;
   constructor(private readonly estilos: EstiloMotor[] = [{ id: 'documentario', nome: 'Documentário' }]) {}
 
@@ -86,6 +87,11 @@ export class MotorFalso implements PortaMotor {
     return this.estadoLinha(id);
   }
 
+  async capacidadesRegeneracaoLinha(id: string) {
+    this.linha(id); this.chamadas.push('linha:capacidades');
+    return structuredClone(this.capacidadesLinha);
+  }
+
   async operarLinha(id: string, operacao: string, args: Record<string, unknown>): Promise<unknown> {
     this.chamadas.push(`linha:${operacao}`);
     const linha = this.linha(id), antes = structuredClone(linha.documento), doc = linha.documento;
@@ -133,12 +139,17 @@ export class MotorFalso implements PortaMotor {
   }
 
   async regenerarCenaLinha(id: string, cena: number): Promise<unknown> {
-    this.linha(id); this.chamadas.push(`linha:regenerar-cena:${cena}`);
+    this.linha(id);
+    if (!this.capacidadesLinha.cenas.includes(cena)) throw new MotorRecusou(409, 'Cena sintética sem mídia regenerável.');
+    this.chamadas.push(`linha:regenerar-cena:${cena}`);
     return { ok: true, gravando: false, fixture: true };
   }
 
-  async regenerarBlocoLinha(id: string, bloco: number, _desde: string): Promise<unknown> {
-    this.linha(id); this.chamadas.push(`linha:regenerar-bloco:${bloco}`);
+  async regenerarBlocoLinha(id: string, bloco: number, desde: string): Promise<unknown> {
+    this.linha(id);
+    if (!this.capacidadesLinha.desdeBloco.includes(desde)) throw new MotorRecusou(400, 'Etapa inválida na fixture sintética.');
+    if (!this.capacidadesLinha.blocosProntos.includes(bloco)) throw new MotorRecusou(409, 'Bloco sintético não está pronto.');
+    this.chamadas.push(`linha:regenerar-bloco:${bloco}`);
     return { ok: true, retomou: false, fixture: true };
   }
 }

@@ -32,7 +32,8 @@
 }
 .morph-timeline label { display: grid; gap: 5px; color: var(--tinta-2); font-size: var(--t-sm); }
 .morph-timeline select,
-.morph-timeline input:not([type=checkbox]) {
+.morph-timeline input:not([type=checkbox]),
+.morph-timeline textarea {
   min-height: 38px;
   max-width: 100%;
   padding: 7px 10px;
@@ -109,6 +110,14 @@
 .morph-timeline__campos > label:first-child { flex-basis: 190px; }
 .morph-timeline__campos > label:nth-last-child(2) { flex-basis: 220px; }
 .morph-timeline__inspetor-acoes { padding-top: var(--e-3); border-top: 1px solid var(--borda); }
+.morph-timeline__invalidacao { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); padding: var(--e-4); border: 1px solid var(--borda-forte); border-radius: var(--raio-md); background: var(--superficie-2); }
+.morph-timeline__invalidacao > div { display: grid; gap: 3px; }
+.morph-timeline__invalidacao.is-pendente { border-color: var(--perigo); }
+.morph-timeline__invalidacao small,
+.morph-timeline__contexto-tars small { color: var(--tinta-3); }
+.morph-timeline__contexto-tars { display: grid; gap: var(--e-3); padding-top: var(--e-3); border-top: 1px solid var(--borda); }
+.morph-timeline__contexto-tars label { display: grid; gap: var(--e-2); }
+.morph-timeline__contexto-tars textarea { min-height: 84px; resize: vertical; }
 .morph-timeline__rodape { color: var(--tinta-3); font-size: var(--t-xs); }
 @media (max-width: 760px) {
   .morph-timeline { padding: var(--e-4); }

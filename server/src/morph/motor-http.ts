@@ -119,6 +119,20 @@ export class MotorHttp implements PortaMotor {
     return this.chamar('GET', `/api/linha/${this.id(id)}`);
   }
 
+  async capacidadesRegeneracaoLinha(id: string): Promise<{ cenas: number[]; blocosProntos: number[]; desdeBloco: string[] }> {
+    const projeto = this.id(id);
+    const [midias, blocos] = await Promise.all([
+      this.chamar<{ cenas?: Record<string, { pode_regerar?: boolean }> }>('GET', `/api/linha/${projeto}/miniaturas`),
+      this.chamar<{ blocos?: { estado?: string }[] }>('GET', `/api/blocos/${projeto}`),
+    ]);
+    const desdeBloco = ['voz', 'so_voz', 'tempos', 'direcao', 'midia', 'legenda', 'render_cenas', 'montagem'];
+    return {
+      cenas: Object.entries(midias.cenas ?? {}).filter(([, cena]) => cena.pode_regerar === true).map(([n]) => Number(n)).filter(Number.isSafeInteger),
+      blocosProntos: (blocos.blocos ?? []).flatMap((bloco, i) => bloco.estado === 'pronto' ? [i + 1] : []),
+      desdeBloco,
+    };
+  }
+
   async operarLinha(id: string, operacao: string, args: Record<string, unknown>): Promise<unknown> {
     return this.chamar('POST', `/api/linha/${this.id(id)}/op`, { op: operacao, args, origem: 'mao' });
   }
@@ -128,11 +142,16 @@ export class MotorHttp implements PortaMotor {
   }
 
   async regenerarCenaLinha(id: string, cena: number): Promise<unknown> {
+    const liberadas = await this.capacidadesRegeneracaoLinha(id);
+    if (!liberadas.cenas.includes(cena)) throw new MotorRecusou(409, 'A cena não tem mídia regenerável pelo contrato do motor (mídia de motion/externa não pode ser regenerada por esta rota).');
     return this.chamar('POST', `/api/linha/${this.id(id)}/peca`, { acao: 'regerar_midia', cena, regravar: true });
   }
 
   async regenerarBlocoLinha(id: string, bloco: number, desde: string): Promise<unknown> {
     if (!Number.isSafeInteger(bloco) || bloco < 1) throw new MotorRecusou(400, 'Bloco inválido.');
+    const capacidades = await this.capacidadesRegeneracaoLinha(id);
+    if (!capacidades.desdeBloco.includes(desde)) throw new MotorRecusou(400, `Etapa inválida. Valores aceitos pelo motor: ${capacidades.desdeBloco.join(', ')}.`);
+    if (!capacidades.blocosProntos.includes(bloco)) throw new MotorRecusou(409, `O motor só permite reprovar/refazer o bloco ${bloco} enquanto ele está pronto na produção ao vivo; estado não disponível para refação neste ponto.`);
     return this.chamar('POST', `/api/blocos/${this.id(id)}/${bloco}/reprovar`, { desde });
   }
 }
