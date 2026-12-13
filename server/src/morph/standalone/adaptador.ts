@@ -53,6 +53,25 @@ export function promptDoPedido(p: PedidoDeEtapa): string {
   ].join('\n');
 }
 
+function entradaDaCli(def: CliDef, prompt: string): string {
+  return def.id === 'antigravity'
+    ? `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`
+    : prompt;
+}
+
+function respostaDaCli(def: CliDef, stdout: string): string | null {
+  if (def.id !== 'antigravity') return stdout.trim() || null;
+  for (const linha of stdout.trim().split(/\r?\n/).reverse()) {
+    try {
+      const evento = JSON.parse(linha) as { event?: string; result?: { status?: string; response?: string } };
+      if (evento.event === 'result' && evento.result?.status === 'SUCCESS' && typeof evento.result.response === 'string') {
+        return evento.result.response.trim() || null;
+      }
+    } catch { /* ignora eventos de progresso incompletos ou desconhecidos */ }
+  }
+  return null;
+}
+
 interface Rodada { estado: StatusExecucao['estado']; detalhe: string | null; cli: CliDef; proc: ChildProcess | null }
 
 /** Adaptador Standalone da Execution port: uma CLI de IA autenticada pela própria pessoa executa a etapa, sem Orca. */
@@ -118,9 +137,11 @@ export class AdaptadorStandalone implements PortaExecucao {
       if (r.estado !== 'rodando') return; // cancelada ou já falhou por prazo
       const texto = `${erro}\n${saida}`.slice(-4000);
       if (code === 0) {
+        const resposta = respostaDaCli(def, saida);
+        if (!resposta) { r.estado = 'falhou'; r.detalhe = `${def.nome} encerrou sem resultado bem-sucedido.`; return; }
         if (guarda && !guarda.finalizar()) { r.estado = 'cancelada'; r.detalhe = 'Lease perdido: o resultado foi descartado e nada foi gravado.'; return; }
-        r.estado = 'concluida'; r.detalhe = saida.trim().slice(0, 500) || null;
-        void writeFile(join(pasta, 'saida.txt'), saida).catch(() => undefined);
+        r.estado = 'concluida'; r.detalhe = resposta.slice(0, 500);
+        void writeFile(join(pasta, 'saida.txt'), resposta).catch(() => undefined);
       } else if (SEM_LOGIN.test(texto)) {
         r.estado = 'falhou'; r.detalhe = `${def.nome} sem login válido. Entre pelo fluxo oficial: ${def.loginOficial}. O MORPH não faz login.`;
       } else {
@@ -128,7 +149,7 @@ export class AdaptadorStandalone implements PortaExecucao {
       }
     });
     proc.stdin?.on('error', () => undefined);
-    proc.stdin?.end(promptDoPedido(pedido));
+    proc.stdin?.end(entradaDaCli(def, promptDoPedido(pedido)));
     return { item: null, mensagem: null };
   }
 

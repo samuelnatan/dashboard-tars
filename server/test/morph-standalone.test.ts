@@ -51,6 +51,33 @@ test('detectar lista o que está instalado sem fazer login e só devolve o nome 
   assert.match(codex.loginOficial, /codex login/);
 });
 
+test('Antigravity recebe o prompt no protocolo stream-json de stdin', () => {
+  const args = CLIS.find(c => c.id === 'antigravity')!.argsDeExecucao;
+  assert.deepEqual(args, ['--input-format', 'stream-json', '--output-format', 'stream-json']);
+});
+
+test('Antigravity: envia evento user por stdin e persiste a resposta do evento result', async t => {
+  const dados = await dir(t);
+  const a = standalone(dados, 'agy-stream-json', { preferida: 'antigravity', detectar: async () => [pronta('antigravity')] });
+  const ref = { id: 'agy-stream', videoId: 'video-agy', etapa: 'roteiro' };
+  await a.run(pedido('roteiro', 'video-agy'), ref);
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando');
+  assert.equal((await a.status(ref)).estado, 'concluida');
+  assert.match(await readFile(join(dados, 'standalone', ref.id, 'saida.txt'), 'utf8'), /^feito: Você executa a etapa/);
+});
+
+test('Antigravity: resultado sem status SUCCESS falha e não grava saída', async t => {
+  const dados = await dir(t);
+  const a = standalone(dados, 'agy-sem-sucesso', { preferida: 'antigravity', detectar: async () => [pronta('antigravity')] });
+  const ref = { id: 'agy-fail', videoId: 'video-agy', etapa: 'roteiro' };
+  await a.run(pedido('roteiro', 'video-agy'), ref);
+  await esperar(async () => (await a.status(ref)).estado !== 'rodando');
+  const s = await a.status(ref);
+  assert.equal(s.estado, 'falhou');
+  assert.match(s.detalhe ?? '', /sem resultado bem-sucedido/);
+  assert.equal(await existe(join(dados, 'standalone', ref.id, 'saida.txt')), false);
+});
+
 test('o Claude Code de dentro do app desktop nunca é usado', async t => {
   const pasta = await dir(t);
   await mkdir(join(pasta, 'Claude-Data', 'x'), { recursive: true });

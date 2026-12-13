@@ -40,8 +40,8 @@ export const CLIS: CliDef[] = [
   },
   {
     id: 'antigravity', nome: 'Antigravity', argsAjuda: ['--help'], executaveis: ['agy'], variavel: 'MORPH_ANTIGRAVITY_EXE', loginOficial: 'agy  (entre com a conta pelo próprio Antigravity)',
-    flagsDeExecucao: ['--print', '--output-format'],
-    argsDeExecucao: ['--output-format', 'text', '--print='],
+    flagsDeExecucao: ['--input-format', '--output-format', 'stream-json'],
+    argsDeExecucao: ['--input-format', 'stream-json', '--output-format', 'stream-json'],
   },
 ];
 
