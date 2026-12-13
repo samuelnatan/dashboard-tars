@@ -16,7 +16,13 @@ export async function tratarMemoria(s: Memoria, req: IncomingMessage, path: stri
   const escopoDaBusca = () => s.validarEscopo(Object.fromEntries(['tipo', 'canal', 'producao', 'estilo', 'etapa'].map(k => [k, busca.get(k) ?? undefined])));
   try {
     if (req.method === 'GET') {
-      if (r[0] === 'aprendizados' && r.length === 1) json(200, await s.listar({ escopo: escopoDaBusca(), incluirInativos: busca.get('inativos') === '1' }));
+      if (r[0] === 'aprendizados' && r.length === 1) {
+        if (busca.get('tipo') === 'estilo' && !busca.get('canal') && busca.get('estilo')) {
+          json(200, await s.listarFeedbackLab(busca.get('estilo')!, busca.get('inativos') === '1'));
+        } else {
+          json(200, await s.listar({ escopo: escopoDaBusca(), incluirInativos: busca.get('inativos') === '1' }));
+        }
+      }
       else if (r[0] === 'aprendizados' && r.length === 2) json(200, await s.obter(r[1]!));
       else if (r[0] === 'contexto' && r.length === 1) json(200, await s.contexto(Object.fromEntries(['canal', 'producao', 'estilo', 'etapa'].map(k => [k, busca.get(k) ?? undefined]))));
       else if (r[0] === 'promocoes' && r.length === 1) json(200, s.listarPromocoes(busca.get('estado') ?? undefined));
