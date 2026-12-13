@@ -16,6 +16,7 @@ import { Foco } from './telas/Foco';
 import { Home } from './telas/Home';
 import { Canais } from './telas/Canais';
 import { PaginaRevisao, PaginaVideo, RecentesRevisao, ReviewCenter } from './telas/Revisao';
+import { PaginaFilaMorph, PaginaRevisaoMorph } from './telas/ReviewEsteira';
 
 function Conteudo() {
   const rota = useRota();
@@ -23,7 +24,7 @@ function Conteudo() {
   const destino = useParametrosRota();
   const { status, acaoFoco, ocupado } = usePainel();
   const { sessao, pausada } = useFoco();
-  const modoRevisao = destino.tela === 'revisao' || destino.tela === 'recentes' || destino.tela === 'video';
+  const modoRevisao = destino.tela === 'revisao' || destino.tela === 'recentes' || destino.tela === 'video' || destino.tela === 'fila_morph' || destino.tela === 'revisao_morph';
 
   const alternarPausa = useCallback(() => {
     if (!sessao) return false;
@@ -34,7 +35,13 @@ function Conteudo() {
   useAtalhos(alternarPausa);
 
   let tela;
-  if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') {
+  if (destino.tela === 'revisao_morph') {
+    tela = <PaginaRevisaoMorph key={`${destino.canal}:${destino.episodio}:${destino.ref}:${destino.hash ?? ''}`} canal={destino.canal} episodio={destino.episodio} referencia={destino.ref} hashEsperado={destino.hash} />;
+  }
+  else if (destino.tela === 'fila_morph') {
+    tela = <PaginaFilaMorph key={`${destino.canal}:${destino.episodio}`} canal={destino.canal} episodio={destino.episodio} />;
+  }
+  else if (destino.tela === 'revisao' && 'id' in destino && typeof destino.id === 'string') {
     tela = <PaginaRevisao id={destino.id} artefato={destino.artefato} />;
   }
   else if (destino.tela === 'revisao') tela = <ReviewCenter />;

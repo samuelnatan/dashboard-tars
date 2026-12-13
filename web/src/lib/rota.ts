@@ -50,9 +50,25 @@ export function rotaRevisao(id: string, artefato?: string) {
   return `#/revisao/${encodeURIComponent(id)}${artefato ? `/artefato/${encodeURIComponent(artefato)}` : ''}`;
 }
 
+export function rotaFilaMorph(canal: string, episodio: string) {
+  return `#/revisao/morph/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}`;
+}
+
+export function rotaRevisaoMorph(canal: string, episodio: string, revisaoId: string, hash?: string) {
+  return `#/revisao/morph/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}/${encodeURIComponent(revisaoId)}${hash ? `?hash=${encodeURIComponent(hash)}` : ''}`;
+}
+
 export function useParametrosRota() {
   const hash = useSyncExternalStore(assinar, () => window.location.hash, () => '#/');
-  const partes = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const [caminhoBruto, busca = ''] = hash.replace(/^#\/?/, '').split('?');
+  const partes = (caminhoBruto ?? '').split('/').map(decodeURIComponent);
+  if (partes[0] === 'revisao' && partes[1] === 'morph' && partes[2] && partes[3]) {
+    const hashParam = new URLSearchParams(busca).get('hash') ?? undefined;
+    if (partes[4]) {
+      return { tela: 'revisao_morph' as const, canal: partes[2], episodio: partes[3], ref: partes[4], hash: hashParam };
+    }
+    return { tela: 'fila_morph' as const, canal: partes[2], episodio: partes[3] };
+  }
   if (partes[0] === 'revisao' && partes[1]) return {
     tela: 'revisao' as const, id: partes[1], artefato: partes[2] === 'artefato' ? partes[3] : undefined,
   };
