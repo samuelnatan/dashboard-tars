@@ -3,7 +3,8 @@ import { ArrowUpRight, Film, Image as ImageIcon, LoaderCircle } from 'lucide-rea
 import { AvisoRevisaoSubstituida } from '../componentes/AvisoRevisaoSubstituida';
 import { FeedbackRevisao } from '../componentes/FeedbackRevisao';
 import type { ArtefatoRevisao, ContextoEpisodioRevisao, RevisaoVideo } from '../dados/contrato';
-import { rotaRevisao, rotaVideo } from '../lib/rota';
+import { rotaFilaMorph, rotaRevisao, rotaVideo } from '../lib/rota';
+import { FilaEsteiraResumo } from './ReviewEsteira';
 import '../estilos/revisao.css';
 import '../estilos/leitor.css';
 
@@ -112,6 +113,7 @@ export function ReviewCenter() {
           <a href={rotaVideo(canal, revisao.video_id)}>Abrir episódio <ArrowUpRight size={15} aria-hidden /></a></div>
       </article>)}</div>
     </section>)}
+    <FilaEsteiraResumo />
   </section>;
 }
 
@@ -239,7 +241,8 @@ export function PaginaVideo({ canalId, videoId }: { canalId: string; videoId: st
   const semCanal = dados?.[0]?.sem_canal;
   return <section className="review-page"><a className="review-back" href={semCanal ? '#/revisao' : '#/canais'}>
     {semCanal ? '← Review Center' : '← Biblioteca de Canais'}</a>
-    <header className="review-heading"><div><p className="review-kicker">{nomeCanal(canalId)} · {videoId}</p><h1>{dados?.[0]?.titulo ?? videoId}</h1></div></header>
+    <header className="review-heading"><div><p className="review-kicker">{nomeCanal(canalId)} · {videoId}</p><h1>{dados?.[0]?.titulo ?? videoId}</h1></div>
+      <a className="review-secondary" href={rotaFilaMorph(canalId, videoId)}>Fila da esteira MORPH</a></header>
     {erro && <p role="alert" className="review-notice">{erro}</p>}
     {!dados && !erro && <p className="review-loading"><LoaderCircle className="spin" size={18} /> Carregando biblioteca…</p>}
     {linhas.size > 1 && <label className="review-filter">Linha de produção <select value={filtro} onChange={event => setFiltro(event.target.value)}>
