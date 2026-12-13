@@ -77,13 +77,12 @@ async function montar(t: import('node:test').TestContext, VIDEO: string) {
   assert.equal(dna.status, 201, JSON.stringify(dna.corpo));
   await pedir('POST', '/api/morph/conexoes/testes', {});
 
-  // Esteira curta: prévia (concluída à mão) → QA → master (portão) → publicação.
+  // Esteira curta: QA → master (portão) → publicação. O portão do master entra no Review Center (OCE-71), coberto nos testes dele.
   const B = `/api/morph/producao/canais/${canal}`;
   const V = `${B}/videos/${VIDEO}`;
-  const cfg = await pedir('POST', `${B}/esteiras/16x9`, { autor: 'Samuel', confirmado: true, versao: 0, modo: 'copilot', etapas: [{ id: 'previa_480p', portao: false }, { id: 'qa' }, { id: 'master' }, { id: 'publicacao' }] });
+  const cfg = await pedir('POST', `${B}/esteiras/16x9`, { autor: 'Samuel', confirmado: true, versao: 0, modo: 'copilot', etapas: [{ id: 'qa' }, { id: 'master' }, { id: 'publicacao' }] });
   assert.equal(cfg.status, 200, JSON.stringify(cfg.corpo));
   assert.equal((await pedir('POST', `${V}/iniciar`, {})).status, 201);
-  assert.equal((await pedir('POST', `${V}/etapas/previa_480p/concluir`, { confirmado: true, referencia: 'prévia conferida' }, 'aprovador-x')).status, 200);
 
   /** Arquivo "renderizado" validado pela Render Farm; o relatório simula o que ffprobe e volumedetect mediram. */
   const arquivo = (video: string, over: Record<string, unknown> = {}, altura = 1080) => {
@@ -224,12 +223,12 @@ test('arquivo tecnicamente válido reprovado no QA criativo não chega ao portã
   assert.equal(ok.corpo.veredito, 'liberado');
   assert.deepEqual(ok.corpo.motivos, []);
   assert.equal((await passo('qa')).situacao, 'concluida');
+  // Com o QA liberado, o master deixa de ser barrado pelo QA: o que falta agora é a revisão exata do Review Center (REVISAO_OBRIGATORIA), não o QA.
+  assert.notEqual((await passo('master')).situacao, 'bloqueada');
   const master = await pedir('POST', `${V}/etapas/master/concluir`, { confirmado: true, referencia: 'master final' }, 'aprovador-x');
-  assert.equal(master.status, 200, JSON.stringify(master.corpo));
-  // O portão ainda é de uma pessoa: o QA só abriu o caminho.
-  assert.equal((await passo('master')).aprovacao, null);
-  const aprov = await pedir('POST', `${V}/etapas/master/aprovar`, { confirmado: true, entradaHash: (await passo('master')).entradaHash }, 'aprovador-x');
-  assert.equal(aprov.status, 201, JSON.stringify(aprov.corpo));
+  assert.equal(master.status, 400, JSON.stringify(master.corpo));
+  assert.equal(master.corpo.codigo, 'REVISAO_OBRIGATORIA');
+  assert.equal((await passo('master')).aprovacao, null, 'o QA só abre o caminho: o portão continua sendo de uma pessoa');
 });
 
 test('FFprobe sozinho nunca aprova: reprovação técnica bloqueia sem rodar o criativo; job alheio, ausente ou sem arquivo não passa', async t => {
