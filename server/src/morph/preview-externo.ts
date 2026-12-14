@@ -97,11 +97,29 @@ function estruturaMp4(buffer: Buffer): boolean {
   if (!mdhd || !fullBoxMin(mdhd, 32, 44) || !hdlr || hdlr.size < 32 || !minf) return false;
   const mediaInfo = caixas(minf.offset + minf.header, minf.offset + minf.size);
   if (!mediaInfo) return false;
+  const handler = buffer.toString('ascii', hdlr.offset + hdlr.header + 8, hdlr.offset + hdlr.header + 12);
+  if (!['vide', 'soun'].includes(handler)) return false;
   const stbl = mediaInfo.find(box => box.type === 'stbl');
   if (!stbl) return false;
   const sampleTable = caixas(stbl.offset + stbl.header, stbl.offset + stbl.size);
-  return Boolean(sampleTable && ['stsd', 'stts', 'stsc', 'stsz'].every(type => sampleTable.some(box => box.type === type && box.size >= 16)) &&
-    sampleTable.some(box => ['stco', 'co64'].includes(box.type) && box.size >= 16));
+  if (!sampleTable) return false;
+  const stsd = sampleTable.find(box => box.type === 'stsd');
+  if (!stsd || stsd.size < 16 || buffer.readUInt32BE(stsd.offset + stsd.header + 4) < 1 ||
+    !caixas(stsd.offset + stsd.header + 8, stsd.offset + stsd.size)?.length) return false;
+  for (const type of ['stts', 'stsc', 'stsz', 'stco', 'co64']) {
+    const table = sampleTable.find(box => box.type === type);
+    if (!table) continue;
+    if (table.size < (type === 'stsz' ? 20 : 16)) return false;
+    const countOffset = table.offset + table.header + (type === 'stsz' ? 8 : 4);
+    const count = buffer.readUInt32BE(countOffset);
+    if (count === 0) return false;
+    const entrySize = type === 'stsc' ? 12 : type === 'stsz' ? 4 : type === 'stco' || type === 'co64' ? (type === 'co64' ? 8 : 4) : 8;
+    const entriesStart = countOffset + 4;
+    if (type === 'stsz' && buffer.readUInt32BE(table.offset + table.header + 4) !== 0) continue;
+    if (entriesStart + count * entrySize > table.offset + table.size) return false;
+  }
+  return ['stts', 'stsc', 'stsz'].every(type => sampleTable.some(box => box.type === type)) &&
+    sampleTable.some(box => ['stco', 'co64'].includes(box.type));
 }
 
 /** Scratch-only registry for an already-existing external MP4; it never writes render or Review state. */

@@ -11,15 +11,26 @@ import { habilitarPreviewExternoScratch, LABEL_PREVIEW_EXTERNO, PreviewExterno, 
 
 const hash = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const base = '/api/morph/timeline/canal-a/video-a/external-preview';
-function box(type: string, payload = Buffer.alloc(0)): Buffer {
-  const header = Buffer.alloc(8); header.writeUInt32BE(payload.length + 8, 0); header.write(type, 4, 'ascii');
-  return Buffer.concat([header, payload]);
+function box(type: string, payload?: Uint8Array): Buffer {
+  const data = Buffer.from(payload ?? Buffer.alloc(0));
+  const header = Buffer.alloc(8); header.writeUInt32BE(data.length + 8, 0); header.write(type, 4, 'ascii');
+  return Buffer.concat([header, data]);
+}
+function word(value: number): Buffer { const bytes = Buffer.alloc(4); bytes.writeUInt32BE(value); return bytes; }
+function sampleTableBox(type: string, entry: Buffer): Buffer {
+  return box(type, Buffer.concat([Buffer.alloc(4), word(1), entry]));
 }
 function mp4Fixture(): Buffer {
   const ftyp = box('ftyp', Buffer.from('isom\0\0\x02\0isomiso2', 'binary'));
-  const stbl = box('stbl', Buffer.concat(['stsd', 'stts', 'stsc', 'stsz', 'stco'].map(type => box(type, Buffer.alloc(8)))));
+  const videoHandler = Buffer.alloc(24); videoHandler.write('vide', 8, 'ascii');
+  const stsd = box('stsd', Buffer.concat([Buffer.alloc(4), word(1), box('avc1', Buffer.alloc(78))]));
+  const stsz = box('stsz', Buffer.concat([Buffer.alloc(4), word(0), word(1), word(4)]));
+  const stbl = box('stbl', Buffer.concat([stsd,
+    sampleTableBox('stts', Buffer.concat([word(1), word(3000)])),
+    sampleTableBox('stsc', Buffer.concat([word(1), word(1), word(1)])), stsz,
+    sampleTableBox('stco', word(1000))]));
   const minf = box('minf', stbl);
-  const mdia = box('mdia', Buffer.concat([box('mdhd', Buffer.alloc(24)), box('hdlr', Buffer.alloc(24)), minf]));
+  const mdia = box('mdia', Buffer.concat([box('mdhd', Buffer.alloc(24)), box('hdlr', videoHandler), minf]));
   const trak = box('trak', Buffer.concat([box('tkhd', Buffer.alloc(84)), mdia]));
   const moov = box('moov', Buffer.concat([box('mvhd', Buffer.alloc(100)), trak]));
   return Buffer.concat([ftyp, moov, box('mdat', Buffer.from([1, 2, 3, 4]))]);
@@ -110,6 +121,19 @@ test('rejects MP4 signatures whose movie and sample table boxes are malformed', 
   await assert.rejects(() => f.service.registrar('canal-a', 'video-a', {
     ...f.body, bytes: invalid.length, sha256: hash(invalid),
   }, 'samuel'), (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_NAO_MP4');
+});
+
+test('rejects MP4 tracks without an audio or video handler and empty sample tables', async t => {
+  const f = await fixture(t);
+  for (const marker of ['vide', 'stts']) {
+    const invalid = Buffer.from(f.bytes);
+    if (marker === 'vide') invalid.write('    ', invalid.indexOf('vide'), 'ascii');
+    else invalid.writeUInt32BE(0, invalid.indexOf('stts') + 12);
+    await writeFile(f.output, invalid);
+    await assert.rejects(() => f.service.registrar('canal-a', 'video-a', {
+      ...f.body, bytes: invalid.length, sha256: hash(invalid),
+    }, 'samuel'), (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_NAO_MP4');
+  }
 });
 
 test('bounds an oversized chunked registration body', async t => {

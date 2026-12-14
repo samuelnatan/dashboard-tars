@@ -351,7 +351,7 @@ export function TimelineMorph() {
         {['pendente', 'executando'].includes(editorJob.job.estado) && <button type="button" onClick={() => void cancelarEditor()}>Cancelar preview</button>}
         {!editorJob.stale && editorJob.recebido && editorJob.previsualizacaoUrl && <video controls playsInline preload="metadata" src={editorJob.previsualizacaoUrl} aria-label="Preview MORPH com áudio" />}
       </section>}
-      {externalPreview && externalPreviewKey === `${canal}/${episodio}` && <section className="morph-timeline__preview-externo" aria-label="Prévia FFmpeg externa scratch">
+      {externalPreview && externalPreview.current && externalPreviewKey === `${canal}/${episodio}` && <section className="morph-timeline__preview-externo" aria-label="Prévia FFmpeg externa scratch">
         <header><div><p className="morph-timeline__eyebrow">Scratch/validação</p><h2>Prévia FFmpeg externa</h2>
           <p>{externalPreview.label}</p></div><span className="morph-timeline__estado-externo">{externalPreview.stale ? 'Revisão desatualizada · sem playback' : externalPreview.state ?? 'Arquivo ainda não registrado'}</span></header>
         <p>OCE-67 {externalPreview.current.revisionId} · revisão {externalPreview.current.revisionHash} · snapshot {externalPreview.current.snapshotHash}</p>
