@@ -1,0 +1,265 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { lstat, open, realpath } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
+import { enviarArtefato } from '../revisoes.js';
+import { resolverSeguro } from './arquivos-seguranca.js';
+
+export const LABEL_PREVIEW_EXTERNO = 'Scratch/validação · prévia FFmpeg externa · não é render Motor nem aprovação';
+const ESTADO = 'scratch_preview_externo';
+const SHA = /^[a-f0-9]{64}$/;
+const LIMITE_BYTES = 64 * 1024 * 1024;
+const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
+
+export function habilitarPreviewExternoScratch(args: { preview: boolean; explicitOptIn: boolean; root: string; dataDir: string; tempRoot: string }): boolean {
+  if (!args.preview || !args.explicitOptIn) return false;
+  const temp = resolve(args.tempRoot), root = resolve(args.root), data = resolve(args.dataDir);
+  const relativeRoot = relative(temp, root), relativeData = relative(root, data);
+  return Boolean(relativeRoot && relativeRoot !== '..' && !relativeRoot.startsWith(`..${sep}`) && !isAbsolute(relativeRoot) &&
+    relativeData && relativeData !== '..' && !relativeData.startsWith(`..${sep}`) && !isAbsolute(relativeData));
+}
+
+export interface ContextoPreviewExterno {
+  projectId: string;
+  revisionId: string;
+  revisionHash: string;
+  snapshotHash: string;
+}
+export interface FontePreviewExterno {
+  atual(canal: string, videoId: string): Promise<ContextoPreviewExterno>;
+}
+export interface RegistroPreviewExterno extends ContextoPreviewExterno {
+  id: string;
+  canal: string;
+  videoId: string;
+  relativePath: string;
+  sha256: string;
+  bytes: number;
+  label: typeof LABEL_PREVIEW_EXTERNO;
+  state: typeof ESTADO;
+  registeredBy: string;
+  registeredAt: string;
+}
+
+export class PreviewExternoErro extends Error {
+  constructor(readonly status: number, readonly codigo: string, message: string) { super(message); }
+}
+
+function dentro(raiz: string, caminho: string): boolean {
+  const rel = relative(raiz, caminho);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+async function semLinks(root: string, caminho: string): Promise<void> {
+  const partes = caminho.split('/');
+  let atual = root;
+  for (const parte of partes) {
+    atual = join(atual, parte);
+    const info = await lstat(atual);
+    if (info.isSymbolicLink()) throw new PreviewExternoErro(400, 'PREVIEW_SYMLINK', 'O caminho da prévia não pode conter link simbólico ou junction.');
+  }
+}
+
+function estruturaMp4(buffer: Buffer): boolean {
+  let offset = 0;
+  const tipos = new Set<string>();
+  let moovTemHeaderETrak = false;
+  while (offset + 8 <= buffer.length) {
+    const size32 = buffer.readUInt32BE(offset);
+    const type = buffer.toString('ascii', offset + 4, offset + 8);
+    let header = 8;
+    let size = BigInt(size32);
+    if (size32 === 1) {
+      if (offset + 16 > buffer.length) return false;
+      size = buffer.readBigUInt64BE(offset + 8); header = 16;
+    } else if (size32 === 0) size = BigInt(buffer.length - offset);
+    if (size < BigInt(header) || size > BigInt(Number.MAX_SAFE_INTEGER) || BigInt(offset) + size > BigInt(buffer.length)) return false;
+    const end = offset + Number(size);
+    tipos.add(type);
+    if (type === 'ftyp' && size < 16n) return false;
+    if (type === 'mdat' && size <= BigInt(header)) return false;
+    if (type === 'moov') {
+      let child = offset + header; const filhos = new Set<string>();
+      while (child + 8 <= end) {
+        const childSize = buffer.readUInt32BE(child);
+        if (childSize < 8 || child + childSize > end) return false;
+        filhos.add(buffer.toString('ascii', child + 4, child + 8)); child += childSize;
+      }
+      if (child !== end) return false;
+      moovTemHeaderETrak = filhos.has('mvhd') && filhos.has('trak');
+    }
+    offset = end;
+  }
+  return offset === buffer.length && tipos.has('ftyp') && tipos.has('moov') && tipos.has('mdat') && moovTemHeaderETrak;
+}
+
+/** Scratch-only registry for an already-existing external MP4; it never writes render or Review state. */
+export class PreviewExterno {
+  constructor(private readonly db: DatabaseSync, private readonly root: string, private readonly fonte: FontePreviewExterno, private readonly enabled: boolean) {
+    if (enabled) db.exec(`CREATE TABLE IF NOT EXISTS morph_preview_externo (
+      id TEXT PRIMARY KEY, canal TEXT NOT NULL, video_id TEXT NOT NULL, project_id TEXT NOT NULL,
+      revision_id TEXT NOT NULL, revision_hash TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
+      relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+      label TEXT NOT NULL, state TEXT NOT NULL, registered_by TEXT NOT NULL, registered_at TEXT NOT NULL,
+      UNIQUE(canal, video_id, revision_id, sha256)
+    )`);
+  }
+
+  private exigirAtivo(): void {
+    if (!this.enabled) throw new PreviewExternoErro(404, 'PREVIEW_EXTERNO_DESLIGADO', 'Registro de prévia externa indisponível.');
+  }
+
+  private async caminhoDoProjeto(projectId: string, relativePath: unknown): Promise<{ projectRoot: string; file: string; relativePath: string }> {
+    if (!ID.test(projectId)) throw new PreviewExternoErro(400, 'PROJECT_INVALIDO', 'projectId inválido.');
+    if (typeof relativePath !== 'string' || !relativePath || relativePath.includes('\\') || relativePath.includes('\0') || relativePath.startsWith('/') || /^[A-Za-z]:/.test(relativePath)) {
+      throw new PreviewExternoErro(400, 'PREVIEW_PATH_INVALIDO', 'Use caminho relativo dentro do projeto scratch.');
+    }
+    const parts = relativePath.split('/');
+    if (parts.some(p => !p || p === '.' || p === '..')) throw new PreviewExternoErro(400, 'PREVIEW_PATH_INVALIDO', 'Traversal e segmentos vazios não são permitidos.');
+    const projectRel = `motor-data/projetos/${projectId}`;
+    let projectRoot: string;
+    try { projectRoot = await resolverSeguro(this.root, projectRel); }
+    catch { throw new PreviewExternoErro(400, 'PROJECT_PATH_INVALIDO', 'Projeto fora da raiz scratch.'); }
+    const rootReal = await realpath(this.root);
+    const projectReal = await realpath(projectRoot);
+    if (!dentro(rootReal, projectReal)) throw new PreviewExternoErro(400, 'PROJECT_PATH_INVALIDO', 'Projeto fora da raiz scratch.');
+    try { await semLinks(rootReal, `${projectRel}/${relativePath}`); }
+    catch (e) { if (e instanceof PreviewExternoErro) throw e; throw new PreviewExternoErro(404, 'PREVIEW_AUSENTE', 'Arquivo da prévia indisponível.'); }
+    let file: string;
+    try { file = await resolverSeguro(projectRoot, relativePath); }
+    catch { throw new PreviewExternoErro(400, 'PREVIEW_PATH_INVALIDO', 'Arquivo da prévia fora do projeto scratch.'); }
+    if (!dentro(projectReal, await realpath(file))) throw new PreviewExternoErro(400, 'PREVIEW_PATH_INVALIDO', 'Arquivo da prévia fora do projeto scratch.');
+    return { projectRoot, file, relativePath };
+  }
+
+  private async validarArquivo(projectId: string, relativePath: unknown, sha256: unknown, bytes: unknown) {
+    if (typeof sha256 !== 'string' || !SHA.test(sha256) || !Number.isSafeInteger(bytes) || Number(bytes) < 12 || Number(bytes) > LIMITE_BYTES) {
+      throw new PreviewExternoErro(400, 'PREVIEW_METADATA_INVALIDA', 'SHA-256 ou tamanho do MP4 inválido.');
+    }
+    const path = await this.caminhoDoProjeto(projectId, relativePath);
+    if (!path.relativePath.toLowerCase().endsWith('.mp4')) throw new PreviewExternoErro(415, 'PREVIEW_NAO_MP4', 'A prévia externa deve ser um MP4.');
+    const noFollow = fsConstants.O_NOFOLLOW ?? 0;
+    const fd = await open(path.file, fsConstants.O_RDONLY | noFollow);
+    try {
+      const info = await fd.stat();
+      if (!info.isFile() || info.size !== bytes) throw new PreviewExternoErro(409, 'PREVIEW_TAMANHO_DIVERGENTE', 'Tamanho real diferente do informado.');
+      const pathInfo = await lstat(path.file);
+      const real = await realpath(path.file);
+      if (pathInfo.isSymbolicLink() || !dentro(path.projectRoot, real) || pathInfo.ino !== info.ino || pathInfo.dev !== info.dev) {
+        throw new PreviewExternoErro(400, 'PREVIEW_SYMLINK', 'O arquivo mudou para um link ou saiu do projeto scratch.');
+      }
+      const header = Buffer.alloc(12);
+      const result = await fd.read(header, 0, header.length, 0);
+      if (result.bytesRead !== 12 || header.toString('ascii', 4, 8) !== 'ftyp') throw new PreviewExternoErro(415, 'PREVIEW_NAO_MP4', 'A assinatura do arquivo não é MP4.');
+      const buffer = await fd.readFile();
+      const depois = await fd.stat();
+      if (buffer.length !== bytes || depois.size !== info.size || depois.mtimeMs !== info.mtimeMs) throw new PreviewExternoErro(409, 'PREVIEW_MUDOU', 'Arquivo alterado durante a validação.');
+      if (!estruturaMp4(buffer)) throw new PreviewExternoErro(415, 'PREVIEW_NAO_MP4', 'Estrutura ISO BMFF/MP4 inválida.');
+      if (createHash('sha256').update(buffer).digest('hex') !== sha256) throw new PreviewExternoErro(409, 'PREVIEW_HASH_DIVERGENTE', 'SHA-256 real diferente do informado.');
+      return { ...path, buffer };
+    } finally { await fd.close(); }
+  }
+
+  private async atual(canal: string, videoId: string, recebido: Record<string, unknown>): Promise<ContextoPreviewExterno> {
+    const contexto = await this.fonte.atual(canal, videoId);
+    if (recebido.projectId !== contexto.projectId || recebido.revisionId !== contexto.revisionId ||
+      recebido.revisionHash !== contexto.revisionHash || recebido.snapshotHash !== contexto.snapshotHash) {
+      throw new PreviewExternoErro(409, 'PREVIEW_REVISAO_OBSOLETA', 'Projeto, revisão ou snapshot não corresponde ao head OCE-67 atual.');
+    }
+    return contexto;
+  }
+
+  async registrar(canal: string, videoId: string, body: Record<string, unknown>, identity: string): Promise<RegistroPreviewExterno> {
+    this.exigirAtivo();
+    if (!identity) throw new PreviewExternoErro(403, 'IDENTIDADE_NAO_AUTENTICADA', 'Identidade autenticada obrigatória.');
+    const contexto = await this.atual(canal, videoId, body);
+    const path = await this.validarArquivo(contexto.projectId, body.relativePath, body.sha256, body.bytes);
+    const existente = this.db.prepare('SELECT * FROM morph_preview_externo WHERE canal=? AND video_id=? AND revision_id=? AND sha256=?')
+      .get(canal, videoId, contexto.revisionId, String(body.sha256)) as Record<string, unknown> | undefined;
+    if (existente) {
+      if (existente.relative_path !== path.relativePath || existente.bytes !== body.bytes || existente.revision_hash !== contexto.revisionHash || existente.snapshot_hash !== contexto.snapshotHash) {
+        throw new PreviewExternoErro(409, 'PREVIEW_REGISTRO_DIVERGENTE', 'Já existe registro diferente para esta revisão e SHA.');
+      }
+      return this.publico(existente);
+    }
+    const registro: RegistroPreviewExterno = {
+      id: randomUUID(), canal, videoId, ...contexto, relativePath: path.relativePath, sha256: String(body.sha256), bytes: Number(body.bytes),
+      label: LABEL_PREVIEW_EXTERNO, state: ESTADO, registeredBy: identity, registeredAt: new Date().toISOString(),
+    };
+    this.db.prepare(`INSERT INTO morph_preview_externo
+      (id,canal,video_id,project_id,revision_id,revision_hash,snapshot_hash,relative_path,sha256,bytes,label,state,registered_by,registered_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(registro.id, canal, videoId, contexto.projectId, contexto.revisionId, contexto.revisionHash,
+      contexto.snapshotHash, registro.relativePath, registro.sha256, registro.bytes, registro.label, registro.state, identity, registro.registeredAt);
+    return registro;
+  }
+
+  async consultar(canal: string, videoId: string, identity: string) {
+    this.exigirAtivo();
+    if (!identity) throw new PreviewExternoErro(403, 'IDENTIDADE_NAO_AUTENTICADA', 'Identidade autenticada obrigatória.');
+    const contexto = await this.fonte.atual(canal, videoId);
+    const row = this.db.prepare('SELECT * FROM morph_preview_externo WHERE canal=? AND video_id=? ORDER BY registered_at DESC LIMIT 1')
+      .get(canal, videoId) as Record<string, unknown> | undefined;
+    const registro = row ? this.publico(row) : null;
+    const stale = Boolean(registro && (registro.projectId !== contexto.projectId || registro.revisionId !== contexto.revisionId ||
+      registro.revisionHash !== contexto.revisionHash || registro.snapshotHash !== contexto.snapshotHash));
+    let playbackUrl: string | null = null;
+    if (registro && !stale) {
+      await this.validarArquivo(registro.projectId, registro.relativePath, registro.sha256, registro.bytes);
+      playbackUrl = `/api/morph/timeline/${encodeURIComponent(canal)}/${encodeURIComponent(videoId)}/external-preview/${encodeURIComponent(registro.id)}/arquivo`;
+    }
+    return { enabled: true, current: contexto, registration: registro, stale, playbackUrl, state: registro?.state ?? null, label: registro?.label ?? LABEL_PREVIEW_EXTERNO };
+  }
+
+  async arquivo(canal: string, videoId: string, id: string, identity: string) {
+    this.exigirAtivo();
+    if (!identity) throw new PreviewExternoErro(403, 'IDENTIDADE_NAO_AUTENTICADA', 'Identidade autenticada obrigatória.');
+    const row = this.db.prepare('SELECT * FROM morph_preview_externo WHERE id=? AND canal=? AND video_id=?').get(id, canal, videoId) as Record<string, unknown> | undefined;
+    if (!row || row.state !== ESTADO || row.label !== LABEL_PREVIEW_EXTERNO) throw new PreviewExternoErro(404, 'PREVIEW_INDISPONIVEL', 'Registro scratch indisponível.');
+    const current = await this.fonte.atual(canal, videoId);
+    if (row.project_id !== current.projectId || row.revision_id !== current.revisionId || row.revision_hash !== current.revisionHash || row.snapshot_hash !== current.snapshotHash) {
+      throw new PreviewExternoErro(409, 'PREVIEW_REVISAO_OBSOLETA', 'A prévia não corresponde à revisão OCE-67 atual.');
+    }
+    const path = await this.validarArquivo(String(row.project_id), row.relative_path, row.sha256, row.bytes);
+    return { path: path.file, size: Number(row.bytes), mime: 'video/mp4', buffer: path.buffer };
+  }
+
+  private publico(row: Record<string, unknown>): RegistroPreviewExterno {
+    return { id: String(row.id), canal: String(row.canal), videoId: String(row.video_id), projectId: String(row.project_id),
+      revisionId: String(row.revision_id), revisionHash: String(row.revision_hash), snapshotHash: String(row.snapshot_hash),
+      relativePath: String(row.relative_path), sha256: String(row.sha256), bytes: Number(row.bytes), label: LABEL_PREVIEW_EXTERNO,
+      state: ESTADO, registeredBy: String(row.registered_by), registeredAt: String(row.registered_at) };
+  }
+}
+
+type Resposta = (status: number, body: unknown) => void;
+export async function tratarPreviewExterno(service: PreviewExterno, req: IncomingMessage, res: ServerResponse, path: string, json: Resposta,
+  identificar: (req: IncomingMessage) => string | null): Promise<boolean> {
+  const match = /^\/api\/morph\/timeline\/([^/]+)\/([^/]+)\/external-preview(?:\/([^/]+))?(?:\/arquivo)?$/.exec(path);
+  if (!match) return false;
+  try {
+    const [, canalRaw, videoRaw, idRaw] = match;
+    const canal = decodeURIComponent(canalRaw!), videoId = decodeURIComponent(videoRaw!);
+    const identity = identificar(req);
+    if (!identity) throw new PreviewExternoErro(403, 'IDENTIDADE_NAO_AUTENTICADA', 'Identidade autenticada obrigatória.');
+    const arquivo = path.endsWith('/arquivo');
+    if (req.method === 'GET' && idRaw && arquivo) {
+      const id = decodeURIComponent(idRaw);
+      const artifact = await service.arquivo(canal, videoId, id, identity);
+      enviarArtefato(req, res, artifact); return true;
+    }
+    if (req.method === 'GET' && !idRaw && !arquivo) { json(200, await service.consultar(canal, videoId, identity)); return true; }
+    if (req.method === 'POST' && !idRaw) {
+      const body = JSON.parse(await new Promise<string>((ok, fail) => { let raw = ''; req.setEncoding('utf8'); req.on('data', chunk => { raw += chunk; if (raw.length > 16_384) fail(new PreviewExternoErro(413, 'PREVIEW_BODY_GRANDE', 'Pedido de registro muito grande.')); }); req.on('end', () => ok(raw)); req.on('error', fail); })) as unknown;
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PreviewExternoErro(400, 'PREVIEW_BODY_INVALIDO', 'Envie um objeto JSON.');
+      const registration = await service.registrar(canal, videoId, body as Record<string, unknown>, identity);
+      json(201, { registration, state: registration.state, label: registration.label }); return true;
+    }
+    json(405, { erro: 'Método não permitido.' }); return true;
+  } catch (e) {
+    if (e instanceof PreviewExternoErro) { json(e.status, { erro: e.message, codigo: e.codigo }); return true; }
+    if (e instanceof SyntaxError) { json(400, { erro: 'JSON inválido.', codigo: 'PREVIEW_BODY_INVALIDO' }); return true; }
+    json(404, { erro: 'Prévia externa indisponível.' }); return true;
+  }
+}
