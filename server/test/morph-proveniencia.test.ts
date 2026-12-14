@@ -9,6 +9,8 @@ const PERMITIDOS_ORIGEM_EXTERNA = new Set([
   'web/src/dados/provenienciaMorph.ts',
   'web/src/telas/ProvenienciaLicencas.tsx',
   'web/src/telas/ProvenienciaLicencas.test.tsx',
+  'web/src/lib/morphTimelineGestures.ts',
+  'web/src/lib/morphTimelineGestures.test.ts',
 ]);
 
 const TERMOS_EXTERNOS = /pandora|pandorinha|suaviiiii|sidsuavi|\bsuavi\b|marlene/i;
@@ -23,7 +25,7 @@ function listarArquivos(pasta: string): string[] {
   });
 }
 
-test('varredura confirma ausência de nomes, logos e mascotes externos fora da página técnica', () => {
+test('varredura limita referências externas à página técnica e ao adaptador MORPH com proveniência', () => {
   const raizes = [join(repo, 'web'), join(repo, 'shared'), join(repo, 'server', 'src')];
   const violacoesNome: string[] = [];
   const violacoesConteudo: string[] = [];

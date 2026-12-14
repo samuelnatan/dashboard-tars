@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, resolve, sep } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadEnvFile } from 'node:process';
 import { pastaDados, abrirBanco } from './banco.js';
@@ -64,6 +66,9 @@ import { rotasConnections, tratarConnections } from './morph/connections-vault-r
 import { tratarVoz } from './morph/voz/rotas.js';
 import { tratarTimeline } from './morph/timeline-rotas.js';
 import { TimelinePersistencia } from './morph/timeline-persistencia.js';
+import { EditorRenderJobs } from './morph/editor-render.js';
+import { habilitarPreviewExternoScratch, PreviewExterno, tratarPreviewExterno } from './morph/preview-externo.js';
+import { canonico, sha256Texto } from './morph/revisoes-diff.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
   try {
@@ -112,6 +117,35 @@ const connectionsVault = previewMode && !inTest ? null : await openConnectionsVa
 if (!connectionsVault) console.error('Connections vault unavailable; secret APIs disabled.');
 const voz = criarVoz(db, morph, process.env, process.env.BRAIN_ROOT ?? null, () => connectionsVault?.secretFor('fish', 'morph-voice', legacyFishKey), () => connectionsVault?.modelFor('fish', 'morph-voice'));
 const revisoesMorph = new RevisoesMorph(db, arquivos, { queda: process.env.MORPH_REVISOES_QUEDA });
+let previewRoot = resolve(process.env.BRAIN_ROOT ?? '');
+let previewDataRoot = resolve(pastaDados());
+let tempRoot = resolve(tmpdir());
+try { previewRoot = realpathSync(previewRoot); previewDataRoot = realpathSync(previewDataRoot); tempRoot = realpathSync(tempRoot); }
+catch { previewRoot = ''; previewDataRoot = ''; }
+const previewExternoHabilitado = habilitarPreviewExternoScratch({ preview: process.env.PAINEL_PREVIEW === '1',
+  explicitOptIn: process.env.MORPH_EXTERNAL_PREVIEW_SCRATCH === '1', root: previewRoot, dataDir: previewDataRoot, tempRoot });
+const previewExterno = new PreviewExterno(db, previewRoot, {
+  async atual(canal, videoId) {
+    const ep = await arquivos.episodio(canal, videoId);
+    const projectId = ep.motor?.projeto;
+    if (!projectId) throw new Error('Episódio sem projeto MORPH scratch vinculado.');
+    const productionProject = producao.projetoMotor(canal, videoId);
+    if (productionProject !== projectId) throw new Error('Produção scratch ausente ou vinculada a outro projeto.');
+    const lista = await revisoesMorph.listar(canal, videoId);
+    if (!lista.cabeca) throw new Error('Episódio sem revisão OCE-67 atual.');
+    const ref = lista.revisoes.find(r => r.id === lista.cabeca);
+    if (!ref?.integra) throw new Error('Head OCE-67 inválido.');
+    const aberta = await revisoesMorph.abrir(canal, videoId, ref.id);
+    if (!aberta.atual || aberta.revisao.hash !== ref.hash || !aberta.timeline) throw new Error('A revisão OCE-67 mudou durante a leitura.');
+    const snapshot = aberta.timeline as Record<string, unknown>;
+    const linha = await morph.porta.lerLinha(projectId) as { documento?: unknown };
+    if (!linha.documento || typeof linha.documento !== 'object' || Array.isArray(linha.documento) ||
+      canonico({ ...(linha.documento as Record<string, unknown>), ativos: snapshot.ativos }) !== canonico(snapshot)) {
+      throw new Error('A timeline editável diverge do snapshot OCE-67 atual.');
+    }
+    return { productionId: videoId, projectId, revisionId: ref.id, revisionHash: ref.hash, snapshotHash: sha256Texto(canonico(aberta.timeline)) };
+  },
+}, previewExternoHabilitado);
 export const render = criarRender(db, porta, pastaDados());
 const eventos: Barramento = new Barramento(db, evento => revisoes.eventoVisivel(evento));
 const linear = new Cache<EstadoLinear>(db, eventos, 'linear', { issues: [], projetos: [] });
@@ -139,6 +173,7 @@ const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
 const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
 const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira, roteiro: roteiroSkills });
 const timelinePersistencia = new TimelinePersistencia(db);
+const editorRenderJobs = new EditorRenderJobs(db, render.fila, revisoesMorph, arquivos);
 // Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
 const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
 export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
@@ -315,10 +350,12 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
+      if (await tratarPreviewExterno(previewExterno, req, res, path, json, req2 => identidadeAutenticada(req2, host))) return;
+      if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, editorRenderJobs, render, req, path, json, res)) return;
       if (await tratarChat(chat, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
-      if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, req, path, json)) return;
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
-      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
+      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token,
+        editorAsset: (jobId, assetId, sha256) => editorRenderJobs.asset(jobId, assetId, sha256) }, json, res)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
       if (await tratarQa(qa, req, path, json)) return;

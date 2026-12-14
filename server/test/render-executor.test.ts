@@ -100,7 +100,7 @@ test('executor antigo: perde o lease durante o render e volta tarde — não gra
   const parado = new MotorQueGrava(dados, 'VELHO', 3000); // render lento
   // Executor velho: heartbeats bloqueados (SamPC "congelado") — simulados trocando o cliente por um que não bate.
   let congelado = false;
-  const clienteCongelavel = { chamar: async (caminho: string, corpo?: Record<string, unknown>) => {
+  const clienteCongelavel = { asset: cliente.asset.bind(cliente), chamar: async (caminho: string, corpo?: Record<string, unknown>) => {
     if (congelado && /heartbeat/.test(caminho)) throw new Error('sem rede');
     return cliente.chamar(caminho, corpo);
   } };

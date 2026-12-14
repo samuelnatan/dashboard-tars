@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile, link, mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { JobRender, ManifestoRecebido, RecebidoRender } from '../../../shared/morph.js';
 import { ErroFila, type FilaRender } from './fila.js';
@@ -87,6 +87,14 @@ export class Recebedor {
     const l = this.db.prepare('SELECT * FROM render_recebido WHERE job_id = ?').get(jobId) as Linha | undefined;
     return l ? this.paraRecebido(l) : null;
   }
+  arquivoRecebido(jobId: string): string | null {
+    const recebido = this.obter(jobId);
+    if (!recebido) return null;
+    const alvo = resolve(this.pasta, ...recebido.caminho.split('/'));
+    const rel = relative(resolve(this.pasta), alvo);
+    if (rel === '..' || rel.startsWith(`..${sep}`)) throw new ErroFila(500, 'destino_invalido', 'Registro de recebimento fora da pasta permitida.');
+    return alvo;
+  }
   listar(): RecebidoRender[] {
     return (this.db.prepare('SELECT * FROM render_recebido ORDER BY recebido DESC').all() as unknown as Linha[]).map(l => this.paraRecebido(l));
   }
@@ -132,6 +140,10 @@ export class Recebedor {
         contract: 'morph-render-recebido', schema_version: 1,
         asset: { asset_id: `render:${job.id}`, sha256: s.sha256, path: rel },
         job: { id: job.id, chave: job.chave, etapa: job.etapa, entradas: job.entradas },
+        ...(job.etapa === 'editor' ? { editor: (() => {
+          const e = job.entradas.editor as { revisionId: string; inputHash: string; operationId: string; operation: 'preview' | 'regenerate_scene'; sceneIds: string[]; profile: '480p' };
+          return { revisionId: e.revisionId, inputHash: e.inputHash, operationId: e.operationId, operation: e.operation, sceneIds: e.sceneIds, profile: e.profile };
+        })() } : {}),
         arquivo: { nome: s.nome, bytes: s.bytes, duracao_s: s.duracao_s, streams: s.streams, volume_medio_db: s.volume_medio_db },
         origem: { executor: s.executor, caminho: s.caminho, validado_em: s.validado_em },
         recebido_em: new Date(agora).toISOString(),

@@ -254,6 +254,13 @@ test('API de revisões: rascunho, revisão MANUAL, comparação, restauração, 
   assert.equal(rec.defasado, true);
   assert.equal((await pedir('POST', `${base}/revisoes`, { origem: 'MANUAL', autor: 'caio' })).corpo.codigo, 'BASE_DESATUALIZADA');
   assert.equal((await pedir('POST', `${base}/rascunho/descartar`, { autor: 'caio' })).corpo.descartado, true);
+
+  await pedir('POST', `${base}/rascunho/autosave`, { autor: 'ana', timeline: timeline1, seq: 0 });
+  const snapshotRev = (await pedir('POST', `${base}/revisoes`, { origem: 'MANUAL', autor: 'ana', preservarRascunho: true })).corpo.revisao;
+  const rascunhoMantido = (await pedir('GET', `${base}/rascunho?autor=ana`)).corpo;
+  assert.deepEqual(rascunhoMantido.rascunho.timeline, timeline1);
+  assert.equal(rascunhoMantido.rascunho.baseRevisaoId, snapshotRev.id);
+  assert.equal(rascunhoMantido.defasado, false);
 });
 
 async function esperarPronto(porta: number): Promise<void> {

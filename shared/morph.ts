@@ -136,6 +136,19 @@ export interface JobRender {
   atualizado_em: string;
 }
 
+/** Immutable editor payload carried by the canonical Render Farm queue. */
+export interface EditorRenderSnapshot {
+  projectId: string;
+  revisionId: string;
+  inputHash: string;
+  operationId: string;
+  operation: 'preview' | 'regenerate_scene';
+  sceneIds: string[];
+  profile: '480p';
+  snapshot: Record<string, unknown>;
+  assets: { id: string; sha256: string; relativePath: string }[];
+}
+
 export interface LogRender { id: number; job_id: string; em: string; nivel: 'info' | 'aviso' | 'erro'; texto: string; cerca: number | null }
 
 export interface EstadoDespachante {
@@ -163,6 +176,7 @@ export interface ManifestoRecebido {
   schema_version: 1;
   asset: { asset_id: string; sha256: string; path: string };
   job: { id: string; chave: string; etapa: string; entradas: Record<string, unknown> };
+  editor?: { revisionId: string; inputHash: string; operationId: string; operation: 'preview' | 'regenerate_scene'; sceneIds: string[]; profile: '480p' };
   arquivo: { nome: string; bytes: number; duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null };
   origem: { executor: string; caminho: string; validado_em: string };
   recebido_em: string;

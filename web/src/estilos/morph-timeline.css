@@ -112,6 +112,16 @@
 .morph-timeline__inspetor-acoes { padding-top: var(--e-3); border-top: 1px solid var(--borda); }
 .morph-timeline__invalidacao { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); padding: var(--e-4); border: 1px solid var(--borda-forte); border-radius: var(--raio-md); background: var(--superficie-2); }
 .morph-timeline__invalidacao > div { display: grid; gap: 3px; }
+.morph-timeline__invalidacao video { width: min(100%, 720px); max-height: 60vh; background: #080a09; border-radius: var(--raio-sm); }
+.morph-timeline__invalidacao progress { width: min(320px, 60vw); }
+.morph-timeline__preview-externo { display: grid; gap: var(--e-3); padding: var(--e-4); border: 1px solid var(--borda-forte); border-radius: var(--raio-md); background: var(--superficie-2); }
+.morph-timeline__preview-externo header { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); }
+.morph-timeline__preview-externo h2 { margin: 2px 0; font-size: var(--t-lg); }
+.morph-timeline__preview-externo p { margin: 0; color: var(--tinta-2); overflow-wrap: anywhere; }
+.morph-timeline__preview-externo video { width: min(100%, 720px); max-height: 60vh; background: #080a09; border-radius: var(--raio-sm); }
+.morph-timeline__preview-externo-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--e-3); margin-top: var(--e-3); }
+.morph-timeline__preview-externo-form label { display: grid; flex: 1 1 220px; gap: var(--e-2); }
+.morph-timeline__estado-externo { border: 1px solid var(--borda-forte); border-radius: var(--raio-sm); padding: var(--e-2) var(--e-3); font-size: var(--t-xs); color: var(--tinta-2); }
 .morph-timeline__invalidacao.is-pendente { border-color: var(--perigo); }
 .morph-timeline__invalidacao small,
 .morph-timeline__contexto-tars small { color: var(--tinta-3); }
