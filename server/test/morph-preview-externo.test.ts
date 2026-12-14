@@ -141,14 +141,17 @@ test('rejects MP4 tracks without an audio or video handler and empty sample tabl
   }
 });
 
-test('rejects chunks whose offsets point outside the media data box', async t => {
+test('rejects chunks outside mdat or whose complete sample does not fit', async t => {
   const f = await fixture(t);
-  const invalid = Buffer.from(f.bytes);
-  invalid.writeUInt32BE(invalid.length + 100, invalid.indexOf('stco') + 12);
-  await writeFile(f.output, invalid);
-  await assert.rejects(() => f.service.registrar('canal-a', 'video-a', {
-    ...f.body, bytes: invalid.length, sha256: hash(invalid),
-  }, 'samuel'), (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_NAO_MP4');
+  const mdat = f.bytes.indexOf('mdat');
+  for (const chunkOffset of [f.bytes.length + 100, mdat + 7]) {
+    const invalid = Buffer.from(f.bytes);
+    invalid.writeUInt32BE(chunkOffset, invalid.indexOf('stco') + 12);
+    await writeFile(f.output, invalid);
+    await assert.rejects(() => f.service.registrar('canal-a', 'video-a', {
+      ...f.body, bytes: invalid.length, sha256: hash(invalid),
+    }, 'samuel'), (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_NAO_MP4');
+  }
 });
 
 test('bounds an oversized chunked registration body', async t => {

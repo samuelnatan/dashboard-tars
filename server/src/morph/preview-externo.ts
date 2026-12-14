@@ -126,8 +126,52 @@ function estruturaMp4(buffer: Buffer): boolean {
       }
     }
   }
-  return ['stts', 'stsc', 'stsz'].every(type => sampleTable.some(box => box.type === type)) &&
-    sampleTable.some(box => ['stco', 'co64'].includes(box.type));
+  const stts = sampleTable.find(box => box.type === 'stts');
+  const stsc = sampleTable.find(box => box.type === 'stsc');
+  const stsz = sampleTable.find(box => box.type === 'stsz');
+  const chunkTable = sampleTable.find(box => ['stco', 'co64'].includes(box.type));
+  if (!stts || !stsc || !stsz || !chunkTable) return false;
+  const stscCountOffset = stsc.offset + stsc.header + 4;
+  const stscCount = buffer.readUInt32BE(stscCountOffset);
+  if (stscCount > 1_000_000) return false;
+  const stscEntries: { firstChunk: number; samplesPerChunk: number }[] = [];
+  for (let i = 0; i < stscCount; i++) {
+    const offset = stscCountOffset + 4 + i * 12;
+    stscEntries.push({ firstChunk: buffer.readUInt32BE(offset), samplesPerChunk: buffer.readUInt32BE(offset + 4) });
+  }
+  if (!stscEntries.length || stscEntries[0]!.firstChunk !== 1 || stscEntries.some((entry, i) =>
+    entry.firstChunk < 1 || entry.samplesPerChunk < 1 || (i > 0 && entry.firstChunk <= stscEntries[i - 1]!.firstChunk))) return false;
+
+  const stszBase = stsz.offset + stsz.header;
+  const fixedSampleSize = buffer.readUInt32BE(stszBase + 4);
+  const sampleCount = buffer.readUInt32BE(stszBase + 8);
+  if (sampleCount < 1 || sampleCount > 1_000_000) return false;
+  const sampleSizes: number[] = fixedSampleSize > 0 ? new Array<number>(sampleCount).fill(fixedSampleSize) : [];
+  else for (let i = 0; i < sampleCount; i++) sampleSizes.push(buffer.readUInt32BE(stszBase + 12 + i * 4));
+  if (sampleSizes.some(size => size < 1)) return false;
+
+  const chunkBase = chunkTable.offset + chunkTable.header;
+  const chunkCount = buffer.readUInt32BE(chunkBase + 4);
+  if (chunkCount < 1 || chunkCount > 1_000_000) return false;
+  const chunkBytes = chunkTable.type === 'co64' ? 8 : 4;
+  const samplesByChunk = (chunkNumber: number) => {
+    let selected = stscEntries[0]!;
+    for (const entry of stscEntries) { if (entry.firstChunk > chunkNumber) break; selected = entry; }
+    return selected.samplesPerChunk;
+  };
+  let sampleIndex = 0;
+  for (let chunk = 1; chunk <= chunkCount; chunk++) {
+    const n = samplesByChunk(chunk);
+    if (sampleIndex + n > sampleCount) return false;
+    let bytesInChunk = 0;
+    for (let i = sampleIndex; i < sampleIndex + n; i++) bytesInChunk += sampleSizes[i]!;
+    const offsetInTable = chunkBase + 8 + (chunk - 1) * chunkBytes;
+    const chunkOffset = chunkTable.type === 'co64' ? buffer.readBigUInt64BE(offsetInTable) : BigInt(buffer.readUInt32BE(offsetInTable));
+    const fimChunk = chunkOffset + BigInt(bytesInChunk);
+    if (!mdats.some(mdat => chunkOffset >= BigInt(mdat.offset + mdat.header) && fimChunk <= BigInt(mdat.offset + mdat.size))) return false;
+    sampleIndex += n;
+  }
+  return sampleIndex === sampleCount;
 }
 
 /** Scratch-only registry for an already-existing external MP4; it never writes render or Review state. */
