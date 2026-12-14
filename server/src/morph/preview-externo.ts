@@ -63,36 +63,45 @@ async function semLinks(root: string, caminho: string): Promise<void> {
 }
 
 function estruturaMp4(buffer: Buffer): boolean {
-  let offset = 0;
-  const tipos = new Set<string>();
-  let moovTemHeaderETrak = false;
-  while (offset + 8 <= buffer.length) {
-    const size32 = buffer.readUInt32BE(offset);
-    const type = buffer.toString('ascii', offset + 4, offset + 8);
-    let header = 8;
-    let size = BigInt(size32);
-    if (size32 === 1) {
-      if (offset + 16 > buffer.length) return false;
-      size = buffer.readBigUInt64BE(offset + 8); header = 16;
-    } else if (size32 === 0) size = BigInt(buffer.length - offset);
-    if (size < BigInt(header) || size > BigInt(Number.MAX_SAFE_INTEGER) || BigInt(offset) + size > BigInt(buffer.length)) return false;
-    const end = offset + Number(size);
-    tipos.add(type);
-    if (type === 'ftyp' && size < 16n) return false;
-    if (type === 'mdat' && size <= BigInt(header)) return false;
-    if (type === 'moov') {
-      let child = offset + header; const filhos = new Set<string>();
-      while (child + 8 <= end) {
-        const childSize = buffer.readUInt32BE(child);
-        if (childSize < 8 || child + childSize > end) return false;
-        filhos.add(buffer.toString('ascii', child + 4, child + 8)); child += childSize;
-      }
-      if (child !== end) return false;
-      moovTemHeaderETrak = filhos.has('mvhd') && filhos.has('trak');
+  const caixas = (inicio: number, fim: number): { type: string; offset: number; size: number; header: number }[] | null => {
+    const saida = []; let offset = inicio;
+    while (offset + 8 <= fim) {
+      const size32 = buffer.readUInt32BE(offset), type = buffer.toString('ascii', offset + 4, offset + 8);
+      let header = 8; let size = BigInt(size32);
+      if (size32 === 1) { if (offset + 16 > fim) return null; size = buffer.readBigUInt64BE(offset + 8); header = 16; }
+      else if (size32 === 0) size = BigInt(fim - offset);
+      if (size < BigInt(header) || size > BigInt(Number.MAX_SAFE_INTEGER) || BigInt(offset) + size > BigInt(fim)) return null;
+      const numberSize = Number(size); saida.push({ type, offset, size: numberSize, header }); offset += numberSize;
     }
-    offset = end;
-  }
-  return offset === buffer.length && tipos.has('ftyp') && tipos.has('moov') && tipos.has('mdat') && moovTemHeaderETrak;
+    return offset === fim ? saida : null;
+  };
+  const fullBoxMin = (box: { offset: number; size: number; header: number }, version0: number, version1: number) => {
+    const version = buffer[box.offset + box.header];
+    return box.size >= (version === 0 ? version0 : version === 1 ? version1 : Number.MAX_SAFE_INTEGER);
+  };
+  const top = caixas(0, buffer.length);
+  if (!top) return false;
+  const ftyp = top.find(box => box.type === 'ftyp'), moov = top.find(box => box.type === 'moov');
+  if (!ftyp || ftyp.size < 16 || !top.some(box => box.type === 'mdat' && box.size > box.header) || !moov) return false;
+  const children = caixas(moov.offset + moov.header, moov.offset + moov.size);
+  if (!children) return false;
+  const mvhd = children.find(box => box.type === 'mvhd'), trak = children.find(box => box.type === 'trak');
+  if (!mvhd || !fullBoxMin(mvhd, 108, 120) || !trak) return false;
+  const track = caixas(trak.offset + trak.header, trak.offset + trak.size);
+  if (!track) return false;
+  const tkhd = track.find(box => box.type === 'tkhd'), mdia = track.find(box => box.type === 'mdia');
+  if (!tkhd || !fullBoxMin(tkhd, 92, 104) || !mdia) return false;
+  const media = caixas(mdia.offset + mdia.header, mdia.offset + mdia.size);
+  if (!media) return false;
+  const mdhd = media.find(box => box.type === 'mdhd'), hdlr = media.find(box => box.type === 'hdlr'), minf = media.find(box => box.type === 'minf');
+  if (!mdhd || !fullBoxMin(mdhd, 32, 44) || !hdlr || hdlr.size < 32 || !minf) return false;
+  const mediaInfo = caixas(minf.offset + minf.header, minf.offset + minf.size);
+  if (!mediaInfo) return false;
+  const stbl = mediaInfo.find(box => box.type === 'stbl');
+  if (!stbl) return false;
+  const sampleTable = caixas(stbl.offset + stbl.header, stbl.offset + stbl.size);
+  return Boolean(sampleTable && ['stsd', 'stts', 'stsc', 'stsz'].every(type => sampleTable.some(box => box.type === type && box.size >= 16)) &&
+    sampleTable.some(box => ['stco', 'co64'].includes(box.type) && box.size >= 16));
 }
 
 /** Scratch-only registry for an already-existing external MP4; it never writes render or Review state. */
@@ -251,7 +260,15 @@ export async function tratarPreviewExterno(service: PreviewExterno, req: Incomin
     }
     if (req.method === 'GET' && !idRaw && !arquivo) { json(200, await service.consultar(canal, videoId, identity)); return true; }
     if (req.method === 'POST' && !idRaw) {
-      const body = JSON.parse(await new Promise<string>((ok, fail) => { let raw = ''; req.setEncoding('utf8'); req.on('data', chunk => { raw += chunk; if (raw.length > 16_384) fail(new PreviewExternoErro(413, 'PREVIEW_BODY_GRANDE', 'Pedido de registro muito grande.')); }); req.on('end', () => ok(raw)); req.on('error', fail); })) as unknown;
+      const body = JSON.parse(await new Promise<string>((ok, fail) => {
+        let raw = '';
+        const receber = (chunk: string) => {
+          if (raw.length + chunk.length <= 16_384) { raw += chunk; return; }
+          raw = ''; req.removeListener('data', receber); req.resume();
+          fail(new PreviewExternoErro(413, 'PREVIEW_BODY_GRANDE', 'Pedido de registro muito grande.'));
+        };
+        req.setEncoding('utf8'); req.on('data', receber); req.on('end', () => ok(raw)); req.on('error', fail);
+      })) as unknown;
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PreviewExternoErro(400, 'PREVIEW_BODY_INVALIDO', 'Envie um objeto JSON.');
       const registration = await service.registrar(canal, videoId, body as Record<string, unknown>, identity);
       json(201, { registration, state: registration.state, label: registration.label }); return true;

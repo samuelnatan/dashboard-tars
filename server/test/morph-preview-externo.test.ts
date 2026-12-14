@@ -16,8 +16,12 @@ function box(type: string, payload = Buffer.alloc(0)): Buffer {
   return Buffer.concat([header, payload]);
 }
 function mp4Fixture(): Buffer {
-  const ftyp = box('ftyp', Buffer.from('isom\0\0\2\0isomiso2', 'binary'));
-  const moov = box('moov', Buffer.concat([box('mvhd'), box('trak')]));
+  const ftyp = box('ftyp', Buffer.from('isom\0\0\x02\0isomiso2', 'binary'));
+  const stbl = box('stbl', Buffer.concat(['stsd', 'stts', 'stsc', 'stsz', 'stco'].map(type => box(type, Buffer.alloc(8)))));
+  const minf = box('minf', stbl);
+  const mdia = box('mdia', Buffer.concat([box('mdhd', Buffer.alloc(24)), box('hdlr', Buffer.alloc(24)), minf]));
+  const trak = box('trak', Buffer.concat([box('tkhd', Buffer.alloc(84)), mdia]));
+  const moov = box('moov', Buffer.concat([box('mvhd', Buffer.alloc(100)), trak]));
   return Buffer.concat([ftyp, moov, box('mdat', Buffer.from([1, 2, 3, 4]))]);
 }
 
@@ -96,4 +100,26 @@ test('rejects path traversal, symlink traversal, and a mismatched content hash',
   }
   await assert.rejects(() => f.service.registrar('canal-a', 'video-a', f.body, 'samuel'),
     (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_SYMLINK');
+});
+
+test('rejects MP4 signatures whose movie and sample table boxes are malformed', async t => {
+  const f = await fixture(t);
+  const invalid = Buffer.concat([box('ftyp', Buffer.from('isom\0\0\x02\0isomiso2', 'binary')),
+    box('moov', Buffer.concat([box('mvhd'), box('trak')])), box('mdat', Buffer.from([1]))]);
+  await writeFile(f.output, invalid);
+  await assert.rejects(() => f.service.registrar('canal-a', 'video-a', {
+    ...f.body, bytes: invalid.length, sha256: hash(invalid),
+  }, 'samuel'), (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_NAO_MP4');
+});
+
+test('bounds an oversized chunked registration body', async t => {
+  const f = await fixture(t);
+  const req = Object.assign(new Readable({ read() {
+    this.push(Buffer.alloc(12_000, 0x61)); this.push(Buffer.alloc(12_000, 0x62)); this.push(Buffer.alloc(12_000, 0x63)); this.push(null);
+  } }), { method: 'POST', headers: {} }) as IncomingMessage;
+  const replies: { status: number; body: any }[] = [];
+  const handled = await tratarPreviewExterno(f.service, req, {} as ServerResponse, base,
+    (status, body) => replies.push({ status, body }), () => 'samuel');
+  assert.equal(handled, true); assert.equal(replies[0]?.status, 413);
+  assert.equal((f.db.prepare("SELECT count(*) AS n FROM morph_preview_externo").get() as { n: number }).n, 0);
 });

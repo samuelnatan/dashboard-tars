@@ -71,6 +71,7 @@ export function TimelineMorph() {
   const [editorJob, setEditorJob] = useState<EditorJobStatus | null>(null);
   const [editorBusy, setEditorBusy] = useState(false);
   const [externalPreview, setExternalPreview] = useState<ExternalPreview | null>(null);
+  const [externalPreviewKey, setExternalPreviewKey] = useState('');
   const [externalPath, setExternalPath] = useState('');
   const [externalSha, setExternalSha] = useState('');
   const [externalBytes, setExternalBytes] = useState('');
@@ -104,13 +105,13 @@ export function TimelineMorph() {
   }, [canal, episodio]);
 
   useEffect(() => {
-    if (!episodio || !canal) { setExternalPreview(null); return; }
+    if (!episodio || !canal) return;
     let ativo = true;
     const base = `${rotasMorph.timeline}/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}/external-preview`;
     void fetch(base, { cache: 'no-store' }).then(async res => {
       if (res.status === 404) return null;
       return respostaJson<ExternalPreview>(res);
-    }).then(data => { if (ativo) { setExternalPreview(data); setExternalError(''); } })
+    }).then(data => { if (ativo) { setExternalPreview(data); setExternalPreviewKey(`${canal}/${episodio}`); setExternalError(''); } })
       .catch(e => { if (ativo) setExternalError(e instanceof Error ? e.message : 'Não foi possível consultar a prévia externa.'); });
     return () => { ativo = false; };
   }, [canal, episodio]);
@@ -208,6 +209,11 @@ export function TimelineMorph() {
         });
         const atual = await respostaJson<Documento & { item?: number; resultado?: { gravando?: boolean; retomou?: boolean } }>(res);
         if (atual.documento) setEstado(atual);
+        if (externalPreview?.registration) {
+          const previewRoute = `${rotasMorph.timeline}/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}/external-preview`;
+          void fetch(previewRoute, { cache: 'no-store' }).then(r => r.status === 404 ? null : respostaJson<ExternalPreview>(r))
+            .then(preview => { setExternalPreview(preview); setExternalPreviewKey(`${canal}/${episodio}`); });
+        }
         if (atual.invalidacao !== undefined) setEstado(prev => prev ? { ...prev, invalidacao: atual.invalidacao } : prev);
         setRascunhos({});
         if (acao === 'contexto-tars') setMensagem(`Pedido enviado ao TARS no Item #${atual.item ?? ''}.`);
@@ -345,7 +351,7 @@ export function TimelineMorph() {
         {['pendente', 'executando'].includes(editorJob.job.estado) && <button type="button" onClick={() => void cancelarEditor()}>Cancelar preview</button>}
         {!editorJob.stale && editorJob.recebido && editorJob.previsualizacaoUrl && <video controls playsInline preload="metadata" src={editorJob.previsualizacaoUrl} aria-label="Preview MORPH com áudio" />}
       </section>}
-      {externalPreview && <section className="morph-timeline__preview-externo" aria-label="Prévia FFmpeg externa scratch">
+      {externalPreview && externalPreviewKey === `${canal}/${episodio}` && <section className="morph-timeline__preview-externo" aria-label="Prévia FFmpeg externa scratch">
         <header><div><p className="morph-timeline__eyebrow">Scratch/validação</p><h2>Prévia FFmpeg externa</h2>
           <p>{externalPreview.label}</p></div><span className="morph-timeline__estado-externo">{externalPreview.stale ? 'Revisão desatualizada · sem playback' : externalPreview.state ?? 'Arquivo ainda não registrado'}</span></header>
         <p>OCE-67 {externalPreview.current.revisionId} · revisão {externalPreview.current.revisionHash} · snapshot {externalPreview.current.snapshotHash}</p>
