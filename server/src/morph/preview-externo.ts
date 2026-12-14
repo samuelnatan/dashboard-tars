@@ -66,6 +66,7 @@ function estruturaMp4(buffer: Buffer): boolean {
   const caixas = (inicio: number, fim: number): { type: string; offset: number; size: number; header: number }[] | null => {
     const saida = []; let offset = inicio;
     while (offset + 8 <= fim) {
+      if (saida.length >= 100_000) return null;
       const size32 = buffer.readUInt32BE(offset), type = buffer.toString('ascii', offset + 4, offset + 8);
       let header = 8; let size = BigInt(size32);
       if (size32 === 1) { if (offset + 16 > fim) return null; size = buffer.readBigUInt64BE(offset + 8); header = 16; }
@@ -147,28 +148,34 @@ function estruturaMp4(buffer: Buffer): boolean {
   const sampleCount = buffer.readUInt32BE(stszBase + 8);
   if (sampleCount < 1 || sampleCount > 1_000_000) return false;
   const sampleSizes: number[] = fixedSampleSize > 0 ? new Array<number>(sampleCount).fill(fixedSampleSize) : [];
-  else for (let i = 0; i < sampleCount; i++) sampleSizes.push(buffer.readUInt32BE(stszBase + 12 + i * 4));
+  if (fixedSampleSize === 0) {
+    if (stszBase + 12 + sampleCount * 4 > stsz.offset + stsz.size) return false;
+    for (let i = 0; i < sampleCount; i++) sampleSizes.push(buffer.readUInt32BE(stszBase + 12 + i * 4));
+  }
   if (sampleSizes.some(size => size < 1)) return false;
 
   const chunkBase = chunkTable.offset + chunkTable.header;
   const chunkCount = buffer.readUInt32BE(chunkBase + 4);
   if (chunkCount < 1 || chunkCount > 1_000_000) return false;
   const chunkBytes = chunkTable.type === 'co64' ? 8 : 4;
-  const samplesByChunk = (chunkNumber: number) => {
-    let selected = stscEntries[0]!;
-    for (const entry of stscEntries) { if (entry.firstChunk > chunkNumber) break; selected = entry; }
-    return selected.samplesPerChunk;
-  };
+  let stscIndex = 0;
   let sampleIndex = 0;
   for (let chunk = 1; chunk <= chunkCount; chunk++) {
-    const n = samplesByChunk(chunk);
+    while (stscIndex + 1 < stscEntries.length && stscEntries[stscIndex + 1]!.firstChunk <= chunk) stscIndex++;
+    const n = stscEntries[stscIndex]!.samplesPerChunk;
     if (sampleIndex + n > sampleCount) return false;
     let bytesInChunk = 0;
     for (let i = sampleIndex; i < sampleIndex + n; i++) bytesInChunk += sampleSizes[i]!;
     const offsetInTable = chunkBase + 8 + (chunk - 1) * chunkBytes;
     const chunkOffset = chunkTable.type === 'co64' ? buffer.readBigUInt64BE(offsetInTable) : BigInt(buffer.readUInt32BE(offsetInTable));
     const fimChunk = chunkOffset + BigInt(bytesInChunk);
-    if (!mdats.some(mdat => chunkOffset >= BigInt(mdat.offset + mdat.header) && fimChunk <= BigInt(mdat.offset + mdat.size))) return false;
+    let low = 0, high = mdats.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >>> 1, mdatStart = BigInt(mdats[mid]!.offset + mdats[mid]!.header);
+      if (mdatStart <= chunkOffset) low = mid + 1; else high = mid - 1;
+    }
+    const mdat = mdats[high];
+    if (!mdat || chunkOffset < BigInt(mdat.offset + mdat.header) || fimChunk > BigInt(mdat.offset + mdat.size)) return false;
     sampleIndex += n;
   }
   return sampleIndex === sampleCount;
