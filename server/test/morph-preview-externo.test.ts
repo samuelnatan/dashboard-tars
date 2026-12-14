@@ -41,7 +41,7 @@ function mp4Fixture(): Buffer {
   return Buffer.concat([ftyp, moov, box('mdat', Buffer.from([1, 2, 3, 4]))]);
 }
 
-async function fixture(t: import('node:test').TestContext, legacySchema = false) {
+async function fixture(t: import('node:test').TestContext, legacySchema = false, productionColumnWithoutBackfill = false) {
   const root = await mkdtemp(join(tmpdir(), 'morph-preview-externo-'));
   const project = join(root, 'motor-data', 'projetos', 'proj-a');
   const output = join(project, 'render', 'preview.mp4');
@@ -55,6 +55,7 @@ async function fixture(t: import('node:test').TestContext, legacySchema = false)
     label TEXT NOT NULL, state TEXT NOT NULL, registered_by TEXT NOT NULL, registered_at TEXT NOT NULL,
     UNIQUE(canal, video_id, revision_id, sha256)
   )`);
+  if (productionColumnWithoutBackfill) db.exec('ALTER TABLE morph_preview_externo ADD COLUMN production_id TEXT');
   let current: ContextoPreviewExterno = { productionId: 'video-a', projectId: 'proj-a', revisionId: 'rev-0002', revisionHash: 'a'.repeat(64), snapshotHash: 'b'.repeat(64) };
   if (legacySchema) db.prepare(`INSERT INTO morph_preview_externo
     (id,canal,video_id,project_id,revision_id,revision_hash,snapshot_hash,relative_path,sha256,bytes,label,state,registered_by,registered_at)
@@ -88,6 +89,14 @@ test('migrates an existing scratch preview table to the production binding idemp
   assert.ok((f.db.prepare('PRAGMA table_info(morph_preview_externo)').all() as { name: string }[]).some(c => c.name === 'production_id'));
   new PreviewExterno(f.db, f.root, { atual: async () => f.body }, true);
   assert.equal((f.db.prepare('SELECT production_id FROM morph_preview_externo WHERE id=?').get(record.id) as { production_id: string }).production_id, 'video-a');
+});
+
+test('completes an interrupted production_id backfill on the next startup', async t => {
+  const f = await fixture(t, true, true);
+  const migrated = new PreviewExterno(f.db, f.root, { atual: async () => f.body }, true);
+  const row = f.db.prepare('SELECT production_id FROM morph_preview_externo WHERE id=?').get('legacy-id') as { production_id: string };
+  assert.equal(row.production_id, 'video-a');
+  assert.equal((await migrated.consultar('canal-a', 'video-a', 'samuel')).stale, false);
 });
 
 test('rejects an unauthenticated route and keeps the feature disabled when not explicitly enabled', async t => {

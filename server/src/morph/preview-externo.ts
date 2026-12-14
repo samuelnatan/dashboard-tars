@@ -194,10 +194,8 @@ export class PreviewExterno {
         UNIQUE(production_id, canal, video_id, revision_id, sha256)
       )`);
       const columns = this.db.prepare('PRAGMA table_info(morph_preview_externo)').all() as { name: string }[];
-      if (!columns.some(column => column.name === 'production_id')) {
-        db.exec('ALTER TABLE morph_preview_externo ADD COLUMN production_id TEXT');
-        db.exec('UPDATE morph_preview_externo SET production_id = video_id WHERE production_id IS NULL');
-      }
+      if (!columns.some(column => column.name === 'production_id')) db.exec('ALTER TABLE morph_preview_externo ADD COLUMN production_id TEXT');
+      db.exec('UPDATE morph_preview_externo SET production_id = video_id WHERE production_id IS NULL');
       db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS morph_preview_externo_production_key
         ON morph_preview_externo(production_id, canal, video_id, revision_id, sha256);
         CREATE TRIGGER IF NOT EXISTS morph_preview_externo_requires_production
