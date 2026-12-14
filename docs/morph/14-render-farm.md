@@ -1,9 +1,10 @@
-# Render Farm: fila no Samnote e executor sem IA (OCE-68)
+# Render Farm: Samnote como controle, executores opcionais (OCE-68)
 
-O Dashboard (Samnote) guarda a **fila de render** no próprio SQLite. Um **executor** pequeno,
-sem IA, roda o Motor MORPH no SamPC e devolve o arquivo validado. Nenhum worker de IA fica
-vivo esperando um render: o coordenador só liga o executor quando há job elegível, e o
-executor sai sozinho quando a fila esvazia.
+O Samnote é o plano de controle contínuo: o Dashboard guarda a fila no SQLite e coordena
+execução. O SamPC é um executor opcional para renders pesados; um processo pequeno, sem IA,
+roda o Motor MORPH sob demanda e sai quando a fila fica ociosa. O Samnote também pode rodar
+um executor local, hoje usado para testes e emergência. A configuração atual escolhe um modo
+global; não classifica jobs por peso nem seleciona hosts por capacidade.
 
 ```text
  Samnote (Dashboard, só 127.0.0.1)                      SamPC (por SSH, chave já configurada)
@@ -32,8 +33,34 @@ O Dashboard **continua escutando só em `127.0.0.1`**. O coordenador do Samnote:
 Se o SamPC desliga no meio de um render, o SSH cai, os heartbeats param, o lease vence e o job volta para a fila. Quando o
 SamPC volta, o próximo ciclo o religa e o job é retomado com cerca nova.
 
-Modos (`RENDER_EXECUTOR`): `desligado` (padrão: a fila existe, ninguém liga executor), `ssh` (SamPC) e `local`
-(processo local: testes e emergência de jobs curtos no Samnote, conforme [05-hardware.md](05-hardware.md)).
+Modos (`RENDER_EXECUTOR`): `desligado` (padrão: fila sem executor), `ssh` (SamPC) e `local`
+(processo local, usado em testes e emergência). A fila permanece única no SQLite do Samnote.
+
+## Limites de capacidade e expansão
+
+O desenho desejado usa manifests de capacidades por executor e IDs estáveis independentes do
+host. A fila poderá então deixar jobs pesados aguardando um executor compatível e permitir
+fallback somente para um executor compatível previamente autorizado. **Isso ainda não está
+implementado**: o protocolo atual recebe apenas um nome de executor, sem manifest, registro
+de hosts, classificação leve/pesada ou política de fallback. Hoje, em modo SSH, qualquer job
+pendente espera se o SamPC estiver offline; a sonda ocorre antes da reivindicação, portanto
+essa espera não incrementa tentativas. O modo local é uma configuração separada e não é
+fallback automático. A extensão futura para VPS ou outros workers fica fora desta entrega.
+
+### Implementado e ausente
+
+| Capacidade | Estado e evidência |
+| --- | --- |
+| Fila persistente única | Implementado: `render_job` e `render_log` no SQLite; testes cobrem reinício do backend preservando a fila. |
+| SamPC offline sem gastar tentativas | Implementado no modo SSH: o despachante sonda antes de lançar; sem resposta, não reivindica jobs. Teste HTTP cobre SamPC desligado e retomada após voltar. |
+| Contagem e recuperação de tentativas | Implementado: tentativa incrementa na reivindicação; lease expirado volta a pendente com backoff, até o limite. |
+| Polling e recuperação automáticos | Implementado enquanto o Dashboard estiver em execução: ciclo de 5 s, chamada imediata ao entrar job, nova sonda após indisponibilidade; leases vencidos são recuperados na próxima operação da fila. Inicialização permanente do serviço depende do ambiente. |
+| Lease, heartbeat e fencing | Implementado: lease de 90 s, heartbeat por volta de 30 s; toda escrita exige cerca vigente, e executor obsoleto recebe conflito. |
+| Idempotência | Implementado: chave única SHA-256 de etapa e entradas canônicas reutiliza job equivalente. |
+| Transferência protegida | Implementado: túnel reverso SSH restrito a loopback, token pela entrada padrão, saída trazida por SFTP/scp e validada por tamanho e SHA-256 antes de catalogar. |
+| Manifesto de capacidades e ID independente do host | Ausente: executor usa o alias/nome configurado; não há negociação ou identidade estável multi-host. |
+| Seleção por compatibilidade e fallback autorizado | Ausente: apenas um executor/mode é configurado por vez; não existe roteador nem política automática de fallback. |
+| VPS e pool de workers | Futuro, fora do escopo atual. |
 
 ## Fila (SQLite)
 
