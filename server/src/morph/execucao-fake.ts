@@ -33,11 +33,27 @@ export class ExecucaoFalsa implements PortaExecucao {
     this.itens.set(pedido.videoId, item);
     return { item, mensagem: `msg-${ref.id}` };
   }
-  async contextualizar(item: number, contexto: string, pergunta: string) {
+  /** Comentários que o TARS "escreveu" no Item (simulados): o teste os preenche e a leitura só devolve os que citam a correlação. */
+  comentarios: { id: string; texto: string }[] = [];
+  correlacoes: string[] = [];
+  /** Segura o despacho contextual (simula um envio lento) para testar aprovações concorrentes. */
+  aoContextualizar: (() => Promise<void>) | null = null;
+  async contextualizar(item: number, contexto: string, pergunta: string, correlacao?: string) {
+    this.vivo();
+    await this.aoContextualizar?.();
     this.vivo();
     this.chamadas.push(`contextualizar:${item}`);
     this.contextos.push({ item, contexto, pergunta });
-    return { item, mensagem: `msg-contexto-${item}` };
+    if (correlacao) this.correlacoes.push(correlacao);
+    if (this.falharDepoisDeAceitarContexto) { this.falharDepoisDeAceitarContexto = false; throw new OrcaIndisponivel('resposta do transporte perdida após aceite'); }
+    return { item, mensagem: `msg-contexto-${item}`, cursor: `e${this.comentarios.length}` };
+  }
+  async respostasContextuais(item: number, depoisDe: string | null, correlacao: string) {
+    this.vivo();
+    this.chamadas.push(`respostas:${item}`);
+    const marca = `[morph-chat:${correlacao}]`;
+    const base = depoisDe ? Number(depoisDe.slice(1)) : 0;
+    return this.comentarios.slice(base).filter(c => c.texto.startsWith(marca)).map(c => ({ id: c.id, texto: c.texto.slice(marca.length).trim(), em: '2026-12-13T00:00:00.000Z' }));
   }
   async status(_ref: ReferenciaExecucao, item: number | null) {
     this.vivo();
@@ -57,6 +73,8 @@ export class ExecucaoFalsa implements PortaExecucao {
   chavesRecebidas: string[] = [];
   /** Simula a falha ambígua: o Orca aceita a mensagem e a conexão cai antes da resposta. */
   falharDepoisDeAceitar = false;
+  /** Simula aceite do handoff pelo receptor e perda da confirmação do transporte. */
+  falharDepoisDeAceitarContexto = false;
   async reconciliar(info: { videoId: string; etapa: string; executor: string; token: number; resumo: string; chave: string; tentativa: number }) {
     this.vivo();
     this.chamadas.push(`reconciliar:${info.videoId}:${info.etapa}`);

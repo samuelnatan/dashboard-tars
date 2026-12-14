@@ -129,12 +129,12 @@ Estado inicial: todas as histórias têm pelo menos uma issue (126 de 126). As c
 
 | História | Issues | PR | Teste | Evidência |
 | --- | --- | --- | --- | --- |
-| 27 | OCE-62 | — | — | — |
-| 28 | OCE-62 | — | — | — |
-| 29 | OCE-62 | — | — | — |
-| 30 | OCE-62 | — | — | — |
-| 31 | OCE-62 | — | — | — |
-| 32 | OCE-62 | — | — | — |
+| 27 | OCE-62 | PR draft OCE-62 | `morph-chat-http.test.ts`, `ChatTars.test.tsx` | `docs/morph/35-chat-contextual-tars.md` (Standalone sem executor de chat: limitação explícita) |
+| 28 | OCE-62 | PR draft OCE-62 | `morph-chat-http.test.ts`, `ChatTars.test.tsx` | `docs/morph/35-chat-contextual-tars.md` (Standalone sem executor de chat: limitação explícita) |
+| 29 | OCE-62 | PR draft OCE-62 | `morph-chat-http.test.ts`, `ChatTars.test.tsx` | `docs/morph/35-chat-contextual-tars.md` (Standalone sem executor de chat: limitação explícita) |
+| 30 | OCE-62 | PR draft OCE-62 | `morph-chat-http.test.ts`, `ChatTars.test.tsx` | `docs/morph/35-chat-contextual-tars.md` (Standalone sem executor de chat: limitação explícita) |
+| 31 | OCE-62 | PR draft OCE-62 | `morph-chat-http.test.ts`, `ChatTars.test.tsx` | `docs/morph/35-chat-contextual-tars.md` (Standalone sem executor de chat: limitação explícita) |
+| 32 | OCE-62 | PR draft OCE-62 | `morph-chat-http.test.ts`, `ChatTars.test.tsx` | `docs/morph/35-chat-contextual-tars.md` (Standalone sem executor de chat: limitação explícita) |
 
 ### Channel Manager (histórias 33 a 38)
 
