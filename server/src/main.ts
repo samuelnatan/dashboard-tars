@@ -57,6 +57,8 @@ import { ReviewEsteira } from './morph/review-esteira.js';
 import { tratarReviewEsteira } from './morph/review-esteira-rotas.js';
 import { ConexoesErro, criarConexoes } from './morph/conexoes.js';
 import { tratarConexoes } from './morph/conexoes-rotas.js';
+import { Chat } from './morph/chat.js';
+import { tratarChat } from './morph/chat-rotas.js';
 import { hasTrustedProductionConnectionsMode, openConnectionsVaultSafely, testOnlyDpapiProtector } from './morph/connections-vault.js';
 import { rotasConnections, tratarConnections } from './morph/connections-vault-routes.js';
 import { tratarVoz } from './morph/voz/rotas.js';
@@ -119,6 +121,7 @@ const foco = new Foco(db, eventos);
 export const portaExecucao = portaDeExecucao(process.env, db);
 export const execucao = new Execucao(db, portaExecucao);
 export const conexoes = criarConexoes(db);
+export const chat = new Chat(db, execucao, conexoes, { modo: () => (portaExecucao instanceof PortaRoteadora ? portaExecucao.modo.atual() : 'orca') });
 const youtube = new YouTube(db);
 const brainCanais = new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
 const canais = new Canais(brainCanais, db, youtube, execucao);
@@ -312,6 +315,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
+      if (await tratarChat(chat, req, path, json)) return;
       if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, req, path, json)) return;
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
