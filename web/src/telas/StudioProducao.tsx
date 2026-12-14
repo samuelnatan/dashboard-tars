@@ -34,7 +34,6 @@ export function StudioProducao() {
 
   useEffect(() => { void json<{ canais: Canal[] }>('/api/morph/arquivos/canais').then(r => { setCanais(r.canais); if (r.canais.length) setCanalId(r.canais[0]!.id); }).catch(e => setErro(e.message)); }, []);
   useEffect(() => {
-    setEpisodios([]); setVideoId(''); setEstado(null); setDna(null); setDnaRoteiro(null);
     if (!canalId) return;
     let ativo = true;
     Promise.all([
@@ -49,10 +48,6 @@ export function StudioProducao() {
     const s = await json<Estado>(`/api/morph/producao/canais/${encodeURIComponent(canalId)}/videos/${encodeURIComponent(id)}`);
     setEstado(s);
   }, [canalId, videoId]);
-  useEffect(() => {
-    setEstado(null);
-    if (videoId) void carregarEstado().catch(e => { if (!(e instanceof ErroApi && e.status === 404)) setErro(e.message); });
-  }, [videoId, carregarEstado]);
   const iniciar = async () => {
     if (!episodio) return;
     setErro(''); setCarregando(true);
@@ -68,8 +63,8 @@ export function StudioProducao() {
     <header className="studio-producao__cabecalho"><div><p className="studio-producao__eyebrow">PRODUCTION STUDIO</p><h2 id="studio-titulo">Produções por canal</h2><p>Abra um episódio existente e retome a esteira salva.</p></div><a className="botao botao-secundario" href="#/morph/proveniencia">Proveniência e licenças</a></header>
     {erro && <p className="studio-producao__erro" role="alert">{erro}</p>}
     <div className="studio-producao__selecao">
-      <label>Canal<select value={canalId} onChange={e => { setErro(''); setCanalId(e.target.value); }}><option value="">Selecione</option>{canais.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-      <label>Episódio existente<select value={videoId} onChange={e => { setErro(''); setVideoId(e.target.value); }} disabled={!episodios.length}><option value="">Selecione um episódio</option>{episodios.map(e => <option key={`${e.episodio}:${e.pasta}`} value={e.episodio}>{e.titulo} · {e.episodio}</option>)}</select></label>
+      <label>Canal<select value={canalId} onChange={e => { setErro(''); setEpisodios([]); setVideoId(''); setEstado(null); setDna(null); setDnaRoteiro(null); setCanalId(e.target.value); }}><option value="">Selecione</option>{canais.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+      <label>Episódio existente<select value={videoId} onChange={e => { const id = e.target.value; setErro(''); setEstado(null); setVideoId(id); if (id) void carregarEstado(id).catch(err => { if (!(err instanceof ErroApi && err.status === 404)) setErro(err.message); }); }} disabled={!episodios.length}><option value="">Selecione um episódio</option>{episodios.map(e => <option key={`${e.episodio}:${e.pasta}`} value={e.episodio}>{e.titulo} · {e.episodio}</option>)}</select></label>
     </div>
     {canal && <div className="studio-producao__contexto"><div><strong>{canal.nome}</strong><span>{canal.id} · {episodios.length} episódio(s) · origem {dna?.origem ?? 'carregando'}</span></div><div className="studio-producao__dna"><strong>Channel DNA</strong><span>{dna?.versao ? `v${dna.versao}${dna.hash ? ` · ${dna.hash.slice(0, 12)}` : ''}` : dna?.somenteLeitura ? 'Legado · somente leitura' : 'Sem versão vigente'}</span>{dnaRoteiro && <small>Compilado para roteiro · {dnaRoteiro.campos.length} campo(s): {dnaRoteiro.campos.map(c => c.caminho).slice(0, 3).join(', ') || 'regras editoriais'}.</small>}</div></div>}
     {episodio && <article className="studio-producao__episodio"><div><span className="studio-producao__eyebrow">{episodio.schema}</span><h3>{episodio.titulo}</h3><p>{episodio.episodio} · pasta {episodio.pasta}</p></div><button className="botao botao-primario" type="button" onClick={() => void iniciar()} disabled={carregando}>{carregando ? 'Abrindo…' : estado ? 'Retomar produção' : 'Iniciar produção'}</button></article>}

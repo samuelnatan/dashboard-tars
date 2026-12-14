@@ -13,7 +13,7 @@ Verificação da UI no host Dashboard contra o root scratch:
 - O canal mostrado é `jardim-vertical-em-casa`; DNA compilado: versão 1, hash `0ae07968c01f8aee7e1c7fcfe1048d4044fa49ac29147766ea2c6c76c93a5d78`.
 - Episódio de smoke: `jvc-studio-check-1797216309213`. Produção `16:9` e os 17 passos foram lidos depois de reiniciar o backend; a UI mostrou “Retomar produção”, próximo passo `briefing` e os portões pendentes. A linha `morph_prod_videos` continua no DB scratch.
 - Evidências visuais estão em `evidence/studio-after-reopen-desktop.png` e `evidence/studio-after-reopen-mobile.png` na raiz scratch documentada abaixo.
-- `npm run typecheck -w web`, `npm run test -w web -- StudioProducao.test.tsx` (2/2) e `npm run build -w web` passaram. O build mantém avisos preexistentes de chunk acima de 500 kB e importação dinâmica ineficaz em `LeitorMarkdown.tsx`.
+- `npm run lint -w web`, `npm run typecheck -w web`, `npm run test -w web -- StudioProducao.test.tsx` (2/2) e `npm run build -w web` passaram. O build mantém avisos preexistentes de chunk acima de 500 kB e importação dinâmica ineficaz em `LeitorMarkdown.tsx`.
 
 ## Raiz de validação OCE-76 e EP05
 
@@ -42,7 +42,6 @@ O projeto MORPH scratch é `C:\Users\Sam\AppData\Local\Temp\morph-oce58-validati
 Antes de qualquer render: DB scratch `render_job=0`, `tarefa_pendente=0`; o projeto está parado, sem etapas, sem custos e sem execuções. Não houve render, geração de mídia, chamada a provedor ou publicação. O backend Dashboard e o Motor MORPH scratch devem estar parados quando OCE-66 acessar o root/DB; o primeiro edit de timeline do OCE-66 pode criar a versão persistida seguinte.
 
 O root conserva a fixture de smoke `jvc-studio-check-1797216309213` intacta e não contém EP06. As cópias e projetos são efêmeros; T: continua como fonte somente leitura. OCE-76 permanece sem migração de produção: falta validar separadamente o mapa completo, dependências, hashes antes/depois e rollback na árvore canônica.
-
 
 ## Libera??o serial da raiz ao OCE-66
 
