@@ -48,6 +48,6 @@ test('rotas HTTP do Standalone: capacidades, modo global, trocas e execução re
   const run = await pedir('POST', '/api/morph/execucao/execucoes', {
     videoId: 'video-1', etapa: 'roteiro', titulo: 'x', handoff: { ids: [], caminhos: [], delta: 'd', criterioDePronto: 'c', limites: '', destino: 'canais/x' },
   });
-  assert.equal(run.status, 403);
-  assert.match(run.corpo.erro, /desligada/);
+  assert.equal(run.status, 503, 'sem flags reais de modo somente leitura, o provider não fica pronto');
+  assert.match(run.corpo.erro, /CLI.*pronta/);
 });
