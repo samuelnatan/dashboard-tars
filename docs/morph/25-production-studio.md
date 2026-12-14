@@ -92,5 +92,5 @@ Base `/api/morph/producao`. GET atrás da validação de Host; POST exige o cabe
 - Smoke contra o motor Python importado (precisa de ambiente com dependências e de cuidado com provedores pagos).
 - Integração do passo `previa_480p` e `master` com a Render Farm (doc 14) e entrada pela esteira no Review Center (doc 19).
 - Gravar o manifesto canônico no episódio e a esteira no Jardim Vertical após a migração (OCE-76).
-- Interface web da esteira (fora de `Revisao.tsx`); esta entrega é a API.
+- Interface web de entrada e retomada por canal e episódio (OCE-58), com leitura do DNA vigente e do estado salvo; timeline, execução de etapas e revisão continuam fora deste escopo.
 - Ligar o roteiro aprovado ao projeto do motor (`texto` na criação do projeto) e blocos nativos no motor.
