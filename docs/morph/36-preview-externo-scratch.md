@@ -4,6 +4,8 @@ Contrato restrito para exibir um MP4 produzido fora do Motor durante validação
 
 ## Gate e identidade
 
+O registro também exige a linha existente `morph_prod_videos` correspondente ao mesmo canal e projeto scratch; `productionId` é o `videoId` dessa produção e fica persistido no registro externo.
+
 O recurso fica desligado por padrão. Só inicia quando `PAINEL_PREVIEW=1` e `MORPH_EXTERNAL_PREVIEW_SCRATCH=1`, com `BRAIN_ROOT` dentro da pasta Temp do sistema e `PAINEL_DADOS` dentro dessa mesma raiz scratch. O registro e o playback exigem a identidade autenticada já usada pelo Dashboard (origem Tailscale configurada e `Tailscale-User-Login` válido).
 
 ## Rotas

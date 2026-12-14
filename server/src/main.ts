@@ -129,6 +129,8 @@ const previewExterno = new PreviewExterno(db, previewRoot, {
     const ep = await arquivos.episodio(canal, videoId);
     const projectId = ep.motor?.projeto;
     if (!projectId) throw new Error('Episódio sem projeto MORPH scratch vinculado.');
+    const productionProject = producao.projetoMotor(canal, videoId);
+    if (productionProject !== projectId) throw new Error('Produção scratch ausente ou vinculada a outro projeto.');
     const lista = await revisoesMorph.listar(canal, videoId);
     if (!lista.cabeca) throw new Error('Episódio sem revisão OCE-67 atual.');
     const ref = lista.revisoes.find(r => r.id === lista.cabeca);
@@ -141,7 +143,7 @@ const previewExterno = new PreviewExterno(db, previewRoot, {
       canonico({ ...(linha.documento as Record<string, unknown>), ativos: snapshot.ativos }) !== canonico(snapshot)) {
       throw new Error('A timeline editável diverge do snapshot OCE-67 atual.');
     }
-    return { projectId, revisionId: ref.id, revisionHash: ref.hash, snapshotHash: sha256Texto(canonico(aberta.timeline)) };
+    return { productionId: videoId, projectId, revisionId: ref.id, revisionHash: ref.hash, snapshotHash: sha256Texto(canonico(aberta.timeline)) };
   },
 }, previewExternoHabilitado);
 export const render = criarRender(db, porta, pastaDados());

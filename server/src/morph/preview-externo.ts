@@ -22,6 +22,7 @@ export function habilitarPreviewExternoScratch(args: { preview: boolean; explici
 }
 
 export interface ContextoPreviewExterno {
+  productionId: string;
   projectId: string;
   revisionId: string;
   revisionHash: string;
@@ -185,11 +186,11 @@ function estruturaMp4(buffer: Buffer): boolean {
 export class PreviewExterno {
   constructor(private readonly db: DatabaseSync, private readonly root: string, private readonly fonte: FontePreviewExterno, private readonly enabled: boolean) {
     if (enabled) db.exec(`CREATE TABLE IF NOT EXISTS morph_preview_externo (
-      id TEXT PRIMARY KEY, canal TEXT NOT NULL, video_id TEXT NOT NULL, project_id TEXT NOT NULL,
+      id TEXT PRIMARY KEY, production_id TEXT NOT NULL, canal TEXT NOT NULL, video_id TEXT NOT NULL, project_id TEXT NOT NULL,
       revision_id TEXT NOT NULL, revision_hash TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
       relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
       label TEXT NOT NULL, state TEXT NOT NULL, registered_by TEXT NOT NULL, registered_at TEXT NOT NULL,
-      UNIQUE(canal, video_id, revision_id, sha256)
+      UNIQUE(production_id, canal, video_id, revision_id, sha256)
     )`);
   }
 
@@ -250,7 +251,7 @@ export class PreviewExterno {
 
   private async atual(canal: string, videoId: string, recebido: Record<string, unknown>): Promise<ContextoPreviewExterno> {
     const contexto = await this.fonte.atual(canal, videoId);
-    if (recebido.projectId !== contexto.projectId || recebido.revisionId !== contexto.revisionId ||
+    if (recebido.productionId !== contexto.productionId || recebido.projectId !== contexto.projectId || recebido.revisionId !== contexto.revisionId ||
       recebido.revisionHash !== contexto.revisionHash || recebido.snapshotHash !== contexto.snapshotHash) {
       throw new PreviewExternoErro(409, 'PREVIEW_REVISAO_OBSOLETA', 'Projeto, revisão ou snapshot não corresponde ao head OCE-67 atual.');
     }
@@ -275,8 +276,8 @@ export class PreviewExterno {
       label: LABEL_PREVIEW_EXTERNO, state: ESTADO, registeredBy: identity, registeredAt: new Date().toISOString(),
     };
     this.db.prepare(`INSERT INTO morph_preview_externo
-      (id,canal,video_id,project_id,revision_id,revision_hash,snapshot_hash,relative_path,sha256,bytes,label,state,registered_by,registered_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(registro.id, canal, videoId, contexto.projectId, contexto.revisionId, contexto.revisionHash,
+      (id,production_id,canal,video_id,project_id,revision_id,revision_hash,snapshot_hash,relative_path,sha256,bytes,label,state,registered_by,registered_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(registro.id, contexto.productionId, canal, videoId, contexto.projectId, contexto.revisionId, contexto.revisionHash,
       contexto.snapshotHash, registro.relativePath, registro.sha256, registro.bytes, registro.label, registro.state, identity, registro.registeredAt);
     return registro;
   }
@@ -288,7 +289,7 @@ export class PreviewExterno {
     const row = this.db.prepare('SELECT * FROM morph_preview_externo WHERE canal=? AND video_id=? ORDER BY registered_at DESC LIMIT 1')
       .get(canal, videoId) as Record<string, unknown> | undefined;
     const registro = row ? this.publico(row) : null;
-    const stale = Boolean(registro && (registro.projectId !== contexto.projectId || registro.revisionId !== contexto.revisionId ||
+    const stale = Boolean(registro && (registro.productionId !== contexto.productionId || registro.projectId !== contexto.projectId || registro.revisionId !== contexto.revisionId ||
       registro.revisionHash !== contexto.revisionHash || registro.snapshotHash !== contexto.snapshotHash));
     let playbackUrl: string | null = null;
     if (registro && !stale) {
@@ -304,7 +305,7 @@ export class PreviewExterno {
     const row = this.db.prepare('SELECT * FROM morph_preview_externo WHERE id=? AND canal=? AND video_id=?').get(id, canal, videoId) as Record<string, unknown> | undefined;
     if (!row || row.state !== ESTADO || row.label !== LABEL_PREVIEW_EXTERNO) throw new PreviewExternoErro(404, 'PREVIEW_INDISPONIVEL', 'Registro scratch indisponível.');
     const current = await this.fonte.atual(canal, videoId);
-    if (row.project_id !== current.projectId || row.revision_id !== current.revisionId || row.revision_hash !== current.revisionHash || row.snapshot_hash !== current.snapshotHash) {
+    if (row.production_id !== current.productionId || row.project_id !== current.projectId || row.revision_id !== current.revisionId || row.revision_hash !== current.revisionHash || row.snapshot_hash !== current.snapshotHash) {
       throw new PreviewExternoErro(409, 'PREVIEW_REVISAO_OBSOLETA', 'A prévia não corresponde à revisão OCE-67 atual.');
     }
     const path = await this.validarArquivo(String(row.project_id), row.relative_path, row.sha256, row.bytes);
@@ -312,7 +313,7 @@ export class PreviewExterno {
   }
 
   private publico(row: Record<string, unknown>): RegistroPreviewExterno {
-    return { id: String(row.id), canal: String(row.canal), videoId: String(row.video_id), projectId: String(row.project_id),
+    return { id: String(row.id), productionId: String(row.production_id), canal: String(row.canal), videoId: String(row.video_id), projectId: String(row.project_id),
       revisionId: String(row.revision_id), revisionHash: String(row.revision_hash), snapshotHash: String(row.snapshot_hash),
       relativePath: String(row.relative_path), sha256: String(row.sha256), bytes: Number(row.bytes), label: LABEL_PREVIEW_EXTERNO,
       state: ESTADO, registeredBy: String(row.registered_by), registeredAt: String(row.registered_at) };

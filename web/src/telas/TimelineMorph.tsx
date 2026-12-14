@@ -17,7 +17,7 @@ type Clipe = LinhaMorphDocumento['documento']['sequencias'][number]['clipes'][nu
 type Trilha = LinhaMorphDocumento['documento']['sequencias'][number]['trilhas'][number];
 type EditorJob = { id: string; estado: string; progresso: number; mensagem: string | null; erro: string | null };
 type EditorJobStatus = { job: EditorJob; stale: boolean; recebido: { sha256: string; bytes: number } | null; previsualizacaoUrl: string | null };
-type ExternalPreview = { enabled: true; current: { projectId: string; revisionId: string; revisionHash: string; snapshotHash: string }; registration: {
+type ExternalPreview = { enabled: true; current: { productionId: string; projectId: string; revisionId: string; revisionHash: string; snapshotHash: string }; registration: {
   id: string; sha256: string; bytes: number; relativePath: string; label: string; state: 'scratch_preview_externo';
 } | null; stale: boolean; playbackUrl: string | null; state: 'scratch_preview_externo' | null; label: string };
 

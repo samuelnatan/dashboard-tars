@@ -48,7 +48,7 @@ async function fixture(t: import('node:test').TestContext) {
   await mkdir(join(project, 'render'), { recursive: true });
   const bytes = mp4Fixture(); await writeFile(output, bytes);
   const db = new DatabaseSync(':memory:');
-  let current: ContextoPreviewExterno = { projectId: 'proj-a', revisionId: 'rev-0002', revisionHash: 'a'.repeat(64), snapshotHash: 'b'.repeat(64) };
+  let current: ContextoPreviewExterno = { productionId: 'video-a', projectId: 'proj-a', revisionId: 'rev-0002', revisionHash: 'a'.repeat(64), snapshotHash: 'b'.repeat(64) };
   const service = new PreviewExterno(db, root, { atual: async () => current }, true);
   const body = { ...current, relativePath: 'render/preview.mp4', sha256: hash(bytes), bytes: bytes.length };
   t.after(async () => { db.close(); await rm(root, { recursive: true, force: true }); });
@@ -61,6 +61,7 @@ test('registers an existing MP4 against the current OCE-67 revision without crea
   assert.equal(record.state, 'scratch_preview_externo');
   assert.equal(record.label, LABEL_PREVIEW_EXTERNO);
   assert.equal(record.videoId, 'video-a');
+  assert.equal(record.productionId, 'video-a');
   assert.equal(record.revisionId, 'rev-0002');
   assert.equal(record.revisionHash, 'a'.repeat(64));
   assert.equal(record.snapshotHash, 'b'.repeat(64));
