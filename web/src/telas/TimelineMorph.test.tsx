@@ -204,3 +204,58 @@ it('submits OCE-67 draft/revision snapshots to the editor queue and plays curren
   const regen = chamadas.filter(c => c.url.endsWith('/editor-jobs') && c.metodo === 'POST')[1]!.corpo!.editor as Record<string, unknown>;
   expect(regen).toMatchObject({ operation: 'regenerate_scene', sceneIds: ['0'], profile: '480p' });
 });
+
+function instalarFetchEditor(caminhos: { cena_a: string; cena_b: string; voz: string }) {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.stubGlobal('crypto', { randomUUID: () => 'operation-1', subtle: { digest: async () => new Uint8Array(32).fill(17).buffer } });
+  const doc = fixture();
+  doc.acervo.cena_a!.caminho = caminhos.cena_a;
+  doc.acervo.cena_b!.caminho = caminhos.cena_b;
+  doc.acervo.voz!.caminho = caminhos.voz;
+  const hashes = { cena_a: 'b'.repeat(64), cena_b: 'c'.repeat(64), voz: 'd'.repeat(64) };
+  const chamadas: { url: string; metodo: string; corpo?: Record<string, unknown> }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input), metodo = init?.method ?? 'GET';
+    chamadas.push({ url, metodo, corpo: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined });
+    if (url === '/api/morph/arquivos/canais') return Response.json({ canais: [{ id: 'canal-a', nome: 'Canal A' }] });
+    if (url.endsWith('/episodios')) return Response.json({ episodios: [{ episodio: 'ep-001', titulo: 'Episodio 1', motor: { projeto: 'proj-1', caminho: null } }] });
+    if (url.endsWith('/episodios/ep-001')) return Response.json({ ativos: Object.entries(hashes).map(([id, sha256]) => ({ id, sha256, caminho: null })) });
+    if (url.endsWith('/api/morph/timeline/canal-a/ep-001')) return Response.json({ documento: doc, projeto: 'proj-1', duracao: 180, pode_desfazer: false, pode_refazer: false, avisos: [], regeneracao: { cenas: [0, 1], blocosProntos: [], desdeBloco: [] } });
+    if (url.endsWith('/rascunho') && metodo === 'GET') return Response.json({ rascunho: null, cabeca: null });
+    if (url.endsWith('/rascunho/autosave')) return Response.json({ seq: 1, hash: 'a'.repeat(64), baseRevisaoId: null });
+    if (url.endsWith('/revisoes') && metodo === 'POST') return Response.json({ revisao: { id: 'rev-1', hash: 'e'.repeat(64) } }, { status: 201 });
+    if (url.endsWith('/editor-jobs') && metodo === 'POST') return Response.json({ job: { id: 'job-1', estado: 'pendente', progresso: 0, mensagem: null, erro: null }, reaproveitado: false }, { status: 202 });
+    if (url.includes('/editor-jobs/job-')) return Response.json({ job: { id: 'job-1', estado: 'pendente', progresso: 0, mensagem: null, erro: null }, stale: false, recebido: null, previsualizacaoUrl: null });
+    throw new Error(`fetch inesperado: ${metodo} ${url}`);
+  }));
+  return { chamadas };
+}
+
+it('aceita os caminhos canônicos do manifesto Brain (media/shots/*.mp4, audio/narracao.wav) e os envia sem reescrita', async () => {
+  const { chamadas } = instalarFetchEditor({ cena_a: 'media/shots/shot-01.mp4', cena_b: 'media/shots/shot-02.mp4', voz: 'audio/narracao.wav' });
+  render(<TimelineMorph />);
+  await screen.findByRole('tab', { name: 'Timeline' });
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar preview 480p' }));
+  await waitFor(() => expect(chamadas.filter(c => c.url.endsWith('/editor-jobs') && c.metodo === 'POST')).toHaveLength(1));
+  const editor = chamadas.find(c => c.url.endsWith('/editor-jobs') && c.metodo === 'POST')!.corpo!.editor as { assets: { id: string; relativePath: string }[]; snapshot: { acervo: Record<string, { caminho: string }> } };
+  expect(editor.assets.map(a => [a.id, a.relativePath])).toEqual([['cena_a', 'media/shots/shot-01.mp4'], ['cena_b', 'media/shots/shot-02.mp4'], ['voz', 'audio/narracao.wav']]);
+  for (const a of editor.assets) expect(editor.snapshot.acervo[a.id]!.caminho).toBe(a.relativePath);
+});
+
+it.each([
+  ['traversal', '../audio/narracao.wav'],
+  ['traversal interno', 'media/shots/../../segredo.mp4'],
+  ['absoluto', '/audio/narracao.wav'],
+  ['unidade', 'C:/media/shots/a.mp4'],
+  ['barra invertida', 'media\\shots\\a.mp4'],
+  ['prefixo não autorizado', 'projetos/ep05/a.mp4'],
+  ['nome de áudio diferente', 'audio/outra.wav'],
+  ['subpasta de shots', 'media/shots/sub/a.mp4'],
+])('recusa caminho de asset inválido (%s) antes de criar revisão ou job', async (_nome, caminho) => {
+  const { chamadas } = instalarFetchEditor({ cena_a: caminho, cena_b: 'media/shots/shot-02.mp4', voz: 'audio/narracao.wav' });
+  render(<TimelineMorph />);
+  await screen.findByRole('tab', { name: 'Timeline' });
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar preview 480p' }));
+  expect(await screen.findByText(/caminho de asset|relativo ao projeto MORPH/)).toBeTruthy();
+  expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
+});

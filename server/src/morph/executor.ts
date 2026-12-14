@@ -10,6 +10,7 @@ import { problemasDoRelatorio } from './validacao.js';
 import { argsFfmpegVertical, ehVertical, entradasVertical, problemasEntradasVertical, timeoutVerticalMs } from './vertical.js';
 import { validarEditorSnapshot } from './editor-contract.js';
 import { resolverSeguro } from './arquivos-seguranca.js';
+import { caminhoAssetEditorValido } from '../../../shared/morph-editor-paths.js';
 import { MAX_EDITOR_ASSET_BYTES } from './editor-contract.js';
 
 /**
@@ -57,6 +58,30 @@ export class ClienteFila {
     if (bytes.length !== resposta.corpo.bytes || await hashBuffer(bytes) !== sha256Esperado) throw new Definitivo('SHA-256 do asset recebido diverge do snapshot.');
     return bytes;
   }
+}
+
+/**
+ * Grava os assets do snapshot na cópia descartável no MESMO caminho relativo que o snapshot referencia (`relativePath`),
+ * para que `linha_do_tempo.json` resolva cada `caminho` sem reescrita. Devolve os caminhos relativos gravados/confirmados.
+ * `resolverSeguro` recusa traversal, absoluto, unidade, barra invertida e links simbólicos que saiam da cópia.
+ */
+export async function stagearAssetsEditor(pastaCopia: string, assets: { id: string; sha256: string; relativePath: string }[], baixar: (asset: { id: string; sha256: string; relativePath: string }) => Promise<Buffer>): Promise<string[]> {
+  const staged: string[] = [];
+  for (const asset of assets) {
+    if (!caminhoAssetEditorValido(asset.relativePath)) throw new Definitivo(`Caminho de asset fora do contrato editor: ${asset.id}.`);
+    const caminho = await resolverSeguro(pastaCopia, asset.relativePath, { existir: false });
+    const previo = await stat(caminho).catch(() => null);
+    if (previo) {
+      if (!previo.isFile() || await sha256(caminho) !== asset.sha256) throw new Definitivo(`Asset remoto preexistente diverge do snapshot: ${asset.id}.`);
+    } else {
+      const bytes = await baixar(asset);
+      await mkdir(dirname(caminho), { recursive: true });
+      await writeFile(caminho, bytes, { flag: 'wx' });
+    }
+    if (await sha256(caminho) !== asset.sha256) throw new Definitivo(`Asset allowlisted ausente ou SHA-256 divergente: ${asset.id}.`);
+    staged.push(asset.relativePath);
+  }
+  return staged;
 }
 
 export interface Medidas { duracao_s: number; streams: StreamRelatorio[]; volume_medio_db: number | null }
@@ -329,18 +354,7 @@ export class ExecutorRender {
       if (estado.perdido) throw new Abortado();
 
       if (editor) {
-        for (const asset of editor.assets) {
-          const caminho = await resolverSeguro(pastaCopia, asset.relativePath, { existir: false });
-          const previo = await stat(caminho).catch(() => null);
-          if (previo) {
-            if (!previo.isFile() || await sha256(caminho) !== asset.sha256) throw new Definitivo(`Asset remoto preexistente diverge do snapshot: ${asset.id}.`);
-          } else {
-            const bytes = await this.o.cliente.asset(`${base}/assets/${encodeURIComponent(asset.id)}`, cerca, asset.sha256);
-            await mkdir(dirname(caminho), { recursive: true });
-            await writeFile(caminho, bytes, { flag: 'wx' });
-          }
-          if (await sha256(caminho) !== asset.sha256) throw new Definitivo(`Asset allowlisted ausente ou SHA-256 divergente: ${asset.id}.`);
-        }
+        await stagearAssetsEditor(pastaCopia, editor.assets, (asset) => this.o.cliente.asset(`${base}/assets/${encodeURIComponent(asset.id)}`, cerca, asset.sha256));
         // The immutable revision snapshot is applied only to the disposable remote copy.
         const { revisionHash: _revisionHash, ...documentoSnapshot } = editor.snapshot;
         await writeFile(join(pastaCopia, 'linha_do_tempo.json'), JSON.stringify(documentoSnapshot) + '\n', { flag: 'w' });

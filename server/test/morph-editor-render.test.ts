@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import type { EditorRenderSnapshot } from '../../shared/morph.js';
 import { EditorRenderErro, EditorRenderJobs, hashEditorInput, validarEditorSnapshot } from '../src/morph/editor-render.js';
 import { Despachante } from '../src/morph/despachante.js';
+import { stagearAssetsEditor } from '../src/morph/executor.js';
 import { FilaRender } from '../src/morph/fila.js';
 import { blobDeHash } from '../src/morph/arquivos.js';
 import { tratarTimeline } from '../src/morph/timeline-rotas.js';
@@ -194,4 +195,85 @@ test('staging aplica limite individual e agregado antes de criar job ou codifica
   };
   await assert.rejects(() => validarTamanhos([11]), /per-file byte limit/);
   await assert.rejects(() => validarTamanhos([8, 8]), /aggregate byte limit/);
+});
+
+const SHA_A = 'b'.repeat(64);
+const assinar = (assets: { id: string; sha256: string; relativePath: string }[], snapshot: Record<string, unknown> = { revisionHash: 'a'.repeat(64), sequencias: [] }) => {
+  const unsigned = { projectId: 'ep05', revisionId: 'rev-0001', operationId: 'op-paths', operation: 'preview' as const, sceneIds: [] as string[], profile: '480p' as const, snapshot, assets };
+  return { ...unsigned, inputHash: hashEditorInput(unsigned) } as EditorRenderSnapshot;
+};
+
+test('contrato aceita os caminhos canônicos do Brain (media/shots/*.mp4, audio/narracao.wav) e os namespaces históricos', () => {
+  for (const relativePath of ['media/shots/shot-01.mp4', 'media/shots/cena_02.v2.mp4', 'audio/narracao.wav', 'assets/voice.mp3', 'midia/cena-a.mp4', 'cenas/a/b.mp4', 'saida/video_final.mp4']) {
+    const editor = assinar([{ id: 'asset-one', sha256: SHA_A, relativePath }]);
+    assert.equal(validarEditorSnapshot(editor).assets[0]!.relativePath, relativePath, relativePath);
+  }
+});
+
+test('contrato recusa traversal, absoluto, unidade, barra invertida, NUL e prefixos não autorizados', () => {
+  const ruins = [
+    '../audio/narracao.wav', 'media/shots/../../secrets.mp4', 'media/../audio/narracao.wav', './audio/narracao.wav', 'audio//narracao.wav',
+    '/audio/narracao.wav', '/etc/passwd', 'C:/media/shots/a.mp4', 'C:\\media\\shots\\a.mp4', 'media\\shots\\a.mp4', 'media/shots/a.mp4\0',
+    'audio/outra.wav', 'audio/narracao.mp3', 'audio/sub/narracao.wav', 'audio/narracao.wav/x', 'media/shots/a.wav', 'media/shots/sub/a.mp4', 'media/shots/.mp4', 'media/shots/.hidden.mp4',
+    'media/outros/a.mp4', 'media/a.mp4', 'projetos/x/a.mp4', 'motor-data/a.mp4', 'Media/shots/a.mp4', 'media/shots/a.MP4', 'media/shots/a b.mp4', 'assets', 'saida', '',
+  ];
+  for (const relativePath of ruins) {
+    assert.throws(() => validarEditorSnapshot(assinar([{ id: 'asset-one', sha256: SHA_A, relativePath }])), EditorRenderErro, JSON.stringify(relativePath));
+  }
+});
+
+test('API de staging (criar) aceita o manifesto canônico e guarda os mesmos caminhos no snapshot do job', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'morph-editor-canon-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const db = new DatabaseSync(':memory:');
+  const fila = new FilaRender(db);
+  const arquivos = [{ id: 'shot-01', relativePath: 'media/shots/shot-01.mp4', bytes: Buffer.from('video') }, { id: 'narracao', relativePath: 'audio/narracao.wav', bytes: Buffer.from('voz') }];
+  const assets = [] as { id: string; sha256: string; relativePath: string }[];
+  for (const a of arquivos) {
+    const sha256 = createHash('sha256').update(a.bytes).digest('hex');
+    const destino = join(root, blobDeHash(sha256));
+    await mkdir(join(destino, '..'), { recursive: true });
+    await writeFile(destino, a.bytes);
+    assets.push({ id: a.id, sha256, relativePath: a.relativePath });
+  }
+  const revision = { id: 'rev-0001', hash: 'a'.repeat(64), ativos: assets.map(({ id, sha256 }) => ({ id, sha256 })) };
+  const timeline = { acervo: { 'shot-01': { caminho: 'media/shots/shot-01.mp4' }, narracao: { caminho: 'audio/narracao.wav' } } };
+  const revisoes = { abrir: async () => ({ revisao: revision, timeline }), listar: async () => ({ cabeca: revision.id, revisoes: [{ ...revision, atual: true }] }) };
+  const jobs = new EditorRenderJobs(db, fila, revisoes, { pastaDoCanal: async () => root } as never);
+  const editor = assinar(assets, { ...timeline, revisionHash: revision.hash });
+  const { job } = await jobs.criar('jardim-vertical', 'ep05', editor);
+  const guardado = validarEditorSnapshot(fila.obter(job.id).entradas.editor);
+  assert.deepEqual(guardado.assets.map(a => a.relativePath), ['media/shots/shot-01.mp4', 'audio/narracao.wav']);
+  const acervo = (guardado.snapshot as typeof timeline).acervo as Record<string, { caminho: string }>;
+  for (const a of guardado.assets) assert.equal(acervo[a.id]!.caminho, a.relativePath, `snapshot referencia ${a.id} no mesmo caminho do manifesto`);
+  const proibido = assinar([{ ...assets[0]!, relativePath: 'projetos/x/shot-01.mp4' }], { ...timeline, revisionHash: revision.hash });
+  await assert.rejects(() => jobs.criar('jardim-vertical', 'ep05', proibido), EditorRenderErro);
+});
+
+test('staging grava cada asset exatamente em snapshot.acervo[*].caminho (path preservado) e recusa símbolos/escapes', async t => {
+  const base = await mkdtemp(join(tmpdir(), 'morph-editor-stage-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const copia = join(base, 'copia');
+  await mkdir(copia, { recursive: true });
+  const conteudo: Record<string, Buffer> = { 'media/shots/shot-01.mp4': Buffer.from('VIDEO-1'), 'audio/narracao.wav': Buffer.from('NARRACAO') };
+  const assets = Object.entries(conteudo).map(([relativePath, bytes]) => ({ id: relativePath.replace(/\W/g, '-'), sha256: createHash('sha256').update(bytes).digest('hex'), relativePath }));
+  const snapshot = { acervo: Object.fromEntries(assets.map(a => [a.id, { caminho: a.relativePath }])) };
+  const baixados: string[] = [];
+  const staged = await stagearAssetsEditor(copia, assets, async a => { baixados.push(a.id); return conteudo[a.relativePath]!; });
+  assert.deepEqual(staged, Object.values(snapshot.acervo).map(m => m.caminho), 'o caminho gravado é o caminho referenciado pelo snapshot');
+  for (const [rel, bytes] of Object.entries(conteudo)) assert.deepEqual(await readFile(join(copia, ...rel.split('/'))), bytes, rel);
+  assert.equal(baixados.length, 2);
+  // Reexecução é idempotente: arquivo igual preexistente não rebaixa.
+  await stagearAssetsEditor(copia, assets, async () => { throw new Error('não deveria baixar'); });
+  // Caminhos fora do contrato nunca tocam o disco.
+  for (const relativePath of ['../fora.mp4', '/abs/a.mp4', 'C:/a.mp4', 'media\\shots\\a.mp4', 'projetos/x.mp4', 'media/shots/../../x.mp4']) {
+    await assert.rejects(() => stagearAssetsEditor(copia, [{ id: 'x', sha256: SHA_A, relativePath }], async () => Buffer.from('x')), /contrato editor/, relativePath);
+  }
+  // Symlink/junction que aponta para fora da cópia é recusado antes de gravar.
+  const fora = join(base, 'fora');
+  await mkdir(fora, { recursive: true });
+  try { await symlink(fora, join(copia, 'media', 'link'), 'junction'); await rm(join(copia, 'media', 'shots'), { recursive: true }); await symlink(fora, join(copia, 'media', 'shots'), 'junction'); } catch { return; }
+  const bytes = Buffer.from('ESCAPE');
+  await assert.rejects(() => stagearAssetsEditor(copia, [{ id: 'esc', sha256: createHash('sha256').update(bytes).digest('hex'), relativePath: 'media/shots/escape.mp4' }], async () => bytes));
+  await assert.rejects(() => readFile(join(fora, 'escape.mp4')), 'nada foi gravado fora da cópia');
 });

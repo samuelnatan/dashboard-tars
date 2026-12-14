@@ -136,7 +136,7 @@ export class LancadorComando implements Lancador {
 /** Código compilado que o executor precisa no SamPC (relativo a `dist/`). Um teste confere que o fecho dos imports cabe aqui. */
 export const ARQUIVOS_EXECUTOR = [
   'server/src/morph/executor-main.js', 'server/src/morph/executor.js', 'server/src/morph/editor-contract.js', 'server/src/morph/validacao.js', 'server/src/morph/vertical.js', 'server/src/morph/arquivos-seguranca.js', 'server/src/morph/motor-http.js',
-  'server/src/morph/porta.js', 'server/src/morph/supervisor.js', 'server/src/morph/catalogo-motor.js', 'server/src/morph/catalogo-cli.js', 'shared/morph.js',
+  'server/src/morph/porta.js', 'server/src/morph/supervisor.js', 'server/src/morph/catalogo-motor.js', 'server/src/morph/catalogo-cli.js', 'shared/morph.js', 'shared/morph-editor-paths.js',
 ] as const;
 
 export interface OpcoesSsh {

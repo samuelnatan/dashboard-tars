@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorRenderSnapshot, LinhaMorphDocumento } from '../../../shared/morph';
 import { rotasMorph } from '../../../shared/morph';
+import { caminhoAssetEditorValido } from '../../../shared/morph-editor-paths';
 import { apararQuadros, deslocamentoSemColisao, imantarQuadro } from '../lib/morphTimelineGestures';
 import '../estilos/morph-timeline.css';
 
@@ -41,8 +42,7 @@ async function hashSnapshot(snapshot: unknown): Promise<string> {
 }
 function caminhoRelativoSeguro(value: unknown): string {
   if (typeof value !== 'string' || !value || /^[A-Za-z]:/.test(value) || value.startsWith('/') || value.includes('\\')) throw new Error('O manifesto contém caminho de asset absoluto ou inválido.');
-  const partes = value.split('/');
-  if (partes.some(p => !p || p === '.' || p === '..') || !/^(assets|midia|cenas|saida)\//.test(value)) throw new Error('O caminho do asset não é relativo ao projeto MORPH.');
+  if (!caminhoAssetEditorValido(value)) throw new Error('O caminho do asset não é relativo ao projeto MORPH.');
   return value;
 }
 
