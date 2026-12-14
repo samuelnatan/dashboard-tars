@@ -206,13 +206,13 @@ Estado inicial: todas as histórias têm pelo menos uma issue (126 de 126). As c
 
 | História | Issues | PR | Teste | Evidência |
 | --- | --- | --- | --- | --- |
-| 69 | OCE-66 | — | — | — |
-| 70 | OCE-66 | — | — | — |
+| 69 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `TimelineMorph.test.tsx` | Edição multitrilha sobre o documento persistido compartilhado |
+| 70 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `morph-timeline.test.ts` | Seleção, movimento, corte, snap, duração, volume, velocidade, fades, mídia e propriedades |
 | 71 | OCE-67 | — | — | — |
-| 72 | OCE-66 | — | — | — |
-| 73 | OCE-66 | — | — | — |
-| 74 | OCE-66 | — | — | — |
-| 75 | OCE-66 | — | — | — |
+| 72 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `TimelineMorph.test.tsx` | Storyboard, blocos e timeline projetam o mesmo documento |
+| 73 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `morph-execucao.test.ts`, `morph-timeline.test.ts` | Pedido contextual TARS carrega o clipe selecionado ao Item vinculado |
+| 74 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `morph-timeline.test.ts` | Contrato do motor condiciona regeneração de cena/bloco e registra dependências |
+| 75 | OCE-66 | [PR #57](https://github.com/samuelnatan/dashboard-tars/pull/57) | `morph-timeline.test.ts` | SQLite persiste dependências pendentes; UI exibe e marca como vistas |
 
 ### Rascunhos e histórico de revisões (histórias 76 a 84)
 

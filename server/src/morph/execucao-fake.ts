@@ -5,6 +5,7 @@ import { OrcaIndisponivel } from './execucao-orca.js';
 export class ExecucaoFalsa implements PortaExecucao {
   chamadas: string[] = [];
   pedidos: PedidoDeEtapa[] = [];
+  contextos: { item: number; contexto: string; pergunta: string }[] = [];
   indisponivel = false;
   /** Gancho chamado dentro de `run`, antes de a porta responder (simula um agente que reage logo ao handoff). */
   aoRodar: ((pedido: PedidoDeEtapa) => Promise<void>) | null = null;
@@ -31,6 +32,12 @@ export class ExecucaoFalsa implements PortaExecucao {
     const item = this.itens.get(pedido.videoId) ?? this.proximoItem++;
     this.itens.set(pedido.videoId, item);
     return { item, mensagem: `msg-${ref.id}` };
+  }
+  async contextualizar(item: number, contexto: string, pergunta: string) {
+    this.vivo();
+    this.chamadas.push(`contextualizar:${item}`);
+    this.contextos.push({ item, contexto, pergunta });
+    return { item, mensagem: `msg-contexto-${item}` };
   }
   async status(_ref: ReferenciaExecucao, item: number | null) {
     this.vivo();

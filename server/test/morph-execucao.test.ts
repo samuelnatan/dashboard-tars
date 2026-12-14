@@ -160,6 +160,9 @@ test('adaptador Orca: comandos montados a partir do CLI e descoberta por --help'
   assert.deepEqual(envio.slice(0, 8), ['orchestration', 'send', '--to', 'bot:TARS', '--type', 'handoff', '--subject', 'MORPH roteiro — jvc-ep002']);
   assert.ok(envio.includes('--item') && envio.includes('7'));
   assert.match(envio[envio.indexOf('--body') + 1]!, /Pronto quando: Roteiro aprovado/);
+  const contextual = await orca.contextualizar(7, '{"cena":2,"bloco":3}', 'Reduza o movimento');
+  assert.deepEqual(contextual, { item: 7, mensagem: 'msg_1' });
+  assert.deepEqual(chamadas.at(-1), ['orchestration', 'send', '--to', 'bot:TARS', '--item', '7', '--type', 'handoff', '--subject', 'MORPH — pedido contextual', '--body', 'Pedido contextual do editor MORPH. Responda com uma sugestão; não inicie worker nem altere arquivos.\nContexto selecionado: {"cena":2,"bloco":3}\nPedido: Reduza o movimento']);
 
   const s = await orca.status(ref, 7);
   assert.equal(s.estado, 'aguardando_resposta');

@@ -142,6 +142,14 @@ export class Producao {
     return v;
   }
 
+  /** Project ID persisted by the production flow, reconciled by the timeline route with the episode manifest. */
+  projetoMotor(canalId: string, videoId: string): string | null {
+    const v = this.db.prepare('SELECT canal_id, projeto_motor FROM morph_prod_videos WHERE video_id = ?').get(videoId) as { canal_id: string; projeto_motor: string | null } | undefined;
+    if (!v) return null;
+    if (v.canal_id !== canalId) throw new ProducaoErro(404, 'Produção não iniciada para este vídeo.');
+    return v.projeto_motor;
+  }
+
   /** Um vídeo, um ID: a produção só começa para um episódio que já tem manifesto. */
   async iniciar(canalId: string, videoId: string, corpo: Record<string, unknown>): Promise<{ videoId: string; formato: FormatoProducao }> {
     if (!ID.test(videoId)) throw new ProducaoErro(400, 'videoId inválido.');

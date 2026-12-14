@@ -9,7 +9,32 @@ export const rotasMorph = {
   vozCanal: (canal: string) => `/api/morph/voz/canais/${encodeURIComponent(canal)}`,
   vozCanalAjustes: (canal: string) => `/api/morph/voz/canais/${encodeURIComponent(canal)}/ajustes`,
   render: '/api/morph/render',
+  timeline: '/api/morph/timeline',
 } as const;
+
+/** Timeline MORPH: as vistas usam o mesmo documento que o motor grava em linha_do_tempo.json. */
+export interface LinhaMorphDocumento {
+  id: string;
+  formato: number;
+  qps: number;
+  versao: number;
+  editavel: boolean;
+  somente_leitura?: boolean;
+  duracao: number;
+  pode_desfazer: boolean;
+  pode_refazer: boolean;
+  avisos: string[];
+  documento: {
+    versao: number;
+    qps: number;
+    editavel: boolean;
+    somente_leitura?: boolean;
+    acervo: Record<string, { tipo: string; caminho?: string; quadros?: number | null; [chave: string]: unknown }>;
+    sequencias: { id: string; nome: string; trilhas: { id: string; tipo: string; nome: string; trancada?: boolean; escondida?: boolean; [chave: string]: unknown }[]; clipes: { id: string; trilha: string; inicio: number; dur: number; tipo: string; midia?: string | null; nome?: string; entrada?: number; volume?: number; velocidade?: number; fade_in?: number; fade_out?: number; origem?: Record<string, unknown>; estado?: string; [chave: string]: unknown }[]; [chave: string]: unknown }[];
+    [chave: string]: unknown;
+  };
+  [chave: string]: unknown;
+}
 
 export const etapasMotor = [
   'roteiro', 'voz', 'tempos', 'direcao', 'midia', 'legenda', 'render_cenas', 'montagem', 'miniatura',

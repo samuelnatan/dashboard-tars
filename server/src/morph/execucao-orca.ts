@@ -122,6 +122,19 @@ export class AdaptadorOrca implements PortaExecucao {
     return { item: numero, mensagem };
   }
 
+  /** Contexto MORPH vai ao Item existente; isto manda uma mensagem ao TARS e não cria nem inicia worker. */
+  async contextualizar(item: number, contexto: string, pergunta: string): Promise<{ item: number; mensagem: string | null }> {
+    if (!Number.isSafeInteger(item) || item < 1) throw new OrcaIndisponivel('O vídeo ainda não tem um Item MORPH associado.');
+    const corpo = [
+      'Pedido contextual do editor MORPH. Responda com uma sugestão; não inicie worker nem altere arquivos.',
+      `Contexto selecionado: ${contexto.slice(0, 2500)}`,
+      `Pedido: ${pergunta.slice(0, 1000)}`,
+    ].join('\n');
+    const r = await this.chamar('orchestration', 'send', '--to', `bot:${this.agenteCentral}`, '--item', String(item), '--type', 'handoff', '--subject', 'MORPH — pedido contextual', '--body', corpo);
+    const mensagem = typeof r.messageId === 'string' ? r.messageId : typeof r.id === 'string' ? r.id : null;
+    return { item, mensagem };
+  }
+
   async status(ref: ReferenciaExecucao, item: number | null): Promise<Omit<StatusExecucao, 'ref'>> {
     let linha: Linha | null = null;
     if (item !== null) linha = (await this.chamar('bot', 'item', 'show', String(item))).item ?? null;
