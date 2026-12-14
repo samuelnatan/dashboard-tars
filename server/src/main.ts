@@ -62,6 +62,7 @@ import { rotasConnections, tratarConnections } from './morph/connections-vault-r
 import { tratarVoz } from './morph/voz/rotas.js';
 import { tratarTimeline } from './morph/timeline-rotas.js';
 import { TimelinePersistencia } from './morph/timeline-persistencia.js';
+import { EditorRenderJobs } from './morph/editor-render.js';
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
   try {
@@ -136,6 +137,7 @@ const roteiros = new Roteiros(db, arquivos, dna, roteiroSkills);
 const reviewEsteira = new ReviewEsteira(db, arquivos, revisoesMorph, { memoria });
 const producao = new Producao(db, canais, arquivos, brainCanais, morph.porta, dna, execucao, conexoes, { aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(','), reviewCenter: reviewEsteira, roteiro: roteiroSkills });
 const timelinePersistencia = new TimelinePersistencia(db);
+const editorRenderJobs = new EditorRenderJobs(db, render.fila, revisoesMorph, arquivos);
 // Creative Library (OCE-63): pacotes de motion do motor importado; o legado do TARS-BRAIN só entra com MORPH_BIBLIOTECA_LEGADO=1 e é lido sem alterar.
 const raizBrainEstudio = () => { const r = process.env.BRAIN_ROOT || ''; return r ? join(r, '03-recursos', 'FERRAMENTAS', 'STUDIO') : undefined; };
 export const biblioteca = new BibliotecaCriativa(db, { raizMotor: resolve(fileURLToPath(import.meta.url), '../../..', '..', 'engine', 'motor-morph'), ...(process.env.MORPH_BIBLIOTECA_LEGADO === '1' && raizBrainEstudio() ? { raizLegado: raizBrainEstudio()! } : {}) });
@@ -312,9 +314,10 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
-      if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, req, path, json)) return;
+      if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, editorRenderJobs, render, req, path, json)) return;
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
-      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;
+      if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token,
+        editorAsset: (jobId, assetId, sha256) => editorRenderJobs.asset(jobId, assetId, sha256) }, json, res)) return;
       if (await tratarDna(dna, req, path, searchParams, json)) return;
       if (await tratarRoteiros(roteiros, req, res, path, json)) return;
       if (await tratarQa(qa, req, path, json)) return;

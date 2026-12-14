@@ -53,6 +53,8 @@ export function problemasDoRelatorio(r: RelatorioArquivo, entradas: Record<strin
   }
   const streams = Array.isArray(r.streams) ? r.streams : [];
   const videos = streams.filter(s => s?.tipo === 'video');
+  const editor = entradas.editor as { profile?: unknown } | undefined;
+  if (editor?.profile === '480p' && !videos.some(s => s.largura === 854 && s.altura === 480)) p.push('prévia editor fora de 854x480');
   if (ehVertical(entradas)) {
     // Perfil 9:16: resolução exata e duração curta; é o que impede um 16:9 de passar por vertical.
     if (!videos.some(s => s.largura === LARGURA_VERTICAL && s.altura === ALTURA_VERTICAL)) p.push(`resolução fora do perfil 9:16 (${LARGURA_VERTICAL}x${ALTURA_VERTICAL})`);

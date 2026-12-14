@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { Backend, dormir, escreverCenario, esperar, executorFalso, relatorioValido } from './render-helpers.js';
+import { hashEditorInput } from '../src/morph/editor-render.js';
 
 // Tudo pela API HTTP do Dashboard real (main.js em processo filho), com SQLite temporário e executor fake.
 const curto = { RENDER_LEASE_MS: '600', RENDER_BACKOFF_BASE_MS: '150', RENDER_BACKOFF_MAX_MS: '1200', RENDER_MAX_TENTATIVAS: '3' };
@@ -214,6 +215,17 @@ test('SamPC desligado: os jobs esperam na fila; ao ligar, o coordenador lança o
   assert.equal(feito.saida?.executor, 'sampc-falso');
   assert.equal(feito.tentativas, 1);
   assert.ok((await b.get('/api/morph/render')).corpo.despachante.lancamentos >= 1);
+});
+
+test('API genérica da Render Farm recusa editor sem validação da revisão OCE-67', async t => {
+  const b = await Backend.criar(t);
+  await b.iniciar();
+  const unsigned = { projectId: 'ep05-validation', revisionId: 'rev-0001', operationId: 'guarded-editor-1', operation: 'preview' as const, sceneIds: [] as string[], profile: '480p' as const,
+    snapshot: { revisionHash: 'a'.repeat(64), sequencias: [] }, assets: [] as { id: string; sha256: string; relativePath: string }[] };
+  const editor = { ...unsigned, inputHash: hashEditorInput(unsigned) };
+  const resposta = await b.post('/api/morph/render/jobs', { etapa: 'editor', entradas: { editor } });
+  assert.equal(resposta.status, 403);
+  assert.equal((await b.get('/api/morph/render')).corpo.jobs.length, 0);
 });
 
 test('SamPC desligado durante o processamento: o job volta para a fila e é retomado quando o SamPC volta', async t => {

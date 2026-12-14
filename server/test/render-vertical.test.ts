@@ -293,6 +293,7 @@ test('executor 9:16: perda de lease interrompe FFmpeg stale e impede sobrescrita
   const cliente = new ClienteFila(`http://127.0.0.1:${b.porta}`, `127.0.0.1:${b.porta}`, await b.token);
   let congelado = false;
   const clienteCongelavel = {
+    asset: cliente.asset.bind(cliente),
     chamar: async (caminho: string, corpo?: Record<string, unknown>) => {
       if (congelado && /heartbeat/.test(caminho)) throw new Error('sem rede');
       return cliente.chamar(caminho, corpo);

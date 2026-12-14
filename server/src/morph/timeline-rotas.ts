@@ -7,12 +7,28 @@ import { MotorIndisponivel, MotorRecusou } from './porta.js';
 import { ProducaoErro, type Producao } from './producao.js';
 import { Execucao, ExecucaoErro } from './execucao.js';
 import { TimelinePersistencia } from './timeline-persistencia.js';
+import { EditorRenderErro, type EditorRenderJobs } from './editor-render.js';
+import type { Render } from './render.js';
 
 type Resposta = (status: number, dados: unknown) => void;
 const OPS = new Set(['mover', 'aparar', 'dividir', 'editar', 'trilha', 'cortar_trecho', 'apagar', 'duplicar']);
 const BASE = rotasMorph.timeline;
 const PROJECOES = ['storyboard', 'blocos', 'timeline'];
 const DESDE_BLOCO = ['voz', 'so_voz', 'tempos', 'direcao', 'midia', 'legenda', 'render_cenas', 'montagem'];
+const MAX_EDITOR_BODY = 2_200_000;
+
+async function lerCorpoEditor(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const partes: Buffer[] = [];
+  let bytes = 0;
+  for await (const parte of req) {
+    bytes += parte.length;
+    if (bytes > MAX_EDITOR_BODY) throw new EditorRenderErro(413, 'EDITOR_SNAPSHOT_GRANDE', 'Pedido editor excede o limite de 2,2 MB.');
+    partes.push(Buffer.from(parte));
+  }
+  const corpo = JSON.parse(Buffer.concat(partes).toString('utf8')) as unknown;
+  if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) throw new EditorRenderErro(400, 'EDITOR_INVALIDO', 'Pedido editor deve ser um objeto JSON.');
+  return corpo as Record<string, unknown>;
+}
 
 function renderAfetado(op: string, args: Record<string, unknown>): boolean {
   if (['mover', 'aparar', 'dividir', 'cortar_trecho', 'apagar', 'duplicar'].includes(op)) return true;
@@ -24,12 +40,36 @@ function renderAfetado(op: string, args: Record<string, unknown>): boolean {
 const invalidacaoDocumento = (render: boolean) => ({ versao: 0, escopo: 'documento' as const, dependencias: render ? ['montagem'] : [], estado: render ? 'pendente' as const : 'nao_afetado' as const });
 
 /** Ponte segura entre as vistas MORPH e a fonte persistida do motor. Nenhum request do browser chega à porta 4330. */
-export async function tratarTimeline(arquivos: Arquivos, morph: Pick<Morph, 'porta'>, producao: Producao, execucao: Execucao, persistencia: TimelinePersistencia, req: IncomingMessage, path: string, json: Resposta): Promise<boolean> {
+export async function tratarTimeline(arquivos: Arquivos, morph: Pick<Morph, 'porta'>, producao: Producao, execucao: Execucao, persistencia: TimelinePersistencia,
+  editorJobs: EditorRenderJobs, render: Render, req: IncomingMessage, path: string, json: Resposta): Promise<boolean> {
   if (path !== BASE && !path.startsWith(BASE + '/')) return false;
   const partes = path.slice(BASE.length).split('/').filter(Boolean).map(decodeURIComponent);
   try {
-    if (partes.length < 2 || partes.length > 3) { json(404, { erro: 'Rota de timeline inexistente.' }); return true; }
-    const [canal, episodio, acao] = partes;
+    if (partes.length < 2 || partes.length > 4) { json(404, { erro: 'Rota de timeline inexistente.' }); return true; }
+    const [canal, episodio, acao, jobId] = partes;
+    if (acao === 'editor-jobs') {
+      if (req.method === 'POST' && !jobId) {
+        const corpo = await lerCorpoEditor(req);
+        const resultado = await editorJobs.criar(canal!, episodio!, corpo.editor);
+        render.despachante?.acordar();
+        json(resultado.reaproveitado ? 200 : 202, resultado);
+        return true;
+      }
+      if (req.method === 'GET' && jobId) {
+        const job = render.fila.obter(jobId);
+        let recebido = render.recebedor?.obter(jobId) ?? null;
+        if (job.estado === 'concluido' && !recebido && render.recebedor) recebido = await render.recebedor.receber(jobId);
+        const resultado = await editorJobs.status(jobId, recebido);
+        json(200, { ...resultado, previsualizacaoUrl: resultado.recebido && !resultado.stale ? `${rotasMorph.render}/jobs/${encodeURIComponent(jobId)}/arquivo` : null });
+        return true;
+      }
+      if (req.method === 'POST' && jobId) {
+        json(200, { job: render.fila.cancelar(jobId) });
+        return true;
+      }
+      json(405, { erro: 'Método de job editor não permitido.' });
+      return true;
+    }
     const ep = await arquivos.episodio(canal!, episodio!);
     const projetoProduzido = producao.projetoMotor(canal!, episodio!);
     const projetoManifesto = ep.motor?.projeto;
@@ -109,6 +149,7 @@ export async function tratarTimeline(arquivos: Arquivos, morph: Pick<Morph, 'por
     else if (erro instanceof ProducaoErro) json(erro.status, { erro: erro.message, ...(erro.codigo ? { codigo: erro.codigo } : {}) });
     else if (erro instanceof MotorIndisponivel) json(503, { erro: erro.message, codigo: 'MOTOR_INDISPONIVEL' });
     else if (erro instanceof MotorRecusou) json(erro.status, { erro: erro.message });
+    else if (erro instanceof EditorRenderErro) json(erro.status, { erro: erro.message, codigo: erro.codigo });
     else if (erro instanceof ExecucaoErro) json(erro.status, { erro: erro.message });
     else if (erro instanceof SyntaxError) json(400, { erro: 'JSON inválido.' });
     else throw erro;

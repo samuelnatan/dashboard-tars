@@ -4,6 +4,7 @@ import type { EstadoJobRender, JobRender, LogRender, RelatorioArquivo, SaidaRend
 import { transacao } from '../banco.js';
 import { canonico, chaveJob, problemasDoRelatorio } from './validacao.js';
 import { ehVertical, problemasEntradasVertical } from './vertical.js';
+import { validarEditorSnapshot } from './editor-contract.js';
 
 export { canonico, chaveJob, problemasDoRelatorio } from './validacao.js';
 
@@ -89,8 +90,15 @@ export class FilaRender {
   /** Mesma etapa e mesmas entradas = mesmo job (idempotência); nunca duplica nem sobrescreve. */
   enfileirar(etapa: string, entradas: Record<string, unknown>): { job: JobRender; reaproveitado: boolean } {
     if (typeof etapa !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(etapa)) throw new ErroFila(400, 'invalido', 'Etapa inválida.');
-    if (!entradas || typeof entradas !== 'object' || Array.isArray(entradas) || canonico(entradas).length > 20_000) {
+    if (!entradas || typeof entradas !== 'object' || Array.isArray(entradas) || canonico(entradas).length > (etapa === 'editor' ? 2_100_000 : 20_000)) {
       throw new ErroFila(400, 'invalido', 'Entradas inválidas.');
+    }
+    if (etapa === 'editor') {
+      try { validarEditorSnapshot(entradas.editor); }
+      catch (erro) {
+        const e = erro as Error & { status?: number; codigo?: string };
+        throw new ErroFila(e.status ?? 400, e.codigo ?? 'editor_invalido', e.message);
+      }
     }
     if (ehVertical(entradas)) {
       const problemas = problemasEntradasVertical(entradas);
@@ -191,6 +199,16 @@ export class FilaRender {
       throw new ErroFila(409, 'lease_perdido', 'Este executor não tem mais o lease do job.');
     }
     return l;
+  }
+
+  /** Checks the current fencing token and the immutable editor allowlist before serving one asset blob. */
+  validarAssetEditor(id: string, cerca: unknown, assetId: string, sha256: string): void {
+    this.expirar();
+    const l = this.exigirLease(id, cerca);
+    const entradas = JSON.parse(l.entradas) as { editor?: { assets?: { id: string; sha256: string }[] } };
+    if (l.etapa !== 'editor' || !entradas.editor?.assets?.some(a => a.id === assetId && a.sha256 === sha256)) {
+      throw new ErroFila(403, 'asset_nao_allowlisted', 'Asset não pertence ao snapshot deste job.');
+    }
   }
 
   heartbeat(id: string, cerca: unknown, progresso?: unknown, mensagem?: unknown): { lease_expira_em: string } {

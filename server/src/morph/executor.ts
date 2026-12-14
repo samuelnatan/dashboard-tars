@@ -1,13 +1,15 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
-import { copyFile, cp, mkdir, rename, rm, stat } from 'node:fs/promises';
+import { copyFile, cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { etapasMotor, type EtapaMotor, type JobRender, type RelatorioArquivo, type StreamRelatorio } from '../../../shared/morph.js';
 import type { PortaMotor } from './porta.js';
 import { problemasDoRelatorio } from './validacao.js';
 import { argsFfmpegVertical, ehVertical, entradasVertical, problemasEntradasVertical, timeoutVerticalMs } from './vertical.js';
+import { validarEditorSnapshot } from './editor-contract.js';
+import { resolverSeguro } from './arquivos-seguranca.js';
 
 /**
  * Executor de render do SamPC (ou de qualquer máquina). Sem IA: pega job da fila, roda o Motor MORPH,
@@ -44,6 +46,15 @@ export class ClienteFila {
       req.on('error', e => reject(new ConexaoPerdida(e.message)));
       req.end(dados);
     });
+  }
+
+  async asset(caminho: string, cerca: number, sha256Esperado: string): Promise<Buffer> {
+    const resposta = await this.chamar(caminho, { cerca, sha256: sha256Esperado });
+    if (resposta.status !== 200 || typeof resposta.corpo.base64 !== 'string' || resposta.corpo.sha256 !== sha256Esperado ||
+        typeof resposta.corpo.bytes !== 'number' || resposta.corpo.bytes > 256_000_000) throw new Definitivo('Dashboard recusou ou corrompeu um asset do snapshot editor.');
+    const bytes = Buffer.from(resposta.corpo.base64, 'base64');
+    if (bytes.length !== resposta.corpo.bytes || await hashBuffer(bytes) !== sha256Esperado) throw new Definitivo('SHA-256 do asset recebido diverge do snapshot.');
+    return bytes;
   }
 }
 
@@ -150,8 +161,10 @@ async function sha256(arquivo: string): Promise<string> {
   return h.digest('hex');
 }
 
+async function hashBuffer(bytes: Buffer): Promise<string> { return createHash('sha256').update(bytes).digest('hex'); }
+
 export interface OpcoesExecutor {
-  cliente: Pick<ClienteFila, 'chamar'>;
+  cliente: Pick<ClienteFila, 'chamar' | 'asset'>;
   nome: string;
   /** Liga o motor sob demanda (só quando há job) e devolve a porta. */
   motor: () => Promise<PortaMotor>;
@@ -261,11 +274,12 @@ export class ExecutorRender {
         if (arquivoFinal) arquivoFinal = null; // concluído e aceito: fica
         return;
       }
-      if (job.etapa !== 'render') throw new Definitivo(`Etapa de job desconhecida: ${job.etapa}.`);
-      const projeto = String(entradas.projeto ?? '');
-      const ate = String(entradas.ate ?? 'montagem');
-      const desde = entradas.desde === undefined ? undefined : String(entradas.desde);
-      const relativo = String(entradas.arquivo ?? 'saida/video_final.mp4');
+      if (job.etapa !== 'render' && job.etapa !== 'editor') throw new Definitivo(`Etapa de job desconhecida: ${job.etapa}.`);
+      const editor = job.etapa === 'editor' ? validarEditorSnapshot((job.entradas as { editor?: unknown }).editor) : null;
+      const projeto = editor?.projectId ?? String(entradas.projeto ?? '');
+      const ate = editor ? 'montagem' : String(entradas.ate ?? 'montagem');
+      const desde = editor ? 'render_cenas' : entradas.desde === undefined ? undefined : String(entradas.desde);
+      const relativo = editor ? 'saida/video_final.mp4' : String(entradas.arquivo ?? 'saida/video_final.mp4');
       if (!SEGMENTO.test(projeto)) throw new Definitivo('entradas.projeto inválido.');
       if (!ETAPAS.has(ate) || (desde !== undefined && !ETAPAS.has(desde))) throw new Definitivo('Etapa do motor inválida.');
       if (/(^|[\\/])\.\.([\\/]|$)|^[\\/]|^[A-Za-z]:/.test(relativo)) throw new Definitivo('entradas.arquivo precisa ser relativo ao projeto.');
@@ -313,7 +327,31 @@ export class ExecutorRender {
       await registrar(`Cópia de trabalho ${copiaProjeto} criada a partir de ${projeto}.`);
       if (estado.perdido) throw new Abortado();
 
+      if (editor) {
+        for (const asset of editor.assets) {
+          const caminho = await resolverSeguro(pastaCopia, asset.relativePath, { existir: false });
+          const previo = await stat(caminho).catch(() => null);
+          if (previo) {
+            if (!previo.isFile() || await sha256(caminho) !== asset.sha256) throw new Definitivo(`Asset remoto preexistente diverge do snapshot: ${asset.id}.`);
+          } else {
+            const bytes = await this.o.cliente.asset(`${base}/assets/${encodeURIComponent(asset.id)}`, cerca, asset.sha256);
+            await mkdir(dirname(caminho), { recursive: true });
+            await writeFile(caminho, bytes, { flag: 'wx' });
+          }
+          if (await sha256(caminho) !== asset.sha256) throw new Definitivo(`Asset allowlisted ausente ou SHA-256 divergente: ${asset.id}.`);
+        }
+        // The immutable revision snapshot is applied only to the disposable remote copy.
+        const { revisionHash: _revisionHash, ...documentoSnapshot } = editor.snapshot;
+        await writeFile(join(pastaCopia, 'linha_do_tempo.json'), JSON.stringify(documentoSnapshot) + '\n', { flag: 'w' });
+      }
+
       const motor = await this.o.motor();
+      if (editor?.operation === 'regenerate_scene') {
+        const scene = Number(editor.sceneIds[0]);
+        if (!Number.isSafeInteger(scene) || scene < 0) throw new Definitivo('sceneId precisa ser um índice de cena do Motor MORPH.');
+        await motor.regenerarCenaLinha(copiaProjeto, scene);
+        await registrar(`Regeneração solicitada para a cena ${scene} na cópia descartável.`);
+      }
       await motor.rodarEtapa(copiaProjeto, ate as EtapaMotor, desde ? { desde: desde as EtapaMotor, refazer: true } : undefined);
       await registrar(`Motor MORPH rodando até ${ate}${desde ? ` (refazendo desde ${desde})` : ''}.`);
       const limite = Date.now() + (typeof entradas.timeout_s === 'number' && entradas.timeout_s > 0 ? entradas.timeout_s : 3600) * 1000;
@@ -345,6 +383,18 @@ export class ExecutorRender {
       estado.progresso = 0.92;
       produzido = join(pastaCopia, relativo);
       }
+      if (editor) {
+        const parcial = join(this.o.saida, '.parciais', `editor-${job.id.slice(0, 8)}-t${cerca}.mp4`);
+        await mkdir(join(this.o.saida, '.parciais'), { recursive: true });
+        arquivoParcial = parcial;
+        const r = await executar(this.o.ffmpeg ?? 'ffmpeg', ['-hide_banner', '-nostats', '-n', '-i', produzido,
+          '-map', '0:v:0', '-map', '0:a?', '-vf', 'scale=854:480:force_original_aspect_ratio=decrease,pad=854:480:(ow-iw)/2:(oh-ih)/2',
+          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', parcial],
+        30 * 60_000, { cancelado: () => estado.perdido || this.parado, pollMs: this.pollMs });
+        if (estado.perdido || r.cancelado) throw new Abortado();
+        if (r.expirou || r.codigo !== 0) throw new Error(`FFmpeg 480p falhou: ${r.erro.trim().split(/\r?\n/).at(-1) ?? r.codigo}`);
+        produzido = parcial;
+      }
       if (!(await stat(produzido).catch(() => null))?.isFile()) throw new Error(`O motor não gerou ${relativo}.`);
       const hash = await sha256(produzido);
       const ext = (basename(produzido).match(/\.[A-Za-z0-9]+$/)?.[0] ?? '.mp4').toLowerCase();
@@ -356,6 +406,7 @@ export class ExecutorRender {
       const bytes = (await stat(arquivoFinal)).size;
       const relatorio: RelatorioArquivo = { nome, caminho: arquivoFinal, bytes, sha256: await sha256(arquivoFinal), ...medidas };
       const problemas = problemasDoRelatorio(relatorio, job.entradas);
+      if (editor && !relatorio.streams.some(s => s.tipo === 'video' && s.largura === 854 && s.altura === 480)) problemas.push('prévia editor fora de 854x480');
       if (problemas.length) throw new Error(`O arquivo não passou na validação local: ${problemas.join('; ')}.`);
       if (relatorio.sha256 !== hash) throw new Error('O arquivo mudou durante a cópia (hash diferente).');
       if (estado.perdido) throw new Abortado();
