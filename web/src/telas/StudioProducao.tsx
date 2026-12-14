@@ -31,7 +31,7 @@ export function StudioProducao() {
   const [carregando, setCarregando] = useState(false);
   const geracao = useRef(0);
   const canalRef = useRef(''); const videoRef = useRef('');
-  canalRef.current = canalId; videoRef.current = videoId;
+  useEffect(() => { canalRef.current = canalId; videoRef.current = videoId; }, [canalId, videoId]);
   const canal = canais.find(c => c.id === canalId);
   const episodio = episodios.find(e => e.episodio === videoId);
 
