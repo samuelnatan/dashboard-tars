@@ -77,7 +77,7 @@ test('operationId não pode ser reutilizado com outro hash e revisão deve corre
 test('staging de asset exige allowlist e cerca ativa; cancelamento fences novas leituras', () => {
   const { fila, editor } = setup();
   const { inputHash: _oldHash, ...base } = editor;
-  const unsigned = { ...base, assets: [{ id: 'asset-one', sha256: 'b'.repeat(64), relativePath: 'assets/voice.mp3' }] };
+  const unsigned = { ...base, snapshot: { ...base.snapshot, acervo: { 'asset-one': { tipo: 'audio', caminho: 'assets/voice.mp3' } } }, assets: [{ id: 'asset-one', sha256: 'b'.repeat(64), relativePath: 'assets/voice.mp3' }] };
   const staged = { ...unsigned, inputHash: hashEditorInput(unsigned) };
   const { job } = fila.enfileirar('editor', { editor: staged });
   const lease = fila.reivindicar('sampc')!;
@@ -184,8 +184,9 @@ test('staging aplica limite individual e agregado antes de criar job ou codifica
       activos.push({ id, sha256 });
       assets.push({ id, sha256, relativePath: `assets/${id}.bin` });
     }
+    const acervo = Object.fromEntries(assets.map(a => [a.id, { tipo: 'video', caminho: a.relativePath }]));
     const revision = { id: 'rev-0001', hash: 'a'.repeat(64), ativos: activos };
-    const timeline = { sequencias: [] };
+    const timeline = { sequencias: [], acervo };
     const revisoes = { abrir: async () => ({ revisao: revision, timeline }), listar: async () => ({ cabeca: revision.id, revisoes: [{ ...revision, atual: true }] }) };
     const jobs = new EditorRenderJobs(db, fila, revisoes, { pastaDoCanal: async () => root } as never, { porAsset: 10, total: 15 });
     const unsigned = { projectId: 'scratch', revisionId: revision.id, operationId: `cap-${sizes.join('-')}`, operation: 'preview' as const, sceneIds: [] as string[], profile: '480p' as const,
@@ -198,7 +199,8 @@ test('staging aplica limite individual e agregado antes de criar job ou codifica
 });
 
 const SHA_A = 'b'.repeat(64);
-const assinar = (assets: { id: string; sha256: string; relativePath: string }[], snapshot: Record<string, unknown> = { revisionHash: 'a'.repeat(64), sequencias: [] }) => {
+const acervoDe = (assets: { id: string; relativePath: string }[]) => Object.fromEntries(assets.map(a => [a.id, { tipo: 'video', caminho: a.relativePath }]));
+const assinar = (assets: { id: string; sha256: string; relativePath: string }[], snapshot: Record<string, unknown> = { revisionHash: 'a'.repeat(64), sequencias: [], acervo: acervoDe(assets) }) => {
   const unsigned = { projectId: 'ep05', revisionId: 'rev-0001', operationId: 'op-paths', operation: 'preview' as const, sceneIds: [] as string[], profile: '480p' as const, snapshot, assets };
   return { ...unsigned, inputHash: hashEditorInput(unsigned) } as EditorRenderSnapshot;
 };
@@ -276,4 +278,89 @@ test('staging grava cada asset exatamente em snapshot.acervo[*].caminho (path pr
   const bytes = Buffer.from('ESCAPE');
   await assert.rejects(() => stagearAssetsEditor(copia, [{ id: 'esc', sha256: createHash('sha256').update(bytes).digest('hex'), relativePath: 'media/shots/escape.mp4' }], async () => bytes));
   await assert.rejects(() => readFile(join(fora, 'escape.mp4')), 'nada foi gravado fora da cópia');
+});
+
+// ---- Autoridade: snapshot.acervo[*].caminho ↔ manifesto allowlisted (id + relativePath + SHA) ----
+async function montarAutoridade(t: { after(fn: () => unknown): void }, sufixo: string) {
+  const root = await mkdtemp(join(tmpdir(), `morph-editor-bind-${sufixo}-`));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const db = new DatabaseSync(':memory:');
+  const fila = new FilaRender(db);
+  const arquivos = [{ id: 'shot-01', relativePath: 'media/shots/shot-01.mp4', bytes: Buffer.from('video') }, { id: 'narracao', relativePath: 'audio/narracao.wav', bytes: Buffer.from('voz') }];
+  const assets = [] as { id: string; sha256: string; relativePath: string }[];
+  for (const a of arquivos) {
+    const sha256 = createHash('sha256').update(a.bytes).digest('hex');
+    const destino = join(root, blobDeHash(sha256));
+    await mkdir(join(destino, '..'), { recursive: true });
+    await writeFile(destino, a.bytes);
+    assets.push({ id: a.id, sha256, relativePath: a.relativePath });
+  }
+  const revision = { id: 'rev-0001', hash: 'a'.repeat(64), ativos: assets.map(({ id, sha256 }) => ({ id, sha256 })) };
+  const contadores = { abrir: 0, revisoesCriadas: 0 };
+  const montar = (timeline: Record<string, unknown>) => {
+    const revisoes = { abrir: async () => { contadores.abrir++; return { revisao: revision, timeline }; }, listar: async () => ({ cabeca: revision.id, revisoes: [{ ...revision, atual: true }] }) };
+    return new EditorRenderJobs(db, fila, revisoes, { pastaDoCanal: async () => root } as never);
+  };
+  const acervoOk = acervoDe(assets);
+  const enviar = async (timeline: Record<string, unknown>, manifesto = assets, op = 'op-bind') => {
+    const jobs = montar(timeline);
+    const unsigned = { projectId: 'ep05', revisionId: revision.id, operationId: op, operation: 'preview' as const, sceneIds: [] as string[], profile: '480p' as const, snapshot: { ...timeline, revisionHash: revision.hash }, assets: manifesto };
+    const editor = { ...unsigned, inputHash: hashEditorInput(unsigned) } as EditorRenderSnapshot;
+    const render = { fila, despachante: { acordar() {} }, recebedor: null } as never;
+    const req = Readable.from([Buffer.from(JSON.stringify({ editor }))]) as Readable & { method: string };
+    req.method = 'POST';
+    let resposta: { status: number; dados: any } | null = null;
+    await tratarTimeline({} as never, {} as never, {} as never, {} as never, {} as never, jobs, render, req as never,
+      '/api/morph/timeline/jardim-vertical/ep05/editor-jobs', (status, dados) => { resposta = { status, dados }; });
+    return resposta!;
+  };
+  const jobsNaFila = () => (db.prepare('SELECT COUNT(*) AS n FROM render_job').get() as { n: number }).n;
+  const linhasEditor = () => (db.prepare('SELECT COUNT(*) AS n FROM morph_editor_render_jobs').get() as { n: number }).n + (db.prepare('SELECT COUNT(*) AS n FROM morph_editor_render_assets').get() as { n: number }).n;
+  return { assets, acervoOk, enviar, jobsNaFila, linhasEditor, contadores, fila };
+}
+
+test('API: referência exata (caminho + id + SHA) do acervo ao manifesto enfileira o job editor', async t => {
+  const c = await montarAutoridade(t, 'ok');
+  const timeline = { sequencias: [], acervo: { 'shot-01': { tipo: 'video', caminho: 'media/shots/shot-01.mp4', sha256: c.assets[0]!.sha256.toUpperCase() }, narracao: { tipo: 'audio', caminho: 'audio/narracao.wav' }, efeito: { tipo: 'som', som: 'whoosh' } } };
+  const r = await c.enviar(timeline);
+  assert.equal(r.status, 202, JSON.stringify(r.dados));
+  assert.equal(c.jobsNaFila(), 1);
+});
+
+test('API: referência ausente, divergente, duplicada, traversal ou não autorizada não cria job, linhas editor nem enfileira', async t => {
+  const c = await montarAutoridade(t, 'bad');
+  const [shot, voz] = c.assets as [typeof c.assets[0], typeof c.assets[0]];
+  const casos: [string, Record<string, unknown>, typeof c.assets][] = [
+    ['acervo referencia caminho fora do manifesto', { 'shot-01': { caminho: 'media/shots/shot-01.mp4' }, narracao: { caminho: 'audio/narracao.wav' }, extra: { caminho: 'media/shots/outro.mp4' } }, c.assets],
+    ['asset do manifesto sem referência no acervo', { 'shot-01': { caminho: 'media/shots/shot-01.mp4' } }, c.assets],
+    ['acervo sem nenhuma referência (manifesto não vazio)', {}, c.assets],
+    ['caminho do acervo diferente do relativePath do manifesto', { 'shot-01': { caminho: 'media/shots/shot-02.mp4' }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['id do acervo diverge do id do asset (caminho certo)', { 'shot-01': { caminho: 'audio/narracao.wav' }, narracao: { caminho: 'media/shots/shot-01.mp4' } }, c.assets],
+    ['SHA do item do acervo diverge', { 'shot-01': { caminho: 'media/shots/shot-01.mp4', sha256: 'c'.repeat(64) }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['dois itens apontam para o mesmo caminho', { 'shot-01': { caminho: 'media/shots/shot-01.mp4' }, 'shot-02': { caminho: 'media/shots/shot-01.mp4' }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['colisão de caixa entre dois itens do acervo', { 'shot-01': { caminho: 'assets/A.mp4' }, 'shot-02': { caminho: 'assets/a.mp4' } }, [{ ...shot, id: 'shot-01', relativePath: 'assets/A.mp4' }, { ...shot, id: 'shot-02', relativePath: 'assets/a.mp4' }]],
+    ['manifesto repete relativePath', { 'shot-01': { caminho: 'media/shots/shot-01.mp4' }, narracao: { caminho: 'media/shots/shot-01.mp4' } }, [shot, { ...voz, relativePath: 'media/shots/shot-01.mp4' }]],
+    ['caminho com traversal', { 'shot-01': { caminho: 'media/shots/../../segredo.mp4' }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['caminho absoluto', { 'shot-01': { caminho: '/etc/passwd' }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['caminho com unidade e barra invertida', { 'shot-01': { caminho: 'C:\\Windows\\a.mp4' }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['caminho vazio', { 'shot-01': { caminho: '' }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['caminho não string', { 'shot-01': { caminho: 7 }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['caminho nulo', { 'shot-01': { caminho: null }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+    ['caminho fora dos prefixos autorizados', { 'shot-01': { caminho: 'projetos/x/a.mp4' }, narracao: { caminho: 'audio/narracao.wav' } }, c.assets],
+  ];
+  let i = 0;
+  for (const [nome, acervo, manifesto] of casos) {
+    const r = await c.enviar({ sequencias: [], acervo }, manifesto, `op-bad-${i++}`);
+    assert.ok(r.status >= 400 && r.status < 500, `${nome}: status ${r.status}`);
+    assert.equal(c.jobsNaFila(), 0, `${nome}: nenhum job na fila`);
+    assert.equal(c.linhasEditor(), 0, `${nome}: nenhuma linha editor`);
+    assert.equal(c.contadores.abrir, 0, `${nome}: nenhuma revisão sequer aberta/criada`);
+  }
+});
+
+test('contrato: o vínculo vale também no executor (validarEditorSnapshot), que revalida o job gravado', async t => {
+  const c = await montarAutoridade(t, 'exec');
+  const acervoMau = { 'shot-01': { caminho: 'media/shots/shot-01.mp4' }, narracao: { caminho: 'audio/narracao.wav' }, extra: { caminho: 'assets/outro.bin' } };
+  assert.throws(() => validarEditorSnapshot(assinar(c.assets, { revisionHash: 'a'.repeat(64), sequencias: [], acervo: acervoMau })), (e: unknown) => e instanceof EditorRenderErro && e.codigo === 'EDITOR_ACERVO_DIVERGENTE');
+  assert.doesNotThrow(() => validarEditorSnapshot(assinar(c.assets, { revisionHash: 'a'.repeat(64), sequencias: [], acervo: c.acervoOk })));
 });

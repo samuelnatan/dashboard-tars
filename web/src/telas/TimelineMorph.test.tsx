@@ -259,3 +259,16 @@ it.each([
   expect(await screen.findByText(/caminho de asset|relativo ao projeto MORPH/)).toBeTruthy();
   expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
 });
+
+it.each([
+  ['mesmo caminho em dois itens', 'media/shots/shot-01.mp4'],
+  ['colisão de caixa no mesmo namespace', 'assets/A.mp4'],
+])('recusa acervo ambíguo (%s) antes de criar rascunho, revisão ou job', async (_nome, caminhoB) => {
+  const caminhoA = caminhoB === 'assets/A.mp4' ? 'assets/a.mp4' : 'media/shots/shot-01.mp4';
+  const { chamadas } = instalarFetchEditor({ cena_a: caminhoA, cena_b: caminhoB, voz: 'audio/narracao.wav' });
+  render(<TimelineMorph />);
+  await screen.findByRole('tab', { name: 'Timeline' });
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar preview 480p' }));
+  expect(await screen.findByText(/acervo nao confere com o manifesto OCE-67/)).toBeTruthy();
+  expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
+});

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { EditorRenderSnapshot } from '../../../shared/morph.js';
-import { caminhoAssetEditorValido } from '../../../shared/morph-editor-paths.js';
+import { caminhoAssetEditorValido, vincularAcervoAoManifesto } from '../../../shared/morph-editor-paths.js';
 import { canonico } from './validacao.js';
 
 const SHA = /^[a-f0-9]{64}$/;
@@ -52,5 +52,12 @@ export function validarEditorSnapshot(value: unknown): EditorRenderSnapshot {
   };
   const { inputHash, ...unsigned } = result;
   if (hashEditorInput(unsigned) !== inputHash) throw new EditorRenderErro(409, 'EDITOR_HASH_DIVERGENTE', 'inputHash não corresponde ao snapshot imutável.');
+  verificarVinculoAcervo(result.snapshot, assets);
   return result;
+}
+
+/** Authority binding: every path the Motor opens (`acervo[*].caminho`) must match exactly one allowlisted asset (path + id + SHA). */
+export function verificarVinculoAcervo(snapshot: unknown, assets: { id: string; sha256: string; relativePath: string }[]): void {
+  const problema = vincularAcervoAoManifesto(snapshot, assets);
+  if (problema) throw new EditorRenderErro(422, 'EDITOR_ACERVO_DIVERGENTE', `Snapshot não vinculado ao manifesto allowlisted: ${problema}`);
 }

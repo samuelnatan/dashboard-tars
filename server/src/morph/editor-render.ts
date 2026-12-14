@@ -7,7 +7,7 @@ import { ErroFila, type FilaRender } from './fila.js';
 import { Arquivos, blobDeHash } from './arquivos.js';
 import { resolverSeguro, sha256Arquivo } from './arquivos-seguranca.js';
 import type { EditorRenderSnapshot } from '../../../shared/morph.js';
-import { MAX_EDITOR_ASSET_BYTES, MAX_EDITOR_ASSETS_BYTES, validarEditorSnapshot } from './editor-contract.js';
+import { MAX_EDITOR_ASSET_BYTES, MAX_EDITOR_ASSETS_BYTES, validarEditorSnapshot, verificarVinculoAcervo } from './editor-contract.js';
 export { EditorRenderErro, hashEditorInput, validarEditorSnapshot } from './editor-contract.js';
 import { EditorRenderErro } from './editor-contract.js';
 import { canonico } from './validacao.js';
@@ -50,6 +50,8 @@ export class EditorRenderJobs {
     if (canonico(timeline) !== canonico(aberta.timeline)) throw new EditorRenderErro(409, 'SNAPSHOT_DIVERGENTE', 'Snapshot não corresponde ao blob imutável da revisão.');
     const permitidos = new Map(aberta.revisao.ativos.map(a => [a.id, a.sha256]));
     if (editor.assets.some(a => permitidos.get(a.id) !== a.sha256)) throw new EditorRenderErro(409, 'ASSET_FORA_REVISAO', 'Manifesto contém asset não pertencente à revisão exata.');
+    // Autoridade: o vínculo caminho↔asset↔SHA também vale contra o blob imutável da revisão, antes de tocar disco ou fila.
+    verificarVinculoAcervo(aberta.timeline, editor.assets);
     const raizCanal = await this.arquivos.pastaDoCanal(canal);
     let totalAssets = 0;
     const tamanhos = new Map<string, number>();

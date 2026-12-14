@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorRenderSnapshot, LinhaMorphDocumento } from '../../../shared/morph';
 import { rotasMorph } from '../../../shared/morph';
-import { caminhoAssetEditorValido } from '../../../shared/morph-editor-paths';
+import { caminhoAssetEditorValido, vincularAcervoAoManifesto } from '../../../shared/morph-editor-paths';
 import { apararQuadros, deslocamentoSemColisao, imantarQuadro } from '../lib/morphTimelineGestures';
 import '../estilos/morph-timeline.css';
 
@@ -187,6 +187,8 @@ export function TimelineMorph() {
         return { id, sha256: ativo.sha256, relativePath };
       });
       const timeline = { ...structuredClone(estado.documento), ativos: assets.map(a => ({ id: a.id, sha256: a.sha256, papel: null })) };
+      const divergencia = vincularAcervoAoManifesto(timeline, assets);
+      if (divergencia) throw new Error(`O acervo nao confere com o manifesto OCE-67: ${divergencia}`);
       const rascunho = await respostaJson<{ rascunho: { seq: number; timeline: Record<string, unknown> } | null }>(await fetch(`${baseRevisoes}/rascunho`, { cache: 'no-store' }));
       if (rascunho.rascunho && canonico(rascunho.rascunho.timeline) !== canonico(timeline)) throw new Error('Ha um rascunho OCE-67 diferente; ele foi preservado. Reabra ou reconcilie esse rascunho antes do preview.');
       const fingerprint = await hashSnapshot({ projectId: estado.projeto, operation: operacao, sceneIds, profile: '480p', snapshot: timeline, assets } as Omit<EditorRenderSnapshot, 'inputHash' | 'revisionId' | 'operationId'> & Partial<Pick<EditorRenderSnapshot, 'revisionId' | 'operationId'>>);
