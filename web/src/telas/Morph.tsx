@@ -3,6 +3,7 @@ import { caminhoMorph, type SecaoMorph } from '../lib/rota';
 import { MorphVoz } from './MorphVoz';
 import { ProvenienciaLicencas } from './ProvenienciaLicencas';
 import { TimelineMorph } from './TimelineMorph';
+import { StudioProducao } from './StudioProducao';
 
 /** Shell do MORPH: cada seção ainda é um destino navegável; o conteúdo entra nas issues de M03 em diante. */
 export function Morph({ secao }: { secao: SecaoMorph }) {
@@ -15,7 +16,7 @@ export function Morph({ secao }: { secao: SecaoMorph }) {
       <h1>{info.titulo}</h1>
       <p>{info.resumo}</p>
       {secao === 'estudio' ? (
-        <ul className="morph-atalhos" aria-label="Seções do MORPH">
+        <><StudioProducao /><ul className="morph-atalhos" aria-label="Seções do MORPH">
           {(Object.keys(secoesInfo) as SecaoMorph[]).filter((s) => s !== 'estudio' && s !== 'proveniencia').map((s) => (
             <li key={s}>
               <a className="morph-atalho" href={caminhoMorph(s)}>
@@ -24,7 +25,7 @@ export function Morph({ secao }: { secao: SecaoMorph }) {
               </a>
             </li>
           ))}
-        </ul>
+        </ul></>
       ) : secao === 'voz' ? (
         <MorphVoz />
       ) : (
