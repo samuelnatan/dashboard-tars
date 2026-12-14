@@ -33,11 +33,22 @@ export class ExecucaoFalsa implements PortaExecucao {
     this.itens.set(pedido.videoId, item);
     return { item, mensagem: `msg-${ref.id}` };
   }
-  async contextualizar(item: number, contexto: string, pergunta: string) {
+  /** Comentários que o TARS "escreveu" no Item (simulados): o teste os preenche e a leitura só devolve os que citam a correlação. */
+  comentarios: { id: string; texto: string }[] = [];
+  correlacoes: string[] = [];
+  async contextualizar(item: number, contexto: string, pergunta: string, correlacao?: string) {
     this.vivo();
     this.chamadas.push(`contextualizar:${item}`);
     this.contextos.push({ item, contexto, pergunta });
-    return { item, mensagem: `msg-contexto-${item}` };
+    if (correlacao) this.correlacoes.push(correlacao);
+    return { item, mensagem: `msg-contexto-${item}`, cursor: `e${this.comentarios.length}` };
+  }
+  async respostasContextuais(item: number, depoisDe: string | null, correlacao: string) {
+    this.vivo();
+    this.chamadas.push(`respostas:${item}`);
+    const marca = `[morph-chat:${correlacao}]`;
+    const base = depoisDe ? Number(depoisDe.slice(1)) : 0;
+    return this.comentarios.slice(base).filter(c => c.texto.startsWith(marca)).map(c => ({ id: c.id, texto: c.texto.slice(marca.length).trim(), em: '2026-12-13T00:00:00.000Z' }));
   }
   async status(_ref: ReferenciaExecucao, item: number | null) {
     this.vivo();

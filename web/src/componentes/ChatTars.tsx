@@ -1,10 +1,11 @@
 import { MessageSquare, Plus, Send, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { rotasChat, type ConversaChat, type ConversaCompleta, type EstadoChat, type ReferenciaChat } from '../../../shared/morph-chat';
+import { rotasChat, type ConversaChat, type ConversaCompleta, type EstadoChat, type MensagemChat, type ReferenciaChat } from '../../../shared/morph-chat';
 import { chaveReferencia, useReferenciasDisponiveis } from '../lib/chatContexto';
 import '../estilos/chat-tars.css';
 
 const CONSULTA_MOBILE = '(max-width: 720px)';
+const INTERVALO_RESPOSTA_MS = 4000;
 
 function useMobile(): boolean {
   const assinar = useCallback((f: () => void) => {
@@ -24,6 +25,13 @@ async function json<T>(res: Response): Promise<T> {
 const enviarJson = (url: string, corpo: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel': '1' }, body: JSON.stringify(corpo) });
 
 const rotuloTipo: Record<ReferenciaChat['tipo'], string> = { canal: 'Canal', video: 'Vídeo', item: 'Item', etapa: 'Etapa', revisao: 'Revisão', bloco: 'Bloco', cena: 'Cena', clipe: 'Clipe', timecode: 'Timecode', estilo: 'Estilo' };
+
+function rotuloEstado(m: MensagemChat): string {
+  if (m.estado === 'respondida') return m.modo === 'orca' ? `Respondido pelo TARS${m.item ? ` (Item #${m.item})` : ''}` : 'Respondido pela CLI direta';
+  if (m.estado === 'enviada') return m.modo === 'orca' ? `Enviado ao TARS${m.item ? ` (Item #${m.item})` : ''}, aguardando resposta` : 'Enviado à CLI direta, aguardando resposta';
+  if (m.estado === 'falhou') return `Falhou: ${m.detalhe ?? 'sem detalhe'}`;
+  return `Não enviado${m.detalhe ? `: ${m.detalhe}` : ''}`;
+}
 
 /** Gaveta lateral recolhível (desktop) e folha de tela cheia (celular) do chat contextual TARS (OCE-62). */
 export function ChatTars() {
@@ -68,6 +76,22 @@ export function ChatTars() {
     document.addEventListener('keydown', aoTecla);
     return () => document.removeEventListener('keydown', aoTecla);
   }, [aberto, fechar]);
+
+  // Enquanto houver mensagem esperando resposta, lê de volta (só leitura) a cada 4 s; erro de leitura não apaga nada.
+  const idConversa = conversa?.id;
+  const aguardando = conversa?.mensagensLista.some(m => m.estado === 'enviada') ?? false;
+  useEffect(() => {
+    if (!aberto || !idConversa || !aguardando) return;
+    let ativo = true;
+    const ler = async () => {
+      try {
+        const c = await json<ConversaCompleta>(await enviarJson(`${rotasChat.conversas}/${idConversa}/${rotasChat.sincronizar}`, {}));
+        if (ativo) { setConversa(c); setErro(''); }
+      } catch (e) { if (ativo) setErro(e instanceof Error ? e.message : 'Não foi possível ler a resposta.'); }
+    };
+    const t = setInterval(() => void ler(), INTERVALO_RESPOSTA_MS);
+    return () => { ativo = false; clearInterval(t); };
+  }, [aberto, idConversa, aguardando]);
 
   const alternar = (r: ReferenciaChat) => setMarcadas(atual => {
     const novo = new Map(atual); const k = chaveReferencia(r);
@@ -125,7 +149,13 @@ export function ChatTars() {
               <li key={m.id} data-estado={m.estado}>
                 <p>{m.texto}</p>
                 {m.referencias.length > 0 && <p className="chat-tars__refs">{m.referencias.map(r => `${rotuloTipo[r.tipo]}: ${r.rotulo ?? r.valor}`).join(' · ')}</p>}
-                <small>{m.estado === 'enviada' ? `Enviado ao TARS${m.item ? ` (Item #${m.item})` : ''}` : m.estado === 'falhou' ? `Falhou: ${m.detalhe ?? 'sem detalhe'}` : 'Não enviado'}</small>
+                <small>{rotuloEstado(m)}</small>
+                {m.respostas.map(r => (
+                  <blockquote key={r.id} className="chat-tars__resposta" data-origem={r.origem}>
+                    <strong>{r.origem === 'tars' ? 'TARS' : 'CLI direta'}</strong>
+                    <p>{r.texto}</p>
+                  </blockquote>
+                ))}
               </li>
             ))}
             {conversa && conversa.mensagensLista.length === 0 && <li className="chat-tars__vazio">Sem mensagens. Marque as referências e escreva o pedido.</li>}

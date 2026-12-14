@@ -78,7 +78,14 @@ export interface PortaExecucao {
   capabilities(): Promise<CapacidadesExecucao>;
   run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao): Promise<{ item: number | null; mensagem: string | null }>;
   /** Envia uma pergunta contextual curta ao TARS no Item já vinculado ao vídeo, sem iniciar worker. */
-  contextualizar?(item: number, contexto: string, pergunta: string): Promise<{ item: number; mensagem: string | null }>;
+  contextualizar?(item: number, contexto: string, pergunta: string, correlacao?: string): Promise<{ item: number; mensagem: string | null; cursor?: string | null }>;
+  /**
+   * Lê de volta a resposta do TARS a um pedido contextual: comentários do agente dono do Item, depois do cursor, que citam a
+   * `correlacao` (`[morph-chat:<id>]`). Só leitura; nada é criado nem enviado.
+   */
+  respostasContextuais?(item: number, depoisDe: string | null, correlacao: string): Promise<{ id: string; texto: string; em: string }[]>;
+  /** Texto completo que a CLI direta gravou ao concluir a execução (o `detalhe` do status é truncado). */
+  resultado?(ref: ReferenciaExecucao): Promise<string | null>;
   status(ref: ReferenciaExecucao, item: number | null): Promise<Omit<StatusExecucao, 'ref'>>;
   answer(ref: ReferenciaExecucao, item: number | null, decisao: string): Promise<void>;
   cancel(ref: ReferenciaExecucao, item: number | null, motivo: string): Promise<void>;

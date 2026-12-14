@@ -38,3 +38,8 @@
 .chat-tars__vazio { color: var(--tinta-3); font-size: var(--t-sm); }
 .chat-tars__erro { margin: 0; color: var(--perigo); font-size: var(--t-sm); }
 .chat-tars__form { display: grid; gap: var(--e-2); }
+
+.chat-tars__resposta { margin: var(--e-2) 0 0; padding: var(--e-2) var(--e-3); border-left: 3px solid var(--acento-trilho); background: var(--superficie-3); border-radius: var(--raio-sm); }
+.chat-tars__resposta strong { font-size: var(--t-xs); color: var(--acento-texto); }
+.chat-tars__resposta p { margin: var(--e-1) 0 0; white-space: pre-wrap; }
+.chat-tars__mensagens li[data-estado='respondida'] { border-color: var(--acento-trilho); }

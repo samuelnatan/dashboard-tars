@@ -60,9 +60,19 @@ export class PortaRoteadora implements PortaExecucao {
   }
 
   /** Perguntas contextuais sempre vão ao TARS central; não viram worker de CLI no modo Standalone. */
-  async contextualizar(item: number, contexto: string, pergunta: string) {
+  async contextualizar(item: number, contexto: string, pergunta: string, correlacao?: string) {
     if (!this.o.orca?.contextualizar) throw new OrcaIndisponivel('O TARS central não está disponível para pedidos contextuais.');
-    return this.o.orca.contextualizar(item, contexto, pergunta);
+    return this.o.orca.contextualizar(item, contexto, pergunta, correlacao);
+  }
+
+  async respostasContextuais(item: number, depoisDe: string | null, correlacao: string) {
+    if (!this.o.orca?.respostasContextuais) throw new OrcaIndisponivel('O TARS central não está disponível para ler respostas contextuais.');
+    return this.o.orca.respostasContextuais(item, depoisDe, correlacao);
+  }
+
+  /** Texto completo da CLI direta que executou a etapa (só quando o dono foi o Standalone). */
+  async resultado(ref: ReferenciaExecucao): Promise<string | null> {
+    return this.dono(ref)?.via === 'standalone' ? this.o.standalone.resultado(ref) : null;
   }
 
   async run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao): Promise<{ item: number | null; mensagem: string | null }> {

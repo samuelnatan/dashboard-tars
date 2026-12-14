@@ -3,6 +3,8 @@ export const rotasChat = {
   base: '/api/morph/chat',
   estado: '/api/morph/chat/estado',
   conversas: '/api/morph/chat/conversas',
+  /** POST /conversas/<id>/sincronizar: lê de volta as respostas pendentes (só leitura no TARS/CLI). */
+  sincronizar: 'sincronizar',
 } as const;
 
 /** Únicos tipos de referência aceitos. Qualquer outro é recusado (400): nada entra no contexto por acidente. */
@@ -11,7 +13,10 @@ export type TipoReferencia = (typeof tiposReferencia)[number];
 
 export interface ReferenciaChat { tipo: TipoReferencia; valor: string; rotulo?: string }
 
-export type EstadoMensagemChat = 'enviada' | 'falhou' | 'nao_enviada';
+/** `enviada`: aguardando a resposta; `respondida`: a resposta chegou; `falhou`: erro ao enviar ou a execução falhou; `nao_enviada`: bloqueada antes de qualquer envio. */
+export type EstadoMensagemChat = 'enviada' | 'respondida' | 'falhou' | 'nao_enviada';
+
+export interface RespostaChat { id: string; origem: 'tars' | 'standalone'; texto: string; recebidaEm: string }
 
 export interface MensagemChat {
   id: string;
@@ -26,6 +31,9 @@ export interface MensagemChat {
   /** Modelo configurado que valeria no Standalone; nunca escolhido pelo cliente. */
   modelo: { provedor: string; modelo: string; esforco: string; origem: string; verificado: boolean } | null;
   detalhe: string | null;
+  /** Execução da CLI direta que responde (Standalone). */
+  execucaoId: string | null;
+  respostas: RespostaChat[];
   criadaEm: string;
 }
 
@@ -35,7 +43,7 @@ export interface ConversaCompleta extends ConversaChat { mensagensLista: Mensage
 
 export interface EstadoChat {
   modo: 'orca' | 'standalone';
-  /** `true` quando há como responder neste modo. No Standalone isto depende de um executor de chat que ainda não existe nos contratos. */
+  /** `true` quando há como responder neste modo agora (Orca: porta que envia e lê; Standalone: execução real de CLI ligada). */
   respostaDisponivel: boolean;
   limite: string;
 }

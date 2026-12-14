@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import type { CapacidadesExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../../shared/morph-execucao.js';
@@ -242,6 +242,12 @@ export class AdaptadorStandalone implements PortaExecucao {
     const r = this.rodadas.get(ref.id);
     if (!r) return { estado: 'falhou', item: null, pergunta: null, detalhe: 'O Dashboard reiniciou e perdeu esta execução da CLI. Rode a etapa de novo.', workers: [] };
     return { estado: r.estado, item: null, pergunta: null, detalhe: r.detalhe, workers: [{ id: r.cli.id, estado: r.estado, encerrado: !r.proc || r.proc.exitCode !== null || r.proc.signalCode !== null }] };
+  }
+
+  /** Texto completo gravado em `saida.txt` quando a execução concluiu (até 20 mil caracteres); `null` se não concluiu ou não há arquivo. */
+  async resultado(ref: ReferenciaExecucao): Promise<string | null> {
+    if (this.rodadas.get(ref.id)?.estado !== 'concluida') return null;
+    try { return (await readFile(join(this.o.dados, 'standalone', ref.id, 'saida.txt'), 'utf8')).slice(0, 20_000); } catch { return null; }
   }
 
   async answer(): Promise<void> { throw new ErroStandalone(409, 'O Standalone não faz perguntas no meio da etapa.'); }

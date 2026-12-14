@@ -97,7 +97,7 @@ export class Execucao {
   }
 
   /** Envia uma pergunta contextual ao Item do vídeo já vinculado; nunca cria uma etapa ou worker. */
-  async contextualizar(videoId: string, contexto: string, pergunta: string): Promise<{ item: number; mensagem: string | null }> {
+  async contextualizar(videoId: string, contexto: string, pergunta: string, correlacao?: string): Promise<{ item: number; mensagem: string | null; cursor?: string | null }> {
     if (!ID.test(videoId)) throw new ExecucaoErro(400, 'videoId inválido.');
     const textoPergunta = texto(pergunta, 1000);
     if (!textoPergunta) throw new ExecucaoErro(400, 'Escreva o pedido contextual.');
@@ -105,7 +105,21 @@ export class Execucao {
     if (!item) throw new ExecucaoErro(409, 'Este vídeo ainda não tem um Item TARS vinculado. Inicie uma etapa pelo fluxo de produção antes de pedir contexto.');
     const enviar = this.exigirPorta().contextualizar;
     if (!enviar) throw new ExecucaoErro(503, 'A porta de execução conectada não oferece pedidos contextuais ao TARS.');
-    return this.chamar(() => enviar.call(this.exigirPorta(), item, contexto.slice(0, 2500), textoPergunta));
+    return this.chamar(() => enviar.call(this.exigirPorta(), item, contexto.slice(0, 2500), textoPergunta, correlacao));
+  }
+
+  /** Lê de volta (só leitura) a resposta do TARS a um pedido contextual já enviado ao Item. */
+  async respostasContextuais(item: number, depoisDe: string | null, correlacao: string): Promise<{ id: string; texto: string; em: string }[]> {
+    const ler = this.exigirPorta().respostasContextuais;
+    if (!ler) throw new ExecucaoErro(503, 'A porta de execução conectada não permite ler respostas do TARS.');
+    return this.chamar(() => ler.call(this.exigirPorta(), item, depoisDe, correlacao));
+  }
+
+  /** Texto completo da execução concluída pela CLI direta; `null` quando a porta não o guarda. */
+  async resultado(id: string): Promise<string | null> {
+    const l = this.linha(id);
+    const ler = this.exigirPorta().resultado;
+    return ler ? this.chamar(() => ler.call(this.exigirPorta(), this.ref(l))) : null;
   }
 
   private linha(id: string): Linha {
