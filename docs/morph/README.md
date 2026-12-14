@@ -27,3 +27,4 @@ modelos neste repositório.
 | [31-validacao-vertical-9x16.md](31-validacao-vertical-9x16.md) | Validação técnica curta em 9:16 com FFmpeg na Render Farm, sem contornar travas pagas, e capacidades verticais pendentes (OCE-70) |
 | [33-fronteira-ui-telas.md](33-fronteira-ui-telas.md) | Fronteira de UI das telas externas: decisão por tela (portar vs montar isolado) e desbloqueio da OCE-66 (OCE-52) |
 | [35-oce66-ep05-scratch-preflight.md](35-oce66-ep05-scratch-preflight.md) | Validação scratch EP05, hashes confirmados e gate de parada pela ausência de assets allowlisted em OCE-67 (OCE-66) |
+| [35-chat-contextual-tars.md](35-chat-contextual-tars.md) | Chat contextual TARS: gaveta/folha mobile, referências estritas, Orca e Standalone (OCE-62) |

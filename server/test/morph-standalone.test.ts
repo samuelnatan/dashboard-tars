@@ -45,7 +45,7 @@ test('detectar lista o que está instalado sem fazer login e só devolve o nome 
   assert.ok(claude.versao);
   assert.equal(claude.executavel, process.execPath.split(/[\\/]/).pop());
   assert.equal(claude.login, 'nao_verificado');
-  assert.equal(claude.prontaParaExecutar, true, 'o --help traz as flags da execução não interativa');
+  assert.equal(claude.prontaParaExecutar, false, 'sem flags de modo plan e negação de prompts, Claude não fica habilitado');
   assert.ok(!JSON.stringify(claude).includes(tmpdir()), 'nenhum caminho completo vaza');
   const codex = await detectar(CLIS.find(c => c.id === 'codex')!, env);
   assert.equal(codex.instalado, false);
@@ -54,11 +54,11 @@ test('detectar lista o que está instalado sem fazer login e só devolve o nome 
   const agyDef = CLIS.find(c => c.id === 'antigravity')!;
   const agyEnv = { MORPH_ANTIGRAVITY_EXE: process.execPath, PATH: '' };
   const agyPronta = await detectar(agyDef, agyEnv, async (_exe, args) => (
-    args[0] === '--version' ? '1.5.30\n' : 'Options:\n  --input-format <fmt>\n  --output-format <fmt> (stream-json)\n'
+    args[0] === '--version' ? '1.5.30\n' : 'Options:\n  --input-format <fmt>\n  --output-format <fmt> (stream-json)\n  --settings <json>\n  --mode <mode> (plan)\n'
   ));
   assert.equal(agyPronta.instalado, true);
   assert.equal(agyPronta.versao, '1.5.30');
-  assert.deepEqual(agyPronta.flagsPresentes, ['--input-format', '--output-format', 'stream-json']);
+  assert.deepEqual(agyPronta.flagsPresentes, ['--input-format', '--output-format', 'stream-json', '--settings', '--mode', 'plan']);
   assert.equal(agyPronta.prontaParaExecutar, true);
   assert.equal(agyPronta.login, 'nao_verificado');
   assert.ok(!JSON.stringify(agyPronta).includes(tmpdir()), 'nenhum caminho completo vaza');
@@ -71,7 +71,18 @@ test('detectar lista o que está instalado sem fazer login e só devolve o nome 
 
 test('Antigravity recebe o prompt no protocolo stream-json de stdin', () => {
   const args = CLIS.find(c => c.id === 'antigravity')!.argsDeExecucao;
-  assert.deepEqual(args, ['--input-format', 'stream-json', '--output-format', 'stream-json']);
+  assert.deepEqual(args.slice(0, 6), ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'plan']);
+  assert.equal(args[6], '--settings');
+  assert.deepEqual(JSON.parse(args[7]!), { permissions: { deny: ['write_file(*)', 'command(*)', 'unsandboxed(*)', 'execute_url(*)', 'read_url(*)', 'mcp(*)'] } });
+});
+
+test('Claude usa plano e nega prompts em modo headless; help sem o gate de leitura bloqueia a CLI', async () => {
+  const claude = CLIS.find(c => c.id === 'claude')!;
+  assert.deepEqual(claude.argsDeExecucao, ['--print', '--permission-mode', 'plan', '--permission-prompts', 'none', '--output-format', 'text']);
+  const resultado = await detectar(claude, { MORPH_CLAUDE_EXE: process.execPath, PATH: '' }, async (_exe, args) =>
+    args[0] === '--version' ? '2.1.300' : 'Options: --print --permission-mode <mode> --output-format <format>');
+  assert.equal(resultado.prontaParaExecutar, false, 'uma CLI sem --permission-prompts não executa');
+  assert.deepEqual(resultado.flagsPresentes, ['--print', '--permission-mode']);
 });
 
 test('Antigravity: envia evento user por stdin e persiste a resposta do evento result', async t => {
@@ -107,7 +118,7 @@ test('Antigravity: stream-json > 1 MB com progressos, JSON inválido e UTF-8 par
   const ref = { id: 'agy-grande', videoId: 'video-agy', etapa: 'roteiro' };
   await a.run(pedido('roteiro', 'video-agy'), ref);
   await esperar(async () => (await a.status(ref)).estado !== 'rodando');
-  assert.deepEqual(registro[0]?.args, ['--input-format', 'stream-json', '--output-format', 'stream-json']);
+  assert.deepEqual(registro[0]?.args?.slice(0, 6), ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'plan']);
   const s = await a.status(ref);
   assert.equal(s.estado, 'concluida');
   assert.equal(await readFile(join(dados, 'standalone', ref.id, 'saida.txt'), 'utf8'), 'ação, coração, 🚀 — fim');

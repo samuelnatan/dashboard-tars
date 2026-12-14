@@ -3,6 +3,8 @@ import type { EditorRenderSnapshot, LinhaMorphDocumento } from '../../../shared/
 import { rotasMorph } from '../../../shared/morph';
 import { caminhoAssetEditorValido, vincularAcervoAoManifesto } from '../../../shared/morph-editor-paths';
 import { apararQuadros, deslocamentoSemColisao, imantarQuadro } from '../lib/morphTimelineGestures';
+import { publicarReferencias } from '../lib/chatContexto';
+import type { ReferenciaChat } from '../../../shared/morph-chat';
 import '../estilos/morph-timeline.css';
 
 interface Canal { id: string; nome: string }
@@ -120,6 +122,23 @@ export function TimelineMorph() {
   const qps = estado?.documento.qps ?? 30;
   const duracao = estado?.duracao ?? Math.max(1, ...clipes.map(c => c.inicio + c.dur));
   const ativos = estado?.documento.acervo ?? {};
+
+  // Oferece ao Chat TARS o contexto desta tela; só o que a pessoa marcar no chat é enviado.
+  useEffect(() => {
+    const refs: ReferenciaChat[] = [];
+    if (canal) refs.push({ tipo: 'canal', valor: canal, rotulo: canais.find(c => c.id === canal)?.nome });
+    if (episodio) refs.push({ tipo: 'video', valor: episodio });
+    if (estado?.itemTars) refs.push({ tipo: 'item', valor: String(estado.itemTars) });
+    if (clip) {
+      refs.push({ tipo: 'clipe', valor: clip.id, rotulo: clip.nome || undefined });
+      const cena = cenaDe(clip); const bloco = blocoDe(clip);
+      if (cena !== null) refs.push({ tipo: 'cena', valor: String(cena) });
+      if (bloco !== null) refs.push({ tipo: 'bloco', valor: String(bloco) });
+      const seg = clip.inicio / qps;
+      refs.push({ tipo: 'timecode', valor: `${String(Math.floor(seg / 60)).padStart(2, '0')}:${seg % 60 < 10 ? '0' : ''}${(seg % 60).toFixed(3)}`, rotulo: 'início do clipe' });
+    }
+    return publicarReferencias('timeline-morph', refs);
+  }, [canal, canais, episodio, estado?.itemTars, clip, qps]);
   const projeccoesBlocos = useMemo(() => {
     const grupos = new Map<string, Clipe[]>();
     for (const c of clipes) {

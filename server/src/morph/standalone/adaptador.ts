@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import type { CapacidadesExecucao, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../../shared/morph-execucao.js';
+import type { CapacidadesExecucao, ExecutorAutorizado, PedidoDeEtapa, PortaExecucao, ReferenciaExecucao, StatusExecucao } from '../../../../shared/morph-execucao.js';
 import { CLIS, SEM_LOGIN, detectarTodas, localizar, type CliDef, type CliDetectada, type CliId } from './clis.js';
 
 export class ErroStandalone extends Error {
@@ -37,6 +37,7 @@ export interface OpcoesStandalone {
 }
 
 /** Só o necessário para o CLI achar a própria sessão de login. Nada do ambiente do Dashboard (chaves, tokens) passa adiante. */
+const SEGURO = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/;
 const REPASSE = ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'ComSpec', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA',
   'ProgramData', 'ProgramFiles', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'USER', 'USERNAME'];
 export function ambienteMinimo(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -91,15 +92,29 @@ interface Rodada { estado: StatusExecucao['estado']; detalhe: string | null; cli
 
 /** Adaptador Standalone da Execution port: uma CLI de IA autenticada pela própria pessoa executa a etapa, sem Orca. */
 export class AdaptadorStandalone implements PortaExecucao {
+  readonly honraExecutorAutorizado = true;
   private readonly rodadas = new Map<string, Rodada>();
   constructor(private readonly o: OpcoesStandalone) {}
 
   private detectadas(): Promise<CliDetectada[]> { return (this.o.detectar ?? (() => detectarTodas(this.o.env ?? process.env)))(); }
 
   /** Qual CLI executaria agora; é também o "executor" do lease. */
-  async escolher(): Promise<CliId> {
+  async escolher(autorizado?: ExecutorAutorizado): Promise<CliId> {
     const lista = await this.detectadas();
     const prontas = lista.filter(c => c.prontaParaExecutar);
+    if (autorizado) {
+      // Preset autorizado: o provedor é ele ou nada. MORPH_STANDALONE_CLI e "a primeira pronta" nunca o substituem.
+      if (this.o.preferida && this.o.preferida !== autorizado.provedor) {
+        throw new ErroStandalone(409, `MORPH_STANDALONE_CLI (${this.o.preferida}) diverge do provedor autorizado (${autorizado.provedor}). Nada foi executado.`);
+      }
+      const def = CLIS.find(c => c.id === autorizado.provedor);
+      const alvo = prontas.find(c => c.id === autorizado.provedor);
+      if (!def || !alvo) throw new ErroStandalone(503, `A CLI do provedor autorizado (${autorizado.provedor}) não está pronta; nenhuma outra CLI será usada no lugar. Nada foi executado.`);
+      const faltam = def.flagsDeModelo.filter(f => !(alvo.flagsModeloPresentes ?? []).includes(f));
+      if (faltam.length) throw new ErroStandalone(422, `A CLI ${def.nome} não expõe ${faltam.join(', ')}; não consigo honrar ${autorizado.modelo}/${autorizado.esforco}. Nada foi executado.`);
+      if (!SEGURO.test(autorizado.modelo) || !SEGURO.test(autorizado.esforco)) throw new ErroStandalone(422, 'Modelo ou esforço autorizado com caracteres inválidos. Nada foi executado.');
+      return alvo.id;
+    }
     const alvo = this.o.preferida ? prontas.find(c => c.id === this.o.preferida) : prontas[0];
     if (!alvo) throw new ErroStandalone(503, 'Nenhuma CLI pronta para executar (Codex, Claude Code ou Antigravity). Instale e entre pelo fluxo oficial da CLI.');
     return alvo.id;
@@ -125,13 +140,14 @@ export class AdaptadorStandalone implements PortaExecucao {
 
   async run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao, guarda?: GuardaDoLease): Promise<{ item: number | null; mensagem: string | null }> {
     if (!this.o.executar) throw new ErroStandalone(403, 'A execução real de CLI está desligada (MORPH_STANDALONE_EXECUTAR). Nada foi enviado à CLI.');
-    const id = await this.escolher();
+    const id = await this.escolher(pedido.executorAutorizado);
     const def = CLIS.find(c => c.id === id)!;
     const exe = (this.o.localizarExe ?? (d => localizar(d, this.o.env ?? process.env)))(def);
     if (!exe) throw new ErroStandalone(503, `${def.nome} não está mais instalado.`);
     const pasta = join(this.o.dados, 'standalone', ref.id);
     await mkdir(pasta, { recursive: true });
-    const proc = (this.o.lancar ?? ((e, a, op) => spawn(e, a, op)))(exe, def.argsDeExecucao, {
+    const argv = pedido.executorAutorizado ? def.comModelo(def.argsDeExecucao, pedido.executorAutorizado.modelo, pedido.executorAutorizado.esforco) : def.argsDeExecucao;
+    const proc = (this.o.lancar ?? ((e, a, op) => spawn(e, a, op)))(exe, argv, {
       cwd: pasta, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: ambienteMinimo(this.o.env ?? process.env),
     });
     const r: Rodada = { estado: 'rodando', detalhe: null, cli: def, proc };
@@ -242,6 +258,12 @@ export class AdaptadorStandalone implements PortaExecucao {
     const r = this.rodadas.get(ref.id);
     if (!r) return { estado: 'falhou', item: null, pergunta: null, detalhe: 'O Dashboard reiniciou e perdeu esta execução da CLI. Rode a etapa de novo.', workers: [] };
     return { estado: r.estado, item: null, pergunta: null, detalhe: r.detalhe, workers: [{ id: r.cli.id, estado: r.estado, encerrado: !r.proc || r.proc.exitCode !== null || r.proc.signalCode !== null }] };
+  }
+
+  /** Texto completo gravado em `saida.txt` quando a execução concluiu (até 20 mil caracteres); `null` se não concluiu ou não há arquivo. */
+  async resultado(ref: ReferenciaExecucao): Promise<string | null> {
+    if (this.rodadas.get(ref.id)?.estado !== 'concluida') return null;
+    try { return (await readFile(join(this.o.dados, 'standalone', ref.id, 'saida.txt'), 'utf8')).slice(0, 20_000); } catch { return null; }
   }
 
   async answer(): Promise<void> { throw new ErroStandalone(409, 'O Standalone não faz perguntas no meio da etapa.'); }

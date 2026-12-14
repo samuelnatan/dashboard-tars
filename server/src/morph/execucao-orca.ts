@@ -36,6 +36,9 @@ const estadoDoItem: Record<string, EstadoExecucao> = {
 /** Marcador estável no título do Item: um Item principal por vídeo, achado pelo ID e nunca por data. */
 export const marcadorDoVideo = (videoId: string): string => `[morph:video=${videoId}]`;
 
+/** Marcador que o TARS repete no início do comentário de resposta, ligando-o ao pedido exato do chat. */
+export const marcadorDoChat = (correlacao: string): string => `[morph-chat:${correlacao}]`;
+
 export interface OpcoesOrca { agenteCentral: string; cli?: Cli; texto?: CliTexto }
 
 export class AdaptadorOrca implements PortaExecucao {
@@ -123,16 +126,42 @@ export class AdaptadorOrca implements PortaExecucao {
   }
 
   /** Contexto MORPH vai ao Item existente; isto manda uma mensagem ao TARS e não cria nem inicia worker. */
-  async contextualizar(item: number, contexto: string, pergunta: string): Promise<{ item: number; mensagem: string | null }> {
+  async contextualizar(item: number, contexto: string, pergunta: string, correlacao?: string): Promise<{ item: number; mensagem: string | null; cursor: string | null }> {
     if (!Number.isSafeInteger(item) || item < 1) throw new OrcaIndisponivel('O vídeo ainda não tem um Item MORPH associado.');
+    // Cursor do último evento do Item ANTES do envio: a leitura da resposta só olha o que veio depois.
+    const antes = (await this.chamar('bot', 'item', 'show', String(item))).item;
+    const cursor = antes && typeof antes.lastEventId === 'string' ? antes.lastEventId : null;
     const corpo = [
       'Pedido contextual do editor MORPH. Responda com uma sugestão; não inicie worker nem altere arquivos.',
+      ...(correlacao ? [`Responda com um comentário no Item #${item} que comece com ${marcadorDoChat(correlacao)}.`, `Chave idempotente: morph-chat:${correlacao}. Se você já tratou esta chave, ignore esta mensagem: não responda de novo nem crie trabalho.`] : []),
       `Contexto selecionado: ${contexto.slice(0, 2500)}`,
       `Pedido: ${pergunta.slice(0, 1000)}`,
     ].join('\n');
     const r = await this.chamar('orchestration', 'send', '--to', `bot:${this.agenteCentral}`, '--item', String(item), '--type', 'handoff', '--subject', 'MORPH — pedido contextual', '--body', corpo);
     const mensagem = typeof r.messageId === 'string' ? r.messageId : typeof r.id === 'string' ? r.id : null;
-    return { item, mensagem };
+    return { item, mensagem, cursor };
+  }
+
+  /** Comentários do agente dono do Item, depois do cursor, que começam com o marcador do pedido. Só leitura (`bot item show --after`). */
+  async respostasContextuais(item: number, depoisDe: string | null, correlacao: string): Promise<{ id: string; texto: string; em: string }[]> {
+    const marca = marcadorDoChat(correlacao);
+    const achadas: { id: string; texto: string; em: string }[] = [];
+    const vistos = new Set<string>();
+    let cursor = depoisDe;
+    for (let pagina = 0; pagina < 20; pagina++) {
+      const r = await this.chamar('bot', 'item', 'show', String(item), ...(cursor ? ['--after', cursor] : []));
+      const dono = (r.item as Linha | undefined)?.owner as Linha | undefined;
+      for (const e of lista(r.events)) {
+        const ator = e.actor as Linha | undefined; const dados = e.data as Linha | undefined;
+        if (e.kind !== 'commented' || ator?.kind !== 'bot' || !dono?.botId || ator.botId !== dono.botId || typeof dados?.text !== 'string') continue;
+        if (!dados.text.trimStart().startsWith(marca) || typeof e.id !== 'string') continue;
+        achadas.push({ id: e.id, texto: dados.text.trimStart().slice(marca.length).trim().slice(0, 8000), em: typeof e.at === 'number' ? new Date(e.at).toISOString() : '' });
+      }
+      const prox = typeof r.nextCursor === 'string' && r.nextCursor ? r.nextCursor : null;
+      if (!prox || vistos.has(prox)) break;
+      vistos.add(prox); cursor = prox;
+    }
+    return achadas;
   }
 
   async status(ref: ReferenciaExecucao, item: number | null): Promise<Omit<StatusExecucao, 'ref'>> {

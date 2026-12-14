@@ -25,6 +25,10 @@ export interface CliDef {
   flagsDeExecucao: string[];
   /** Argumentos da execução não interativa (o pedido vai pela entrada padrão). */
   argsDeExecucao: string[];
+  /** Flags de modelo e esforço (conferidas por --help). Sem elas, um preset autorizado não pode ser honrado. */
+  flagsDeModelo: string[];
+  /** Monta o argv com o modelo e o esforço autorizados. */
+  comModelo(args: string[], modelo: string, esforco: string): string[];
 }
 
 export const CLIS: CliDef[] = [
@@ -32,16 +36,26 @@ export const CLIS: CliDef[] = [
     id: 'codex', nome: 'Codex', argsAjuda: ['exec', '--help'], executaveis: ['codex'], variavel: 'MORPH_CODEX_EXE', loginOficial: 'codex login',
     flagsDeExecucao: ['--skip-git-repo-check', '--ephemeral', '--sandbox'],
     argsDeExecucao: ['exec', '--skip-git-repo-check', '--ephemeral', '--color', 'never', '--sandbox', 'read-only', '-'],
+    flagsDeModelo: ['--model', '--config'],
+    comModelo: (a, m, e) => ['exec', '--model', m, '-c', `model_reasoning_effort="${e}"`, ...a.slice(1)],
   },
   {
     id: 'claude', nome: 'Claude Code', argsAjuda: ['--help'], executaveis: ['claude'], variavel: 'MORPH_CLAUDE_EXE', loginOficial: 'claude  (depois, /login dentro dele)',
-    flagsDeExecucao: ['--print'],
-    argsDeExecucao: ['--print', '--output-format', 'text'],
+    // Non-interactive plan mode blocks write tools. --permission-prompts none
+    // makes every action that would need approval fail closed in headless use.
+    flagsDeExecucao: ['--print', '--permission-mode', 'plan', '--permission-prompts', 'none'],
+    argsDeExecucao: ['--print', '--permission-mode', 'plan', '--permission-prompts', 'none', '--output-format', 'text'],
+    flagsDeModelo: ['--model', '--effort'],
+    comModelo: (a, m, e) => ['--model', m, '--effort', e, ...a],
   },
   {
     id: 'antigravity', nome: 'Antigravity', argsAjuda: ['--help'], executaveis: ['agy'], variavel: 'MORPH_ANTIGRAVITY_EXE', loginOficial: 'agy  (entre com a conta pelo próprio Antigravity)',
-    flagsDeExecucao: ['--input-format', '--output-format', 'stream-json'],
-    argsDeExecucao: ['--input-format', 'stream-json', '--output-format', 'stream-json'],
+    // Plan mode is not itself a permission boundary in agy; session-only deny
+    // rules block all mutation, command, MCP and browser execution surfaces.
+    flagsDeExecucao: ['--input-format', '--output-format', 'stream-json', '--settings', '--mode', 'plan'],
+    argsDeExecucao: ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'plan', '--settings', JSON.stringify({ permissions: { deny: ['write_file(*)', 'command(*)', 'unsandboxed(*)', 'execute_url(*)', 'read_url(*)', 'mcp(*)'] } })],
+    flagsDeModelo: ['--model', '--effort'],
+    comModelo: (a, m, e) => ['--model', m, '--effort', e, ...a],
   },
 ];
 
@@ -71,6 +85,8 @@ export interface CliDetectada {
   versao: string | null;
   /** Flags da execução não interativa presentes no --help. */
   flagsPresentes: string[];
+  /** Flags de modelo/esforço presentes no --help; sem elas a CLI não pode honrar um preset autorizado. */
+  flagsModeloPresentes?: string[];
   prontaParaExecutar: boolean;
   loginOficial: string;
   /** Detectar não faz login e não sabe se há conta: o estado de login só aparece numa execução (ver `loginVencido`). */
@@ -97,7 +113,8 @@ export async function detectar(
   let ajuda = '';
   try { ajuda = await exec(exe, def.argsAjuda); } catch { /* sem --help */ }
   const flagsPresentes = def.flagsDeExecucao.filter(f => ajuda.includes(f));
-  return { ...base, instalado: true, executavel: basename(exe), versao, flagsPresentes, prontaParaExecutar: flagsPresentes.length === def.flagsDeExecucao.length };
+  const flagsModeloPresentes = def.flagsDeModelo.filter(f => ajuda.includes(f));
+  return { ...base, instalado: true, executavel: basename(exe), versao, flagsPresentes, flagsModeloPresentes, prontaParaExecutar: flagsPresentes.length === def.flagsDeExecucao.length };
 }
 
 export const detectarTodas = (env: NodeJS.ProcessEnv = process.env) => Promise.all(CLIS.map(c => detectar(c, env)));

@@ -6,6 +6,7 @@ import { ErroCarga, EsqueletoHome } from './componentes/Estados';
 import { Navegacao } from './componentes/Navegacao';
 import { PrecisaDeVoce } from './componentes/PrecisaDeVoce';
 import { Topo } from './componentes/Topo';
+import { ChatTars } from './componentes/ChatTars';
 import type { FonteDados } from './dados/fonte';
 import { ProvedorPainel, usePainel } from './dados/painel';
 import { useDetalhe, useParametrosRota, useRota, useSecaoMorph } from './lib/rota';
@@ -89,6 +90,7 @@ function Conteudo() {
           </div>
         )}
       </aside>}
+      {modoMorph && <ChatTars />}
       <Aviso />
     </div>
   );
