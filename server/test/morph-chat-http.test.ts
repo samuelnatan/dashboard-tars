@@ -181,13 +181,14 @@ const pronta = (id: CliId = 'claude', comFlagsModelo = true): CliDetectada => {
 const verificarPreset = (db: DatabaseSync, provedor = 'claude', modelo = 'sonnet', esforco = 'high') => db.prepare('INSERT OR REPLACE INTO morph_conexoes_teste (provedor, testado_em, disponivel, autenticado, versao, aviso, modelos, esforcos) VALUES (?,?,?,?,?,?,?,?)')
   .run(provedor, new Date().toISOString(), 1, 1, '1', null, JSON.stringify([{ id: modelo, esforcos: [esforco, 'medium'] }]), '[]');
 
-interface OpcoesStandalone { executar: boolean; cli?: string; preset: boolean; detectadas?: CliDetectada[]; preferida?: CliId | null; porta?: 'roteadora' | 'fake' }
+interface OpcoesStandalone { executar: boolean; cli?: string; preset: boolean; detectadas?: CliDetectada[]; preferida?: CliId | null; porta?: 'roteadora' | 'fake'; portaoDeteccao?: Promise<void> }
 async function montarStandalone(t: import('node:test').TestContext, o: OpcoesStandalone) {
   const db = new DatabaseSync(':memory:');
   const dados = await mkdtemp(join(tmpdir(), 'painel-chat-standalone-'));
   const lancamentos: { exe: string; args: string[] }[] = [];
   const lancar: Lancador = (exe, args, op) => { lancamentos.push({ exe, args }); return spawn(process.execPath, [falsa, o.cli ?? 'ok'], op); };
-  const standalone = new AdaptadorStandalone({ dados, executar: o.executar, detectar: async () => o.detectadas ?? [pronta()], lancar, localizarExe: () => process.execPath, preferida: o.preferida ?? null });
+  let deteccoes = 0;
+  const standalone = new AdaptadorStandalone({ dados, executar: o.executar, detectar: async () => { deteccoes++; await o.portaoDeteccao; return o.detectadas ?? [pronta()]; }, lancar, localizarExe: () => process.execPath, preferida: o.preferida ?? null });
   const orca = new ExecucaoFalsa();
   const roteadora = criarRoteadora(db, { MORPH_EXECUCAO: 'roteado' }, { orca, standalone });
   roteadora.modo.definir('standalone', 'teste');
@@ -213,7 +214,7 @@ async function montarStandalone(t: import('node:test').TestContext, o: OpcoesSta
     const aprovacao = await pedir('POST', `${url}/${rascunho.corpo.id}/aprovacao`, { hash: rascunho.corpo.hash, confirmado: true });
     return { rascunho: rascunho.corpo, aprovacao };
   };
-  return { pedir, orca, db, execucao, lancamentos, enviar, sem: http, url: `/api/morph/chat/conversas/${conversa.id}`, sync: `/api/morph/chat/conversas/${conversa.id}/sincronizar`, leitura: `/api/morph/chat/conversas/${conversa.id}`, aprovacaoUrl: (id: string) => `${url}/${id}/aprovacao` };
+  return { pedir, orca, db, execucao, lancamentos, deteccoes: () => deteccoes, enviar, sem: http, url: `/api/morph/chat/conversas/${conversa.id}`, sync: `/api/morph/chat/conversas/${conversa.id}/sincronizar`, leitura: `/api/morph/chat/conversas/${conversa.id}`, aprovacaoUrl: (id: string) => `${url}/${id}/aprovacao` };
 }
 
 test('chat Standalone: sem identidade nada é lido, rascunhado nem executado', async t => {
@@ -352,4 +353,49 @@ test('AdaptadorOrca lê a resposta do TARS só de comentários do bot dono do It
   const r = await orca.respostasContextuais(5, 'e10', 'm1');
   assert.deepEqual(r.map(x => [x.id, x.texto]), [['e14', 'Resposta certa.']]);
   assert.ok(chamadas.every(a => a[0] !== 'orchestration' || a === envio), 'a leitura não envia nada');
+});
+
+test('chat Standalone: aprovações simultâneas de mensagens distintas do mesmo vídeo lançam uma só CLI; o perdedor recebe 409 determinístico', async t => {
+  let liberar!: () => void;
+  const portao = new Promise<void>(r => { liberar = r; });
+  const c = await montarStandalone(t, { executar: true, preset: true, cli: 'lento', portaoDeteccao: portao });
+  const aprovar = async (video: string, texto: string) => {
+    const rascunho = await c.pedir('POST', c.url + '/mensagens', { texto, referencias: [{ tipo: 'video', valor: video }, { tipo: 'canal', valor: 'canal-a' }] });
+    assert.equal(rascunho.status, 201, JSON.stringify(rascunho.corpo));
+    return { rascunho: rascunho.corpo, enviar: () => c.pedir('POST', c.aprovacaoUrl(rascunho.corpo.id), { hash: rascunho.corpo.hash, confirmado: true }) };
+  };
+  const a = await aprovar('ep-001', 'Primeira pergunta');
+  const b = await aprovar('ep-001', 'Segunda pergunta');
+  const outro = await aprovar('ep-002', 'Vídeo não relacionado');
+  // a detecção da CLI fica parada: a primeira execução já reservou a linha, mas ainda não tem o lease da CLI
+  const pa = a.enviar();
+  await esperar(async () => c.deteccoes() >= 1);
+  const pb = b.enviar();
+  const po = outro.enviar();
+  const rb = await Promise.race([pb, new Promise<never>((_, rej) => setTimeout(() => { liberar(); rej(new Error('o perdedor ficou esperando a detecção da CLI em vez de receber o conflito')); }, 3000).unref())]); // responde sem esperar a detecção: nem chega a ela
+  assert.equal(rb.status, 409, JSON.stringify(rb.corpo)); assert.equal(rb.corpo.codigo, 'APROVACAO_EM_ANDAMENTO');
+  await esperar(async () => c.deteccoes() === 2); // a = ep-001 e o vídeo não relacionado; b nunca detectou
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(c.deteccoes(), 2, 'o perdedor não chegou a detectar/lançar CLI');
+  assert.equal(c.lancamentos.length, 0);
+  const abertas = c.db.prepare("SELECT id FROM morph_execucoes WHERE video_id = 'ep-001' AND etapa = 'chat' AND estado NOT IN ('concluida', 'cancelada', 'falhou')").all();
+  assert.equal(abertas.length, 1, 'a reserva do vencedor não foi invalidada');
+  liberar();
+  const [ra, ro] = await Promise.all([pa, po]);
+  assert.equal(ra.status, 202, JSON.stringify(ra.corpo)); assert.equal(ra.corpo.estado, 'enviada');
+  assert.equal(ro.status, 202, `um vídeo não relacionado nunca é bloqueado: ${JSON.stringify(ro.corpo)}`);
+  assert.equal(c.lancamentos.length, 2, 'uma CLI para ep-001 e uma para ep-002');
+  assert.deepEqual(c.lancamentos[0]!.args.slice(0, 4), ['--model', 'sonnet', '--effort', 'high'], 'preset exato');
+  assert.equal(c.db.prepare("SELECT COUNT(*) AS n FROM morph_execucoes WHERE video_id = 'ep-001'").get()!.n, 1);
+  const perdedora = (await c.pedir('GET', c.leitura)).corpo.mensagensLista.find((m: { id: string }) => m.id === b.rascunho.id);
+  assert.equal(perdedora.estado, 'nao_enviada'); assert.equal(perdedora.execucaoId, null);
+  // retry do perdedor: determinístico (a resposta do vencedor ainda está em andamento) e nada é lançado
+  for (let i = 0; i < 2; i++) {
+    const retry = await b.enviar();
+    assert.equal(retry.status, 409); assert.equal(retry.corpo.codigo, 'RESPOSTA_EM_ANDAMENTO');
+  }
+  // retry do vencedor: idempotente, devolve a mesma execução sem novo lançamento
+  const retryA = await a.enviar();
+  assert.equal(retryA.status, 202); assert.equal(retryA.corpo.execucaoId, ra.corpo.execucaoId);
+  assert.equal(c.lancamentos.length, 2, 'nenhum lançamento extra');
 });

@@ -58,6 +58,10 @@ const CLIS_AUTORIZAVEIS = ['codex', 'claude', 'antigravity'] as const;
 export const hashDaMensagem = (conversaId: string, texto: string, referencias: ReferenciaChat[]): string =>
   createHash('sha256').update(JSON.stringify({ conversaId, texto, referencias: referencias.map(r => [r.tipo, r.valor]) })).digest('hex');
 
+/** Vídeos com um despacho Standalone entre a reserva e o fim do lançamento. Por banco, para que duas instâncias de Chat sobre o mesmo SQLite compartilhem a guarda. */
+const reservas = new WeakMap<DatabaseSync, Set<string>>();
+const reservasEmCurso = (db: DatabaseSync): Set<string> => { let r = reservas.get(db); if (!r) { r = new Set(); reservas.set(db, r); } return r; };
+
 /**
  * Conversas e referências do chat contextual. Estado operacional no SQLite; o envio e a leitura da resposta usam a Execution port já
  * existente: Orca Mode = pedido contextual ao Item do TARS (resposta lida dos comentários do Item); Standalone = a mesma execução de etapa
@@ -256,6 +260,19 @@ export class Chat {
         limites: `Somente leitura; não altere arquivos nem inicie trabalho. Modelo: ${p.preset.provedor}/${p.preset.modelo}, esforço ${p.preset.esforco}.`, destino: `chat:${conversa.id}`,
       },
     };
+    // Serialização por vídeo: `Execucao.run` insere a reserva ANTES de a CLI ter o lease (detecção/escolha da CLI é assíncrona). Sem esta
+    // guarda, uma segunda aprovação (outra mensagem, mesmo vídeo) nesse intervalo veria o lease ausente, daria a reserva da primeira como
+    // perdida e lançaria uma segunda CLI. A checagem+marca é síncrona (sem await entre elas), logo atômica no processo; vídeos distintos
+    // têm chaves distintas e nunca se bloqueiam. A guarda é solta em `finally`, qualquer que seja o desfecho do despacho.
+    const emReserva = reservasEmCurso(this.db);
+    if (emReserva.has(videoId)) return bloquear(409, 'Outra aprovação para este vídeo está sendo despachada neste instante; nada foi enviado. Aguarde a resposta em andamento e aprove de novo.', 'APROVACAO_EM_ANDAMENTO', { modelo });
+    emReserva.add(videoId);
+    try { await this.reservarELancar(l, pedido, canal, etapa, modelo, bloquear, falhou); }
+    finally { emReserva.delete(videoId); }
+  }
+
+  private async reservarELancar(l: LinhaMensagem, pedido: PedidoDeEtapa, canal: string, etapa: string, modelo: NonNullable<MensagemChat['modelo']>,
+    bloquear: (s: number, m: string, c: string, x?: { modelo?: MensagemChat['modelo'] }) => never, falhou: (e: unknown, x?: { modelo?: MensagemChat['modelo'] }) => never) {
     // Só uma reserva NOVA, feita por este despacho com o executor autorizado, pode receber a mensagem. Uma execução `chat` já aberta
     // (criada por outra rota, por outra conversa ou sobra anterior) é recusada: ela não foi lançada com este preset nem viu este prompt.
     let reservou = false;
