@@ -185,13 +185,25 @@ function estruturaMp4(buffer: Buffer): boolean {
 /** Scratch-only registry for an already-existing external MP4; it never writes render or Review state. */
 export class PreviewExterno {
   constructor(private readonly db: DatabaseSync, private readonly root: string, private readonly fonte: FontePreviewExterno, private readonly enabled: boolean) {
-    if (enabled) db.exec(`CREATE TABLE IF NOT EXISTS morph_preview_externo (
-      id TEXT PRIMARY KEY, production_id TEXT NOT NULL, canal TEXT NOT NULL, video_id TEXT NOT NULL, project_id TEXT NOT NULL,
-      revision_id TEXT NOT NULL, revision_hash TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
-      relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
-      label TEXT NOT NULL, state TEXT NOT NULL, registered_by TEXT NOT NULL, registered_at TEXT NOT NULL,
-      UNIQUE(production_id, canal, video_id, revision_id, sha256)
-    )`);
+    if (enabled) {
+      db.exec(`CREATE TABLE IF NOT EXISTS morph_preview_externo (
+        id TEXT PRIMARY KEY, production_id TEXT NOT NULL, canal TEXT NOT NULL, video_id TEXT NOT NULL, project_id TEXT NOT NULL,
+        revision_id TEXT NOT NULL, revision_hash TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
+        relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+        label TEXT NOT NULL, state TEXT NOT NULL, registered_by TEXT NOT NULL, registered_at TEXT NOT NULL,
+        UNIQUE(production_id, canal, video_id, revision_id, sha256)
+      )`);
+      const columns = this.db.prepare('PRAGMA table_info(morph_preview_externo)').all() as { name: string }[];
+      if (!columns.some(column => column.name === 'production_id')) {
+        db.exec('ALTER TABLE morph_preview_externo ADD COLUMN production_id TEXT');
+        db.exec('UPDATE morph_preview_externo SET production_id = video_id WHERE production_id IS NULL');
+      }
+      db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS morph_preview_externo_production_key
+        ON morph_preview_externo(production_id, canal, video_id, revision_id, sha256);
+        CREATE TRIGGER IF NOT EXISTS morph_preview_externo_requires_production
+        BEFORE INSERT ON morph_preview_externo WHEN NEW.production_id IS NULL OR NEW.production_id = ''
+        BEGIN SELECT RAISE(ABORT, 'production_id required'); END;`);
+    }
   }
 
   private exigirAtivo(): void {

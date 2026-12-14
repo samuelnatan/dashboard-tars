@@ -41,14 +41,25 @@ function mp4Fixture(): Buffer {
   return Buffer.concat([ftyp, moov, box('mdat', Buffer.from([1, 2, 3, 4]))]);
 }
 
-async function fixture(t: import('node:test').TestContext) {
+async function fixture(t: import('node:test').TestContext, legacySchema = false) {
   const root = await mkdtemp(join(tmpdir(), 'morph-preview-externo-'));
   const project = join(root, 'motor-data', 'projetos', 'proj-a');
   const output = join(project, 'render', 'preview.mp4');
   await mkdir(join(project, 'render'), { recursive: true });
   const bytes = mp4Fixture(); await writeFile(output, bytes);
   const db = new DatabaseSync(':memory:');
+  if (legacySchema) db.exec(`CREATE TABLE morph_preview_externo (
+    id TEXT PRIMARY KEY, canal TEXT NOT NULL, video_id TEXT NOT NULL, project_id TEXT NOT NULL,
+    revision_id TEXT NOT NULL, revision_hash TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
+    relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+    label TEXT NOT NULL, state TEXT NOT NULL, registered_by TEXT NOT NULL, registered_at TEXT NOT NULL,
+    UNIQUE(canal, video_id, revision_id, sha256)
+  )`);
   let current: ContextoPreviewExterno = { productionId: 'video-a', projectId: 'proj-a', revisionId: 'rev-0002', revisionHash: 'a'.repeat(64), snapshotHash: 'b'.repeat(64) };
+  if (legacySchema) db.prepare(`INSERT INTO morph_preview_externo
+    (id,canal,video_id,project_id,revision_id,revision_hash,snapshot_hash,relative_path,sha256,bytes,label,state,registered_by,registered_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('legacy-id', 'canal-a', 'video-a', 'proj-a', 'rev-0002', 'a'.repeat(64), 'b'.repeat(64),
+    'render/preview.mp4', hash(bytes), bytes.length, LABEL_PREVIEW_EXTERNO, 'scratch_preview_externo', 'samuel', '2026-12-14T00:00:00.000Z');
   const service = new PreviewExterno(db, root, { atual: async () => current }, true);
   const body = { ...current, relativePath: 'render/preview.mp4', sha256: hash(bytes), bytes: bytes.length };
   t.after(async () => { db.close(); await rm(root, { recursive: true, force: true }); });
@@ -68,6 +79,15 @@ test('registers an existing MP4 against the current OCE-67 revision without crea
   assert.deepEqual((f.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map(x => x.name), ['morph_preview_externo']);
   assert.equal((await f.service.consultar('canal-a', 'video-a', 'samuel')).playbackUrl, `${base}/${record.id}/arquivo`);
   assert.equal((await f.service.arquivo('canal-a', 'video-a', record.id, 'samuel')).size, f.bytes.length);
+});
+
+test('migrates an existing scratch preview table to the production binding idempotently', async t => {
+  const f = await fixture(t, true);
+  const record = await f.service.registrar('canal-a', 'video-a', f.body, 'samuel');
+  assert.equal(record.productionId, 'video-a');
+  assert.ok((f.db.prepare('PRAGMA table_info(morph_preview_externo)').all() as { name: string }[]).some(c => c.name === 'production_id'));
+  new PreviewExterno(f.db, f.root, { atual: async () => f.body }, true);
+  assert.equal((f.db.prepare('SELECT production_id FROM morph_preview_externo WHERE id=?').get(record.id) as { production_id: string }).production_id, 'video-a');
 });
 
 test('rejects an unauthenticated route and keeps the feature disabled when not explicitly enabled', async t => {
