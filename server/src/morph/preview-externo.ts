@@ -82,7 +82,8 @@ function estruturaMp4(buffer: Buffer): boolean {
   const top = caixas(0, buffer.length);
   if (!top) return false;
   const ftyp = top.find(box => box.type === 'ftyp'), moov = top.find(box => box.type === 'moov');
-  if (!ftyp || ftyp.size < 16 || !top.some(box => box.type === 'mdat' && box.size > box.header) || !moov) return false;
+  const mdats = top.filter(box => box.type === 'mdat' && box.size > box.header);
+  if (!ftyp || ftyp.size < 16 || mdats.length === 0 || !moov) return false;
   const children = caixas(moov.offset + moov.header, moov.offset + moov.size);
   if (!children) return false;
   const mvhd = children.find(box => box.type === 'mvhd'), trak = children.find(box => box.type === 'trak');
@@ -117,6 +118,13 @@ function estruturaMp4(buffer: Buffer): boolean {
     const entriesStart = countOffset + 4;
     if (type === 'stsz' && buffer.readUInt32BE(table.offset + table.header + 4) !== 0) continue;
     if (entriesStart + count * entrySize > table.offset + table.size) return false;
+    if (type === 'stco' || type === 'co64') {
+      for (let i = 0; i < count; i++) {
+        const entryOffset = entriesStart + i * entrySize;
+        const chunkOffset = type === 'co64' ? buffer.readBigUInt64BE(entryOffset) : BigInt(buffer.readUInt32BE(entryOffset));
+        if (!mdats.some(mdat => chunkOffset >= BigInt(mdat.offset + mdat.header) && chunkOffset < BigInt(mdat.offset + mdat.size))) return false;
+      }
+    }
   }
   return ['stts', 'stsc', 'stsz'].every(type => sampleTable.some(box => box.type === type)) &&
     sampleTable.some(box => ['stco', 'co64'].includes(box.type));

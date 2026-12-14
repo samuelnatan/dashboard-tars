@@ -22,17 +22,22 @@ function sampleTableBox(type: string, entry: Buffer): Buffer {
 }
 function mp4Fixture(): Buffer {
   const ftyp = box('ftyp', Buffer.from('isom\0\0\x02\0isomiso2', 'binary'));
-  const videoHandler = Buffer.alloc(24); videoHandler.write('vide', 8, 'ascii');
-  const stsd = box('stsd', Buffer.concat([Buffer.alloc(4), word(1), box('avc1', Buffer.alloc(78))]));
-  const stsz = box('stsz', Buffer.concat([Buffer.alloc(4), word(0), word(1), word(4)]));
-  const stbl = box('stbl', Buffer.concat([stsd,
-    sampleTableBox('stts', Buffer.concat([word(1), word(3000)])),
-    sampleTableBox('stsc', Buffer.concat([word(1), word(1), word(1)])), stsz,
-    sampleTableBox('stco', word(1000))]));
-  const minf = box('minf', stbl);
-  const mdia = box('mdia', Buffer.concat([box('mdhd', Buffer.alloc(24)), box('hdlr', videoHandler), minf]));
-  const trak = box('trak', Buffer.concat([box('tkhd', Buffer.alloc(84)), mdia]));
-  const moov = box('moov', Buffer.concat([box('mvhd', Buffer.alloc(100)), trak]));
+  const makeMovie = (chunkOffset: number) => {
+    const videoHandler = Buffer.alloc(24); videoHandler.write('vide', 8, 'ascii');
+    const stsd = box('stsd', Buffer.concat([Buffer.alloc(4), word(1), box('avc1', Buffer.alloc(78))]));
+    const stsz = box('stsz', Buffer.concat([Buffer.alloc(4), word(0), word(1), word(4)]));
+    const stbl = box('stbl', Buffer.concat([stsd,
+      sampleTableBox('stts', Buffer.concat([word(1), word(3000)])),
+      sampleTableBox('stsc', Buffer.concat([word(1), word(1), word(1)])), stsz,
+      sampleTableBox('stco', word(chunkOffset))]));
+    const minf = box('minf', stbl);
+    const mdia = box('mdia', Buffer.concat([box('mdhd', Buffer.alloc(24)), box('hdlr', videoHandler), minf]));
+    const trak = box('trak', Buffer.concat([box('tkhd', Buffer.alloc(84)), mdia]));
+    return box('moov', Buffer.concat([box('mvhd', Buffer.alloc(100)), trak]));
+  };
+  const preliminaryMovie = makeMovie(0);
+  const chunkOffset = ftyp.length + preliminaryMovie.length + 8;
+  const moov = makeMovie(chunkOffset);
   return Buffer.concat([ftyp, moov, box('mdat', Buffer.from([1, 2, 3, 4]))]);
 }
 
@@ -134,6 +139,16 @@ test('rejects MP4 tracks without an audio or video handler and empty sample tabl
       ...f.body, bytes: invalid.length, sha256: hash(invalid),
     }, 'samuel'), (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_NAO_MP4');
   }
+});
+
+test('rejects chunks whose offsets point outside the media data box', async t => {
+  const f = await fixture(t);
+  const invalid = Buffer.from(f.bytes);
+  invalid.writeUInt32BE(invalid.length + 100, invalid.indexOf('stco') + 12);
+  await writeFile(f.output, invalid);
+  await assert.rejects(() => f.service.registrar('canal-a', 'video-a', {
+    ...f.body, bytes: invalid.length, sha256: hash(invalid),
+  }, 'samuel'), (e: unknown) => e instanceof PreviewExternoErro && e.codigo === 'PREVIEW_NAO_MP4');
 });
 
 test('bounds an oversized chunked registration body', async t => {
