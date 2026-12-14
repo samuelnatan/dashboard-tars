@@ -133,7 +133,7 @@ export class AdaptadorOrca implements PortaExecucao {
     const cursor = antes && typeof antes.lastEventId === 'string' ? antes.lastEventId : null;
     const corpo = [
       'Pedido contextual do editor MORPH. Responda com uma sugestão; não inicie worker nem altere arquivos.',
-      ...(correlacao ? [`Responda com um comentário no Item #${item} que comece com ${marcadorDoChat(correlacao)}.`] : []),
+      ...(correlacao ? [`Responda com um comentário no Item #${item} que comece com ${marcadorDoChat(correlacao)}.`, `Chave idempotente: morph-chat:${correlacao}. Se você já tratou esta chave, ignore esta mensagem: não responda de novo nem crie trabalho.`] : []),
       `Contexto selecionado: ${contexto.slice(0, 2500)}`,
       `Pedido: ${pergunta.slice(0, 1000)}`,
     ].join('\n');

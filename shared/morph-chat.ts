@@ -13,8 +13,8 @@ export type TipoReferencia = (typeof tiposReferencia)[number];
 
 export interface ReferenciaChat { tipo: TipoReferencia; valor: string; rotulo?: string }
 
-/** `enviada`: aguardando a resposta; `respondida`: a resposta chegou; `falhou`: erro ao enviar ou a execução falhou; `nao_enviada`: bloqueada antes de qualquer envio. */
-export type EstadoMensagemChat = 'enviada' | 'respondida' | 'falhou' | 'nao_enviada';
+/** `aguardando_aprovacao`: rascunho gravado, nada enviado; `despachando`: aprovado e em envio (uma única vez); `enviada`: aguardando a resposta; `respondida`: a resposta chegou; `falhou`: erro ao enviar ou a execução falhou; `nao_enviada`: bloqueada antes de qualquer envio (pode ser aprovada de novo depois de corrigir o requisito). */
+export type EstadoMensagemChat = 'aguardando_aprovacao' | 'despachando' | 'enviada' | 'respondida' | 'falhou' | 'nao_enviada';
 
 export interface RespostaChat { id: string; origem: 'tars' | 'standalone'; texto: string; recebidaEm: string }
 
@@ -34,6 +34,10 @@ export interface MensagemChat {
   /** Execução da CLI direta que responde (Standalone). */
   execucaoId: string | null;
   respostas: RespostaChat[];
+  /** Hash do que será enviado (texto + referências): a aprovação é sobre ele. */
+  hash: string;
+  solicitadoPor: string | null;
+  aprovadoPor: string | null;
   criadaEm: string;
 }
 

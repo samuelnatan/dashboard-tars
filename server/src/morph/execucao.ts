@@ -108,6 +108,9 @@ export class Execucao {
     return this.chamar(() => enviar.call(this.exigirPorta(), item, contexto.slice(0, 2500), textoPergunta, correlacao));
   }
 
+  /** A porta conectada honra `executorAutorizado` (provedor/modelo/esforço) ou rejeita sem executar? */
+  get honraExecutorAutorizado(): boolean { return this.porta?.honraExecutorAutorizado === true; }
+
   /** Lê de volta (só leitura) a resposta do TARS a um pedido contextual já enviado ao Item. */
   async respostasContextuais(item: number, depoisDe: string | null, correlacao: string): Promise<{ id: string; texto: string; em: string }[]> {
     const ler = this.exigirPorta().respostasContextuais;

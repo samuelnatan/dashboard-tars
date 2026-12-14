@@ -121,7 +121,7 @@ const foco = new Foco(db, eventos);
 export const portaExecucao = portaDeExecucao(process.env, db);
 export const execucao = new Execucao(db, portaExecucao);
 export const conexoes = criarConexoes(db);
-export const chat = new Chat(db, execucao, conexoes, { modo: () => (portaExecucao instanceof PortaRoteadora ? portaExecucao.modo.atual() : 'orca') });
+export const chat = new Chat(db, execucao, conexoes, { modo: () => (portaExecucao instanceof PortaRoteadora ? portaExecucao.modo.atual() : 'orca'), aprovadores: () => (process.env.MORPH_APROVADORES ?? '').split(',') });
 const youtube = new YouTube(db);
 const brainCanais = new BrainArquivos(() => process.env.BRAIN_ROOT || (process.platform === 'win32' ? 'T:\\TARS-BRAIN' : ''));
 const canais = new Canais(brainCanais, db, youtube, execucao);
@@ -315,7 +315,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
-      if (await tratarChat(chat, req, path, json)) return;
+      if (await tratarChat(chat, req, path, json, req2 => identidadeAutenticada(req2, host))) return;
       if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, req, path, json)) return;
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token }, json)) return;

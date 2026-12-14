@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { tiposReferencia, type ConversaChat, type ConversaCompleta, type EstadoChat, type EstadoMensagemChat, type MensagemChat, type ReferenciaChat, type RespostaChat, type TipoReferencia } from '../../../shared/morph-chat.js';
-import type { ModoExecucao, PedidoDeEtapa } from '../../../shared/morph-execucao.js';
+import type { ExecutorAutorizado, ModoExecucao, PedidoDeEtapa } from '../../../shared/morph-execucao.js';
 import { etapasPreset, type Conexoes } from './conexoes.js';
 import { ExecucaoErro, type Execucao } from './execucao.js';
 
@@ -12,6 +12,7 @@ export class ChatErro extends Error {
 const MAX_REFERENCIAS = 20;
 const MAX_TEXTO = 1000;
 const VALOR = /^[\p{L}\p{N}][\p{L}\p{N} ._:@#/+-]{0,119}$/u;
+const OPERACAO = /^[A-Za-z0-9][A-Za-z0-9._-]{7,79}$/;
 const CONVERSA = /^[0-9a-f-]{36}$/;
 const semControle = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
 const LIMITE_STANDALONE = 'Standalone: a CLI direta (Codex, Claude Code ou Antigravity) responde pelo mesmo executor das etapas, só leitura, e só com o preset de Conexões testado e verificado. Sem execução real ligada (MORPH_STANDALONE_EXECUTAR) ou sem preset verificado, nada é enviado.';
@@ -42,14 +43,28 @@ export function validarReferencias(bruto: unknown): ReferenciaChat[] {
   return saida;
 }
 
-interface LinhaMensagem { id: string; conversa_id: string; texto: string; modo: string; estado: string; referencias: string; item: number | null; modelo: string | null; detalhe: string | null; execucao_id: string | null; cursor: string | null; criada_em: string }
 
-export interface OpcoesChat { modo: () => ModoExecucao }
+interface LinhaMensagem { id: string; conversa_id: string; texto: string; modo: string; estado: string; referencias: string; item: number | null; modelo: string | null; detalhe: string | null; execucao_id: string | null; cursor: string | null; hash: string; operacao_id: string | null; solicitado_por: string | null; aprovado_por: string | null; criada_em: string }
+
+export interface OpcoesChat {
+  modo: () => ModoExecucao;
+  /** Quem pode ler e aprovar o chat (MORPH_APROVADORES). Lista vazia = chat fechado (falha fechada). */
+  aprovadores?: () => string[];
+}
+
+const CLIS_AUTORIZAVEIS = ['codex', 'claude', 'antigravity'] as const;
+
+/** Hash do que a aprovação cobre: a conversa, o texto e as referências selecionadas. */
+export const hashDaMensagem = (conversaId: string, texto: string, referencias: ReferenciaChat[]): string =>
+  createHash('sha256').update(JSON.stringify({ conversaId, texto, referencias: referencias.map(r => [r.tipo, r.valor]) })).digest('hex');
 
 /**
  * Conversas e referências do chat contextual. Estado operacional no SQLite; o envio e a leitura da resposta usam a Execution port já
  * existente: Orca Mode = pedido contextual ao Item do TARS (resposta lida dos comentários do Item); Standalone = a mesma execução de etapa
- * da CLI direta (`Execucao.run`, com lease), sem fila nem executor paralelos.
+ * da CLI direta (`Execucao.run`, com lease), sem fila nem executores paralelos.
+ *
+ * Gate: toda rota exige identidade autenticada na lista de aprovadores; escrever é em dois passos (rascunho, depois aprovação sobre o hash
+ * do rascunho). Só a aprovação despacha, uma única vez (reivindicação atômica), e nunca por `confirmado` vindo da UI sozinho.
  */
 export class Chat {
   constructor(private readonly db: DatabaseSync, private readonly execucao: Execucao, private readonly conexoes: Conexoes, private readonly o: OpcoesChat) {
@@ -61,9 +76,20 @@ export class Chat {
       CREATE TABLE IF NOT EXISTS morph_chat_respostas (
         id TEXT PRIMARY KEY, mensagem_id TEXT NOT NULL REFERENCES morph_chat_mensagens(id), conversa_id TEXT NOT NULL, origem TEXT NOT NULL, evento TEXT NOT NULL,
         texto TEXT NOT NULL, recebida_em TEXT NOT NULL, UNIQUE (mensagem_id, evento))`);
-    // bancos criados pela primeira versão (sem leitura de resposta)
     const colunas = (db.prepare('PRAGMA table_info(morph_chat_mensagens)').all() as unknown as { name: string }[]).map(c => c.name);
-    for (const c of ['execucao_id', 'cursor']) if (!colunas.includes(c)) db.exec(`ALTER TABLE morph_chat_mensagens ADD COLUMN ${c} TEXT`);
+    for (const c of ['execucao_id', 'cursor', 'hash', 'operacao_id', 'solicitado_por', 'aprovado_por']) if (!colunas.includes(c)) db.exec(`ALTER TABLE morph_chat_mensagens ADD COLUMN ${c} TEXT`);
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS morph_chat_operacao ON morph_chat_mensagens (conversa_id, operacao_id) WHERE operacao_id IS NOT NULL');
+    // "despachando" que sobrou de uma queda do processo: o envio pode ter ocorrido; nunca é reenviado sozinho.
+    db.prepare("UPDATE morph_chat_mensagens SET estado = 'falhou', detalhe = 'O Dashboard reiniciou durante o envio; pode ter sido enviado. Confira o Item/CLI antes de criar um novo rascunho.' WHERE estado = 'despachando'").run();
+  }
+
+  /** Falha fechada: sem identidade autenticada, sem aprovadores configurados ou fora da lista, nada é lido nem escrito. */
+  autorizar(identidade: string | null): string {
+    if (!identidade) throw new ChatErro(403, 'O chat exige a identidade autenticada de um aprovador; sem ela fica fechado.', 'IDENTIDADE_NAO_AUTENTICADA');
+    const lista = (this.o.aprovadores?.() ?? []).map(x => x.trim().toLowerCase()).filter(Boolean);
+    if (!lista.length) throw new ChatErro(503, 'Nenhum aprovador configurado (MORPH_APROVADORES): o chat fica fechado.', 'SEM_APROVADOR_CONFIGURADO');
+    if (!lista.includes(identidade.toLowerCase())) throw new ChatErro(403, 'Esta identidade não está entre os aprovadores configurados.', 'APROVADOR_NAO_AUTORIZADO');
+    return identidade.toLowerCase();
   }
 
   async estado(): Promise<EstadoChat> {
@@ -100,13 +126,19 @@ export class Chat {
     return { id: l.id, titulo: l.titulo, criadaEm: l.criada_em, atualizadaEm: l.atualizada_em, mensagens: 0 };
   }
 
+  private linha(conversaId: string, mensagemId: string): LinhaMensagem {
+    const l = CONVERSA.test(mensagemId) ? this.db.prepare('SELECT * FROM morph_chat_mensagens WHERE id = ? AND conversa_id = ?').get(mensagemId, conversaId) as unknown as LinhaMensagem | undefined : undefined;
+    if (!l) throw new ChatErro(404, 'Mensagem inexistente.');
+    return l;
+  }
+
   private respostas(mensagemId: string): RespostaChat[] {
     return (this.db.prepare('SELECT id, origem, texto, recebida_em FROM morph_chat_respostas WHERE mensagem_id = ? ORDER BY recebida_em, rowid').all(mensagemId) as unknown as { id: string; origem: string; texto: string; recebida_em: string }[])
       .map(r => ({ id: r.id, origem: r.origem as RespostaChat['origem'], texto: r.texto, recebidaEm: r.recebida_em }));
   }
 
   private mensagem(l: LinhaMensagem): MensagemChat {
-    return { id: l.id, conversaId: l.conversa_id, texto: l.texto, modo: l.modo as MensagemChat['modo'], estado: l.estado as EstadoMensagemChat, referencias: JSON.parse(l.referencias) as ReferenciaChat[], item: l.item, modelo: l.modelo ? JSON.parse(l.modelo) : null, detalhe: l.detalhe, execucaoId: l.execucao_id, respostas: this.respostas(l.id), criadaEm: l.criada_em };
+    return { id: l.id, conversaId: l.conversa_id, texto: l.texto, modo: l.modo as MensagemChat['modo'], estado: l.estado as EstadoMensagemChat, referencias: JSON.parse(l.referencias) as ReferenciaChat[], item: l.item, modelo: l.modelo ? JSON.parse(l.modelo) : null, detalhe: l.detalhe, execucaoId: l.execucao_id, respostas: this.respostas(l.id), hash: l.hash, solicitadoPor: l.solicitado_por, aprovadoPor: l.aprovado_por, criadaEm: l.criada_em };
   }
 
   /** O contexto enviado é construído SÓ a partir das referências selecionadas (nada mais do corpo da requisição entra). */
@@ -119,63 +151,110 @@ export class Chat {
     this.db.prepare('UPDATE morph_chat_conversas SET titulo = ?, atualizada_em = ? WHERE id = ?').run(titulo, new Date().toISOString(), conversa.id);
   }
 
-  async enviar(conversaId: string, corpo: Record<string, unknown>): Promise<MensagemChat> {
+  /** Passo 1: grava o rascunho (nada é enviado). `operationId` do cliente torna o retry idempotente: o mesmo id devolve o mesmo rascunho. */
+  rascunho(conversaId: string, corpo: Record<string, unknown>, identidade: string): MensagemChat {
     const conversa = this.conversa(conversaId);
     const texto = typeof corpo.texto === 'string' ? corpo.texto.trim() : '';
     if (!texto || texto.length > MAX_TEXTO) throw new ChatErro(400, `Escreva uma mensagem de até ${MAX_TEXTO} caracteres.`);
-    if (corpo.confirmado !== true) throw new ChatErro(400, 'Confirme explicitamente o envio (confirmado: true).');
     const referencias = validarReferencias(corpo.referencias);
-    const modo = this.o.modo();
-    const video = referencias.find(r => r.tipo === 'video')?.valor;
-    const id = randomUUID(); const agora = new Date().toISOString();
-    const gravar = (estado: EstadoMensagemChat, extra: { item?: number | null; modelo?: MensagemChat['modelo']; detalhe?: string | null; execucaoId?: string | null; cursor?: string | null }) =>
-      this.db.prepare('INSERT INTO morph_chat_mensagens (id, conversa_id, texto, modo, estado, referencias, item, modelo, detalhe, execucao_id, cursor, criada_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-        .run(id, conversa.id, texto, modo, estado, JSON.stringify(referencias), extra.item ?? null, extra.modelo ? JSON.stringify(extra.modelo) : null, extra.detalhe ?? null, extra.execucaoId ?? null, extra.cursor ?? null, agora);
-    const falhar = (e: unknown, extra: { item?: number | null; modelo?: MensagemChat['modelo'] }): never => {
-      gravar('falhou', { ...extra, detalhe: e instanceof Error ? e.message.slice(0, 300) : 'Falha ao enviar.' }); this.tocar(conversa, texto);
-      throw e;
-    };
-    if (modo === 'orca') {
-      if (!video) throw new ChatErro(409, 'Selecione o vídeo como referência: o pedido vai ao Item do vídeo no TARS.', 'SEM_VIDEO');
-      const item = this.execucao.itemDoVideo(video);
-      if (!item) throw new ChatErro(409, 'Este vídeo ainda não tem um Item TARS vinculado; nada foi enviado.', 'SEM_ITEM');
-      const doItem = referencias.find(r => r.tipo === 'item');
-      if (doItem && doItem.valor !== String(item)) throw new ChatErro(409, `O Item selecionado (${doItem.valor}) não é o Item do vídeo (#${item}); nada foi enviado.`, 'ITEM_DIVERGENTE');
-      let cursor: string | null = null;
-      try { cursor = (await this.execucao.contextualizar(video, Chat.contexto(referencias), texto, id)).cursor ?? null; } catch (e) { return falhar(e, { item }); }
-      gravar('enviada', { item, cursor }); this.tocar(conversa, texto);
-    } else {
-      await this.enviarStandalone(conversa, id, texto, referencias, video, gravar, falhar);
+    const operacao = corpo.operationId === undefined ? null : String(corpo.operationId);
+    if (operacao !== null && !OPERACAO.test(operacao)) throw new ChatErro(400, 'operationId inválido (8 a 80 caracteres alfanuméricos, ponto, hífen ou sublinhado).');
+    const hash = hashDaMensagem(conversa.id, texto, referencias);
+    if (operacao) {
+      const antes = this.db.prepare('SELECT * FROM morph_chat_mensagens WHERE conversa_id = ? AND operacao_id = ?').get(conversa.id, operacao) as unknown as LinhaMensagem | undefined;
+      if (antes) {
+        if (antes.hash !== hash) throw new ChatErro(409, 'Este operationId já foi usado com outro conteúdo.', 'OPERACAO_REUSADA');
+        return this.mensagem(antes);
+      }
     }
-    return this.mensagem(this.db.prepare('SELECT * FROM morph_chat_mensagens WHERE id = ?').get(id) as unknown as LinhaMensagem);
+    const id = randomUUID();
+    this.db.prepare('INSERT INTO morph_chat_mensagens (id, conversa_id, texto, modo, estado, referencias, hash, operacao_id, solicitado_por, criada_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(id, conversa.id, texto, this.o.modo(), 'aguardando_aprovacao', JSON.stringify(referencias), hash, operacao, identidade, new Date().toISOString());
+    this.tocar(conversa, texto);
+    return this.mensagem(this.linha(conversa.id, id));
   }
 
-  private async enviarStandalone(conversa: ConversaChat, id: string, texto: string, referencias: ReferenciaChat[], video: string | undefined,
-    gravar: (e: EstadoMensagemChat, x: { item?: number | null; modelo?: MensagemChat['modelo']; detalhe?: string | null; execucaoId?: string | null }) => unknown, falhar: (e: unknown, x: { modelo?: MensagemChat['modelo'] }) => never) {
+  /**
+   * Passo 2: a aprovação despacha. Exige o aprovador autenticado, `confirmado: true` e o hash do rascunho que ele viu.
+   * Reivindicação atômica: com retry ou aprovações simultâneas, só uma despacha; as outras recebem o estado atual (idempotente) ou 409.
+   */
+  async aprovar(conversaId: string, mensagemId: string, corpo: Record<string, unknown>, identidade: string): Promise<MensagemChat> {
+    const conversa = this.conversa(conversaId);
+    const atual = this.linha(conversa.id, mensagemId);
+    if (corpo.confirmado !== true) throw new ChatErro(400, 'A aprovação exige confirmado: true, dado por quem aprova.', 'SEM_CONFIRMACAO');
+    if (corpo.aprovadoPor !== undefined && String(corpo.aprovadoPor).toLowerCase() !== identidade) throw new ChatErro(403, 'O nome informado não é o da identidade autenticada.', 'IDENTIDADE_DIVERGENTE');
+    if (typeof corpo.hash !== 'string' || corpo.hash !== atual.hash) throw new ChatErro(409, 'O hash não confere com o rascunho; releia o que será enviado.', 'HASH_DIVERGENTE');
+    const reivindicou = this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'despachando', aprovado_por = ? WHERE id = ? AND estado IN ('aguardando_aprovacao', 'nao_enviada')").run(identidade, atual.id);
+    if (Number(reivindicou.changes) !== 1) {
+      const agora = this.linha(conversa.id, atual.id);
+      if (agora.estado === 'despachando') throw new ChatErro(409, 'O envio desta mensagem já está em andamento; nada foi reenviado.', 'DESPACHO_EM_ANDAMENTO');
+      if (agora.estado === 'enviada' || agora.estado === 'respondida') return this.mensagem(agora); // retry idempotente: já despachada
+      throw new ChatErro(409, 'Esta mensagem já foi tentada e falhou; ela pode ter chegado ao destino. Crie um novo rascunho depois de conferir o Item/CLI.', 'DESPACHO_JA_TENTADO');
+    }
+    const referencias = JSON.parse(atual.referencias) as ReferenciaChat[];
+    const modo = this.o.modo();
+    const video = referencias.find(r => r.tipo === 'video')?.valor;
+    const bloquear = (status: number, mensagem: string, codigo: string, extra: { modelo?: MensagemChat['modelo'] } = {}): never => {
+      this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'nao_enviada', modo = ?, detalhe = ?, modelo = ? WHERE id = ?").run(modo, mensagem.slice(0, 300), extra.modelo ? JSON.stringify(extra.modelo) : null, atual.id);
+      throw new ChatErro(status, mensagem, codigo);
+    };
+    const falhou = (e: unknown, extra: { item?: number | null; modelo?: MensagemChat['modelo'] } = {}): never => {
+      this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'falhou', modo = ?, item = ?, modelo = ?, detalhe = ? WHERE id = ?")
+        .run(modo, extra.item ?? null, extra.modelo ? JSON.stringify(extra.modelo) : null, (e instanceof Error ? e.message : 'Falha ao enviar.').slice(0, 300), atual.id);
+      throw e;
+    };
+    try {
+      if (modo === 'orca') await this.despacharOrca(atual, referencias, video, bloquear, falhou);
+      else await this.despacharStandalone(conversa, atual, referencias, video, bloquear, falhou);
+    } catch (e) {
+      // Erro que escapou sem passar por bloquear/falhou: a mensagem sai de "despachando" (e não é reenviada sozinha).
+      if (this.linha(conversa.id, atual.id).estado === 'despachando') this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'falhou', detalhe = ? WHERE id = ?").run((e instanceof Error ? e.message : 'Falha').slice(0, 300), atual.id);
+      throw e;
+    }
+    return this.mensagem(this.linha(conversa.id, atual.id));
+  }
+
+  private async despacharOrca(l: LinhaMensagem, referencias: ReferenciaChat[], video: string | undefined, bloquear: (s: number, m: string, c: string) => never, falhou: (e: unknown, x?: { item?: number | null }) => never) {
+    if (!video) return bloquear(409, 'Selecione o vídeo como referência: o pedido vai ao Item do vídeo no TARS.', 'SEM_VIDEO');
+    const item = this.execucao.itemDoVideo(video);
+    if (!item) return bloquear(409, 'Este vídeo ainda não tem um Item TARS vinculado; nada foi enviado.', 'SEM_ITEM');
+    const doItem = referencias.find(r => r.tipo === 'item');
+    if (doItem && doItem.valor !== String(item)) return bloquear(409, `O Item selecionado (${doItem.valor}) não é o Item do vídeo (#${item}); nada foi enviado.`, 'ITEM_DIVERGENTE');
+    let cursor: string | null = null;
+    try { cursor = (await this.execucao.contextualizar(video, Chat.contexto(referencias), l.texto, l.id)).cursor ?? null; } catch (e) { return falhou(e, { item }); }
+    this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'enviada', modo = 'orca', item = ?, cursor = ?, detalhe = NULL WHERE id = ?").run(item, cursor, l.id);
+  }
+
+  private async despacharStandalone(conversa: ConversaChat, l: LinhaMensagem, referencias: ReferenciaChat[], video: string | undefined,
+    bloquear: (s: number, m: string, c: string, x?: { modelo?: MensagemChat['modelo'] }) => never, falhou: (e: unknown, x?: { modelo?: MensagemChat['modelo'] }) => never) {
     const canal = referencias.find(r => r.tipo === 'canal')?.valor ?? 'global';
     const e = referencias.find(r => r.tipo === 'etapa')?.valor;
     const etapa = e && (etapasPreset as readonly string[]).includes(e) ? e : 'engenharia';
     const p = this.conexoes.resolver(canal, etapa); // só o preset configurado; o alternativo nunca é usado aqui
     const modelo: NonNullable<MensagemChat['modelo']> = { ...p.preset, origem: p.nivel, verificado: p.verificado };
-    if (!p.verificado) {
-      gravar('nao_enviada', { modelo, detalhe: `Preset sem verificação (${p.motivoNaoVerificado ?? 'desconhecido'}); nada foi enviado.` }); this.tocar(conversa, texto);
-      throw new ChatErro(409, `O modelo configurado (${p.preset.provedor}/${p.preset.modelo}) não está verificado: ${p.motivoNaoVerificado ?? 'teste a conexão em Conexões'}. Nada foi enviado.`, 'PRESET_NAO_VERIFICADO');
-    }
+    if (!p.verificado) return bloquear(409, `O modelo configurado (${p.preset.provedor}/${p.preset.modelo}) não está verificado: ${p.motivoNaoVerificado ?? 'teste a conexão em Conexões'}. Nada foi enviado.`, 'PRESET_NAO_VERIFICADO', { modelo });
+    if (!(CLIS_AUTORIZAVEIS as readonly string[]).includes(p.preset.provedor)) return bloquear(409, `O provedor do preset (${p.preset.provedor}) não tem CLI direta; nada foi enviado.`, 'PROVEDOR_SEM_CLI', { modelo });
+    if (!this.execucao.honraExecutorAutorizado) return bloquear(503, 'A porta de execução conectada não consegue limitar a CLI ao provedor/modelo autorizado; nada foi enviado.', 'EXECUTOR_NAO_HONRA_PRESET', { modelo });
     await this.sincronizar(conversa.id).catch(() => undefined); // uma resposta já pronta libera a etapa
     const videoId = video && /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(video) ? video : `chat-${conversa.id}`;
     const pedido: PedidoDeEtapa = {
       videoId, etapa: 'chat', titulo: `Chat contextual ${videoId}`,
+      executorAutorizado: { provedor: p.preset.provedor as ExecutorAutorizado['provedor'], modelo: p.preset.modelo, esforco: p.preset.esforco },
       handoff: {
-        ids: referencias.map(r => `${r.tipo}:${r.valor}`), caminhos: [], delta: texto, criterioDePronto: 'Responder em texto à pergunta, usando só as referências listadas.',
+        ids: referencias.map(r => `${r.tipo}:${r.valor}`), caminhos: [], delta: l.texto, criterioDePronto: 'Responder em texto à pergunta, usando só as referências listadas.',
         limites: `Somente leitura; não altere arquivos nem inicie trabalho. Modelo: ${p.preset.provedor}/${p.preset.modelo}, esforço ${p.preset.esforco}.`, destino: `chat:${conversa.id}`,
       },
     };
     let status;
-    try { status = await this.execucao.run(pedido); } catch (err) { return falhar(err, { modelo }); }
+    try { status = await this.execucao.run(pedido); } catch (err) {
+      // Rejeição antes de lançar a CLI (provedor/flags/divergência de MORPH_STANDALONE_CLI): nada foi executado e nenhum sucesso é registrado.
+      if (err instanceof ExecucaoErro && [409, 422, 503].includes(err.status)) return bloquear(err.status, err.message, 'EXECUTOR_REJEITADO', { modelo });
+      return falhou(err, { modelo });
+    }
     const ocupada = this.db.prepare('SELECT id FROM morph_chat_mensagens WHERE execucao_id = ?').get(status.ref.id);
-    if (ocupada) throw new ChatErro(409, 'Ainda há uma resposta em andamento para este vídeo/conversa; aguarde antes de enviar outra mensagem.', 'RESPOSTA_EM_ANDAMENTO');
+    if (ocupada) return bloquear(409, 'Ainda há uma resposta em andamento para este vídeo/conversa; aguarde antes de enviar outra mensagem.', 'RESPOSTA_EM_ANDAMENTO', { modelo });
     this.conexoes.registrarEfetivo(status.ref.id, canal, etapa);
-    gravar('enviada', { modelo, execucaoId: status.ref.id }); this.tocar(conversa, texto);
+    this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'enviada', modo = 'standalone', modelo = ?, execucao_id = ?, detalhe = NULL WHERE id = ?").run(JSON.stringify(modelo), status.ref.id, l.id);
   }
 
   /** Lê de volta as respostas das mensagens ainda sem resposta (só leitura no TARS ou na execução da CLI). Idempotente. */

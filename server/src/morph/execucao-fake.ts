@@ -36,7 +36,11 @@ export class ExecucaoFalsa implements PortaExecucao {
   /** Comentários que o TARS "escreveu" no Item (simulados): o teste os preenche e a leitura só devolve os que citam a correlação. */
   comentarios: { id: string; texto: string }[] = [];
   correlacoes: string[] = [];
+  /** Segura o despacho contextual (simula um envio lento) para testar aprovações concorrentes. */
+  aoContextualizar: (() => Promise<void>) | null = null;
   async contextualizar(item: number, contexto: string, pergunta: string, correlacao?: string) {
+    this.vivo();
+    await this.aoContextualizar?.();
     this.vivo();
     this.chamadas.push(`contextualizar:${item}`);
     this.contextos.push({ item, contexto, pergunta });

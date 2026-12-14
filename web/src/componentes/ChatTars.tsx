@@ -24,9 +24,13 @@ async function json<T>(res: Response): Promise<T> {
 }
 const enviarJson = (url: string, corpo: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel': '1' }, body: JSON.stringify(corpo) });
 
+const novoId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
 const rotuloTipo: Record<ReferenciaChat['tipo'], string> = { canal: 'Canal', video: 'Vídeo', item: 'Item', etapa: 'Etapa', revisao: 'Revisão', bloco: 'Bloco', cena: 'Cena', clipe: 'Clipe', timecode: 'Timecode', estilo: 'Estilo' };
 
 function rotuloEstado(m: MensagemChat): string {
+  if (m.estado === 'aguardando_aprovacao') return 'Rascunho: nada foi enviado. Confira as referências e aprove o envio.';
+  if (m.estado === 'despachando') return 'Enviando...';
   if (m.estado === 'respondida') return m.modo === 'orca' ? `Respondido pelo TARS${m.item ? ` (Item #${m.item})` : ''}` : 'Respondido pela CLI direta';
   if (m.estado === 'enviada') return m.modo === 'orca' ? `Enviado ao TARS${m.item ? ` (Item #${m.item})` : ''}, aguardando resposta` : 'Enviado à CLI direta, aguardando resposta';
   if (m.estado === 'falhou') return `Falhou: ${m.detalhe ?? 'sem detalhe'}`;
@@ -45,6 +49,7 @@ export function ChatTars() {
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const emVoo = useRef(false); // trava síncrona: dois cliques no mesmo instante não geram dois pedidos
   const botao = useRef<HTMLButtonElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
 
@@ -106,19 +111,34 @@ export function ChatTars() {
     } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível criar a conversa.'); }
   };
 
+  const aprovar = async (m: MensagemChat) => {
+    if (ocupado || emVoo.current) return;
+    emVoo.current = true;
+    setOcupado(true); setErro('');
+    try {
+      // Passo 2: a aprovação é do aprovador autenticado no servidor, sobre o hash do rascunho exibido; o botão apenas a solicita.
+      const res = await enviarJson(`${rotasChat.conversas}/${m.conversaId}/mensagens/${m.id}/aprovacao`, { hash: m.hash, confirmado: true });
+      const corpo = await res.json().catch(() => ({})) as { erro?: string };
+      await abrirConversa(m.conversaId);
+      if (!res.ok) setErro(corpo.erro ?? 'Não foi possível enviar.');
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível enviar.'); } finally { emVoo.current = false; setOcupado(false); }
+  };
+
   const enviar = async () => {
-    if (!texto.trim() || ocupado) return;
+    if (!texto.trim() || ocupado || emVoo.current) return;
+    emVoo.current = true;
     setOcupado(true); setErro('');
     try {
       let atual = conversa;
       if (!atual) { const c = await json<ConversaChat>(await enviarJson(rotasChat.conversas, {})); await abrirConversa(c.id); atual = { ...c, mensagensLista: [], referenciasAtuais: [] }; }
       // Só o que está marcado vai no corpo: as demais referências disponíveis nunca são enviadas.
-      const res = await enviarJson(`${rotasChat.conversas}/${atual.id}/mensagens`, { texto: texto.trim(), referencias: [...marcadas.values()], confirmado: true });
+      // Passo 1: só grava o RASCUNHO (nada é enviado). O envio exige a aprovação do passo 2, validada no servidor.
+      const res = await enviarJson(`${rotasChat.conversas}/${atual.id}/mensagens`, { texto: texto.trim(), referencias: [...marcadas.values()], operationId: novoId() });
       const corpo = await res.json().catch(() => ({})) as { erro?: string };
       await abrirConversa(atual.id);
       const l = await json<{ conversas: ConversaChat[] }>(await fetch(rotasChat.conversas, { cache: 'no-store' })); setConversas(l.conversas);
       if (!res.ok) setErro(corpo.erro ?? 'Não foi possível enviar.'); else setTexto('');
-    } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível enviar.'); } finally { setOcupado(false); }
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível enviar.'); } finally { emVoo.current = false; setOcupado(false); }
   };
 
   const oferecidas = [...disponiveis];
@@ -150,6 +170,9 @@ export function ChatTars() {
                 <p>{m.texto}</p>
                 {m.referencias.length > 0 && <p className="chat-tars__refs">{m.referencias.map(r => `${rotuloTipo[r.tipo]}: ${r.rotulo ?? r.valor}`).join(' · ')}</p>}
                 <small>{rotuloEstado(m)}</small>
+                {(m.estado === 'aguardando_aprovacao' || m.estado === 'nao_enviada') && (
+                  <button type="button" className="chat-tars__aprovar" disabled={ocupado} onClick={() => void aprovar(m)}>{m.estado === 'nao_enviada' ? 'Aprovar de novo' : 'Aprovar e enviar'}</button>
+                )}
                 {m.respostas.map(r => (
                   <blockquote key={r.id} className="chat-tars__resposta" data-origem={r.origem}>
                     <strong>{r.origem === 'tars' ? 'TARS' : 'CLI direta'}</strong>
@@ -173,7 +196,7 @@ export function ChatTars() {
           {erro && <p role="alert" className="chat-tars__erro">{erro}</p>}
           <form className="chat-tars__form" onSubmit={e => { e.preventDefault(); void enviar(); }}>
             <label>Mensagem<textarea ref={campo} value={texto} maxLength={1000} onChange={e => setTexto(e.target.value)} placeholder="Pergunte ou peça uma mudança ao TARS" /></label>
-            <button type="submit" disabled={!texto.trim() || ocupado}><Send size={14} aria-hidden /> Enviar ao TARS</button>
+            <button type="submit" disabled={!texto.trim() || ocupado}><Send size={14} aria-hidden /> Preparar envio</button>
           </form>
         </aside>
       )}

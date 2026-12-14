@@ -19,7 +19,14 @@ export interface Handoff {
   destino: string;
 }
 
+/**
+ * Executor autorizado por Conexões (preset verificado): a CLI direta SÓ roda este provedor/modelo/esforço. Se a CLI não puder honrá-lo,
+ * a execução é rejeitada antes de lançar qualquer processo; nunca há troca por outra CLI. Preenchido só por código interno (nunca vem do HTTP).
+ */
+export interface ExecutorAutorizado { provedor: 'codex' | 'claude' | 'antigravity'; modelo: string; esforco: string }
+
 export interface PedidoDeEtapa {
+  executorAutorizado?: ExecutorAutorizado;
   /** ID único do vídeo (um vídeo, um ID, um manifesto). */
   videoId: string;
   etapa: string;
@@ -53,6 +60,8 @@ export interface CliInfo {
   executavel: string | null;
   versao: string | null;
   flagsPresentes: string[];
+  /** Flags de modelo/esforço presentes no --help; sem elas a CLI não pode honrar um preset. */
+  flagsModeloPresentes?: string[];
   prontaParaExecutar: boolean;
   /** Comando que a pessoa roda para entrar; o MORPH nunca o executa. */
   loginOficial: string;
@@ -91,6 +100,8 @@ export interface PortaExecucao {
   cancel(ref: ReferenciaExecucao, item: number | null, motivo: string): Promise<void>;
   /** Reencaminha a etapa em andamento para o agente central com outro modelo e esforço (troca autorizada por limite de uso). Opcional. */
   retomar?(ref: ReferenciaExecucao, item: number | null, instrucao: RetomadaComModelo): Promise<void>;
+  /** `true` quando `run` honra `PedidoDeEtapa.executorAutorizado` (provedor, modelo e esforço) ou rejeita sem executar. */
+  readonly honraExecutorAutorizado?: boolean;
   /** Execuções abertas de uma etapa podem ser substituídas? Só quando o dono perdeu o lease (Standalone/contingência). */
   assumivel?(videoId: string, etapa: string): boolean;
 }

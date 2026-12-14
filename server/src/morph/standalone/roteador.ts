@@ -30,6 +30,7 @@ const TERMINAL = ['concluida', 'cancelada', 'falhou'];
  * contingência (CLI direta) quando o Orca some, só nas etapas pré-autorizadas. Cada troca fica no log; a volta do Orca reconcilia.
  */
 export class PortaRoteadora implements PortaExecucao {
+  readonly honraExecutorAutorizado = true;
   get modo(): ModoGlobal { return this.o.modo; }
   get leases(): Leases { return this.o.leases; }
   get temOrca(): boolean { return this.o.orca !== null; }
@@ -77,6 +78,7 @@ export class PortaRoteadora implements PortaExecucao {
 
   async run(pedido: PedidoDeEtapa, ref: ReferenciaExecucao): Promise<{ item: number | null; mensagem: string | null }> {
     const modo = this.o.modo.atual();
+    if (pedido.executorAutorizado && modo !== 'standalone') throw new ErroRoteador(409, 'Um executor autorizado por preset só roda no modo Standalone; o modo Orca não o honra. Nada foi executado.');
     if (modo === 'standalone') return this.rodarStandalone(pedido, ref, { autorizada: true, motivo: 'modo standalone' });
     if (!this.o.orca) throw new ErroRoteador(503, 'O modo Orca está ativo, mas o Orca não está configurado.');
     let lease;
@@ -90,13 +92,13 @@ export class PortaRoteadora implements PortaExecucao {
       this.o.leases.liberar(ref.videoId, ref.etapa, 'orca', lease.token);
       if (!(e instanceof OrcaIndisponivel)) throw e;
       if (!this.o.etapasDeContingencia.has(ref.etapa)) throw new OrcaIndisponivel(`${e.message} A etapa "${ref.etapa}" não está pré-autorizada para contingência por CLI direta.`);
-      try { await this.o.standalone.escolher(); } catch { throw e; } // sem CLI pronta, o erro é o do Orca
+      try { await this.o.standalone.escolher(pedido.executorAutorizado); } catch { throw e; } // sem CLI pronta, o erro é o do Orca
       return this.rodarStandalone(pedido, ref, { autorizada: true, motivo: `contingência: Orca indisponível (${e.message.slice(0, 80)})` });
     }
   }
 
   private async rodarStandalone(pedido: PedidoDeEtapa, ref: ReferenciaExecucao, troca: { autorizada: boolean; motivo: string }) {
-    const executor = await this.o.standalone.escolher();
+    const executor = await this.o.standalone.escolher(pedido.executorAutorizado);
     let lease;
     try { lease = this.o.leases.adquirir(ref.videoId, ref.etapa, executor, troca); }
     catch (e) { if (e instanceof LeaseNegado) throw new ErroRoteador(409, e.message); throw e; }

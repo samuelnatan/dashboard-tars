@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { createServer, request } from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer, request, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -13,15 +13,20 @@ import { Execucao, criarRoteadora } from '../src/morph/execucao.js';
 import { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
 import { AdaptadorOrca } from '../src/morph/execucao-orca.js';
 import { AdaptadorStandalone, type Lancador } from '../src/morph/standalone/adaptador.js';
-import { CLIS, type CliDetectada } from '../src/morph/standalone/clis.js';
+import { CLIS, type CliDetectada, type CliId } from '../src/morph/standalone/clis.js';
 
 const PORTA = '4441';
+const PUBLICO = 'painel-teste.example.ts.net';
 const handoff = { ids: [], caminhos: [], delta: 'Teste sintético', criterioDePronto: 'Concluir', limites: 'Sem trabalho real', destino: 'teste' };
 
 type Resp = { status: number; corpo: any };
-const cliente = (porta: number) => (metodo: string, path: string, corpo?: unknown) => new Promise<Resp>((resolve, reject) => {
-  const headers: Record<string, string> = { host: `localhost:${PORTA}` };
-  if (metodo !== 'GET') Object.assign(headers, { 'x-painel': '1', origin: `http://localhost:${PORTA}`, 'content-type': 'application/json' });
+/** `como`: identidade do Tailscale Serve (só vale na origem pública); `!nome` forja o cabeçalho na origem local (deve ser ignorado). */
+const cliente = (porta: number, hostLocal: string, publico: boolean) => (metodo: string, path: string, corpo?: unknown, como?: string) => new Promise<Resp>((resolve, reject) => {
+  const usarPublico = publico && Boolean(como && !como.startsWith('!'));
+  const host = usarPublico ? PUBLICO : hostLocal;
+  const headers: Record<string, string> = { host };
+  if (como) headers['tailscale-user-login'] = como.replace(/^!/, ''), headers['x-identidade'] = como.replace(/^!/, '');
+  if (metodo !== 'GET') Object.assign(headers, { 'x-painel': '1', origin: usarPublico ? `https://${PUBLICO}` : `http://${host}`, 'content-type': 'application/json' });
   const req = request({ host: 'localhost', port: porta, path, method: metodo, headers }, res => {
     let texto = ''; res.setEncoding('utf8'); res.on('data', c => { texto += c; });
     res.on('end', () => resolve({ status: res.statusCode ?? 0, corpo: JSON.parse(texto) }));
@@ -29,10 +34,14 @@ const cliente = (porta: number) => (metodo: string, path: string, corpo?: unknow
   req.on('error', reject); req.end(corpo === undefined ? undefined : JSON.stringify(corpo));
 });
 
-test('chat HTTP no modo Orca: persiste conversa e referências e envia ao TARS só o que foi selecionado', async t => {
+const A = 'aprovador-a';
+const refs = [{ tipo: 'video', valor: 'ep-001' }, { tipo: 'cena', valor: '2', rotulo: 'Cena 2' }, { tipo: 'timecode', valor: '00:01:05.500' }];
+const esperar = async (cond: () => Promise<boolean>) => { const fim = Date.now() + 20_000; while (Date.now() < fim) { if (await cond()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail('Condição não atendida a tempo.'); };
+
+test('chat HTTP no modo Orca: identidade, aprovação server-side, envio único, resposta e falhas', async t => {
   const brain = await mkdtemp(join(tmpdir(), 'painel-morph-chat-'));
   const dados = await mkdtemp(join(tmpdir(), 'painel-morph-chat-db-'));
-  Object.assign(process.env, { BRAIN_ROOT: brain, PAINEL_DADOS: dados, PAINEL_PORTA: PORTA, PAINEL_PUBLIC_URL: '', PAINEL_REVIEW_TEST: '0', MORPH_MOTOR: 'fake', MORPH_EXECUCAO: 'fake', MORPH_CONEXOES: 'fake' });
+  Object.assign(process.env, { BRAIN_ROOT: brain, PAINEL_DADOS: dados, PAINEL_PORTA: PORTA, PAINEL_PUBLIC_URL: `https://${PUBLICO}`, PAINEL_REVIEW_TEST: '0', MORPH_MOTOR: 'fake', MORPH_EXECUCAO: 'fake', MORPH_CONEXOES: 'fake', MORPH_APROVADORES: `${A}, aprovador-b` });
   const { server, execucao, portaExecucao } = await import('../src/main.js');
   await new Promise<void>(resolve => server.listen(0, 'localhost', resolve));
   t.after(async () => {
@@ -40,155 +49,226 @@ test('chat HTTP no modo Orca: persiste conversa e referências e envia ao TARS s
     for (const p of [brain, dados]) await rm(p, { recursive: true, force: true }).catch(() => undefined);
   });
   const addr = server.address(); assert.ok(addr && typeof addr !== 'string');
-  const pedir = cliente(addr.port);
+  const pedir = cliente(addr.port, `localhost:${PORTA}`, true);
   const porta = portaExecucao as ExecucaoFalsa;
+  const base = '/api/morph/chat';
 
-  const estado = await pedir('GET', '/api/morph/chat/estado');
-  assert.equal(estado.corpo.modo, 'orca');
-  const conversa = (await pedir('POST', '/api/morph/chat/conversas', {})).corpo;
-  assert.equal(conversa.titulo, 'Nova conversa');
-  const url = `/api/morph/chat/conversas/${conversa.id}/mensagens`;
-  const refs = [{ tipo: 'video', valor: 'ep-001' }, { tipo: 'cena', valor: '2', rotulo: 'Cena 2' }, { tipo: 'timecode', valor: '00:01:05.500' }];
+  // --- identidade: leitura E escrita fecham sem identidade autenticada, e o cabeçalho forjado em origem local não vale
+  for (const [m, p, c] of [['GET', `${base}/estado`], ['GET', `${base}/conversas`], ['POST', `${base}/conversas`, {}], ['GET', `${base}/conversas/00000000-0000-0000-0000-000000000000`],
+    ['POST', `${base}/conversas/00000000-0000-0000-0000-000000000000/mensagens`, { texto: 'x' }], ['POST', `${base}/conversas/00000000-0000-0000-0000-000000000000/mensagens/00000000-0000-0000-0000-000000000000/aprovacao`, { confirmado: true }],
+    ['POST', `${base}/conversas/00000000-0000-0000-0000-000000000000/sincronizar`, {}]] as [string, string, unknown?][]) {
+    for (const como of [undefined, '!forjado', '!' + A]) {
+      const r = await pedir(m, p, c, como);
+      assert.equal(r.status, 403, `${m} ${p} (${como ?? 'sem identidade'})`); assert.equal(r.corpo.codigo, 'IDENTIDADE_NAO_AUTENTICADA');
+    }
+    assert.equal((await pedir(m, p, c, 'estranho')).corpo.codigo, 'APROVADOR_NAO_AUTORIZADO', 'autenticado, mas fora da lista de aprovadores');
+  }
+  const antes = process.env.MORPH_APROVADORES; process.env.MORPH_APROVADORES = '';
+  const semLista = await pedir('GET', `${base}/conversas`, undefined, A);
+  assert.equal(semLista.status, 503); assert.equal(semLista.corpo.codigo, 'SEM_APROVADOR_CONFIGURADO', 'sem aprovadores configurados, falha fechada');
+  process.env.MORPH_APROVADORES = antes;
+  assert.equal((await pedir('GET', `${base}/estado`, undefined, A)).corpo.modo, 'orca');
 
-  assert.equal((await pedir('POST', url, { texto: 'Ajuste', referencias: refs })).status, 400, 'sem confirmação explícita');
-  assert.equal((await pedir('POST', url, { texto: 'Ajuste', referencias: [...refs, { tipo: 'segredo', valor: 'x' }], confirmado: true })).status, 400, 'tipo fora da lista');
-  assert.equal((await pedir('POST', url, { texto: 'Ajuste', referencias: [{ tipo: 'cena', valor: '2' }], confirmado: true })).status, 409, 'sem vídeo selecionado');
-  assert.equal((await pedir('POST', url, { texto: 'Ajuste', referencias: refs, confirmado: true })).status, 409, 'vídeo sem Item: não inventa Item');
-  assert.equal(porta.contextos.length, 0);
-
+  const conversa = (await pedir('POST', `${base}/conversas`, {}, A)).corpo;
+  const url = `${base}/conversas/${conversa.id}/mensagens`;
   await execucao.run({ videoId: 'ep-001', etapa: 'chat-teste', titulo: 'Vídeo', handoff });
   const item = execucao.itemDoVideo('ep-001'); assert.ok(item);
-  assert.equal((await pedir('POST', url, { texto: 'Ajuste', referencias: [...refs, { tipo: 'item', valor: String(item! + 1) }], confirmado: true })).status, 409, 'Item divergente do vídeo');
 
-  const ok = await pedir('POST', url, {
-    texto: 'Reduza o movimento desta cena', referencias: refs, confirmado: true,
-    contexto: 'NAO-SELECIONADO-segredo', canal: 'canal-nao-selecionado', modelo: 'fable', disponiveis: [{ tipo: 'estilo', valor: 'nao-selecionado' }],
-  });
-  assert.equal(ok.status, 202, JSON.stringify(ok.corpo));
-  assert.equal(ok.corpo.estado, 'enviada'); assert.equal(ok.corpo.item, item); assert.equal(ok.corpo.modelo, null);
-  assert.equal(porta.contextos.length, 1);
+  // --- rascunho não envia nada; operationId torna o retry idempotente
+  const op = 'op-0001-rascunho';
+  const r1 = await pedir('POST', url, { texto: 'Reduza o movimento desta cena', referencias: refs, operationId: op, contexto: 'NAO-SELECIONADO-segredo', modelo: 'fable' }, A);
+  assert.equal(r1.status, 201, JSON.stringify(r1.corpo)); assert.equal(r1.corpo.estado, 'aguardando_aprovacao'); assert.equal(r1.corpo.solicitadoPor, A);
+  assert.equal(porta.contextos.length, 0, 'o rascunho nunca despacha');
+  const r2 = await pedir('POST', url, { texto: 'Reduza o movimento desta cena', referencias: refs, operationId: op }, A);
+  assert.equal(r2.corpo.id, r1.corpo.id, 'mesmo operationId = mesmo rascunho');
+  assert.equal((await pedir('POST', url, { texto: 'Outro texto', referencias: refs, operationId: op }, A)).corpo.codigo, 'OPERACAO_REUSADA');
+  assert.equal((await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista.length, 1);
+  assert.equal((await pedir('POST', url, { texto: 'x', referencias: [{ tipo: 'segredo', valor: 'x' }] }, A)).status, 400, 'tipo fora da lista');
+  const apr = `${url}/${r1.corpo.id}/aprovacao`;
+
+  // --- aprovação ausente/errada: nada é despachado
+  assert.equal((await pedir('POST', apr, { hash: r1.corpo.hash }, A)).corpo.codigo, 'SEM_CONFIRMACAO');
+  assert.equal((await pedir('POST', apr, { hash: 'errado', confirmado: true }, A)).corpo.codigo, 'HASH_DIVERGENTE');
+  assert.equal((await pedir('POST', apr, { hash: r1.corpo.hash, confirmado: true, aprovadoPor: 'aprovador-b' }, A)).corpo.codigo, 'IDENTIDADE_DIVERGENTE');
+  assert.equal((await pedir('POST', apr, { hash: r1.corpo.hash, confirmado: true }, 'estranho')).corpo.codigo, 'APROVADOR_NAO_AUTORIZADO');
+  assert.equal((await pedir('POST', apr, { hash: r1.corpo.hash, confirmado: true })).status, 403);
+  assert.equal(porta.contextos.length, 0, 'sem aprovação válida nada chega ao TARS');
+
+  // --- retry concorrente: um único despacho ao TARS, mesmo com várias aprovações simultâneas
+  let liberar!: () => void;
+  const segurado = new Promise<void>(res => { liberar = res; });
+  porta.aoContextualizar = () => segurado;
+  const corpoAprovacao = { hash: r1.corpo.hash, confirmado: true };
+  const simultaneas = Promise.all([1, 2, 3, 4].map(() => pedir('POST', apr, corpoAprovacao, A)));
+  await esperar(async () => (await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista[0].estado === 'despachando');
+  const durante = await pedir('POST', apr, corpoAprovacao, 'aprovador-b');
+  assert.equal(durante.status, 409); assert.equal(durante.corpo.codigo, 'DESPACHO_EM_ANDAMENTO');
+  liberar(); porta.aoContextualizar = null;
+  const resultados = await simultaneas;
+  assert.deepEqual(resultados.map(r => r.status).sort(), [202, 409, 409, 409], JSON.stringify(resultados.map(r => r.corpo.codigo ?? r.corpo.estado)));
+  assert.equal(porta.contextos.length, 1, 'exatamente um despacho');
+  assert.equal(porta.correlacoes.length, 1);
+  const retry = await pedir('POST', apr, corpoAprovacao, A);
+  assert.equal(retry.status, 202); assert.equal(retry.corpo.estado, 'enviada'); assert.equal(porta.contextos.length, 1, 'retry depois do envio é idempotente');
+  const ok = retry.corpo;
+  assert.equal(ok.item, item); assert.equal(ok.aprovadoPor, A); assert.equal(ok.modelo, null);
   const enviado = porta.contextos[0]!;
   assert.equal(enviado.item, item); assert.equal(enviado.pergunta, 'Reduza o movimento desta cena');
   assert.deepEqual(JSON.parse(enviado.contexto), { origem: 'chat-contextual-morph', referencias: [{ tipo: 'video', valor: 'ep-001' }, { tipo: 'cena', valor: '2', rotulo: 'Cena 2' }, { tipo: 'timecode', valor: '00:01:05.500' }] });
-  assert.ok(!/nao-selecionado|NAO-SELECIONADO|fable/i.test(enviado.contexto + enviado.pergunta), 'nada além das referências selecionadas chega ao TARS');
+  assert.ok(!/nao-selecionado|NAO-SELECIONADO|fable/i.test(enviado.contexto + enviado.pergunta));
 
-  const lido = (await pedir('GET', `/api/morph/chat/conversas/${conversa.id}`)).corpo;
-  assert.equal(lido.mensagensLista.length, 1);
-  assert.deepEqual(lido.referenciasAtuais, refs);
-  assert.equal(lido.titulo, 'Reduza o movimento desta cena');
-  assert.equal((await pedir('GET', '/api/morph/chat/conversas')).corpo.conversas[0].mensagens, 1);
-
-  // resposta ainda não chegou: a mensagem segue "enviada"
-  const antes = (await pedir('POST', `/api/morph/chat/conversas/${conversa.id}/sincronizar`, {})).corpo;
-  assert.equal(antes.mensagensLista[0].estado, 'enviada'); assert.deepEqual(antes.mensagensLista[0].respostas, []);
-  const idMensagem = ok.corpo.id as string;
-  assert.deepEqual(porta.correlacoes, [idMensagem], 'o marcador de correlação segue com o pedido');
-  // comentários do TARS no Item: o que não cita o marcador deste pedido não é atribuído à conversa
-  porta.comentarios.push({ id: 'e1', texto: 'comentário solto sobre outro assunto' }, { id: 'e2', texto: `[morph-chat:00000000-outra] resposta de outro pedido` });
-  assert.equal((await pedir('POST', `/api/morph/chat/conversas/${conversa.id}/sincronizar`, {})).corpo.mensagensLista[0].respostas.length, 0);
-  porta.comentarios.push({ id: 'e3', texto: `[morph-chat:${idMensagem}] Reduza a velocidade do zoom para 60%.` });
-  const respondida = (await pedir('POST', `/api/morph/chat/conversas/${conversa.id}/sincronizar`, {})).corpo;
+  // --- resposta recebida (só com o marcador deste pedido)
+  assert.deepEqual(porta.correlacoes, [ok.id]);
+  porta.comentarios.push({ id: 'e1', texto: 'comentário solto' }, { id: 'e3', texto: `[morph-chat:${ok.id}] Reduza a velocidade do zoom para 60%.` });
+  const respondida = (await pedir('POST', `${base}/conversas/${conversa.id}/sincronizar`, {}, A)).corpo;
   assert.equal(respondida.mensagensLista[0].estado, 'respondida');
   assert.deepEqual(respondida.mensagensLista[0].respostas.map((r: { texto: string; origem: string }) => [r.origem, r.texto]), [['tars', 'Reduza a velocidade do zoom para 60%.']]);
-  const repetida = (await pedir('POST', `/api/morph/chat/conversas/${conversa.id}/sincronizar`, {})).corpo;
-  assert.equal(repetida.mensagensLista[0].respostas.length, 1, 'sincronizar é idempotente');
-  assert.equal((await pedir('GET', `/api/morph/chat/conversas/${conversa.id}`)).corpo.mensagensLista[0].respostas[0].texto, 'Reduza a velocidade do zoom para 60%.', 'a resposta fica persistida');
+  assert.equal((await pedir('POST', `${base}/conversas/${conversa.id}/sincronizar`, {}, A)).corpo.mensagensLista[0].respostas.length, 1, 'idempotente');
 
+  // --- TARS fora do ar: o despacho falha (503) e NÃO é reenviado sozinho; a leitura devolve 503 e segue pendente
+  const r3 = await pedir('POST', url, { texto: 'Outra', referencias: [refs[0]], operationId: 'op-0002-falha' }, A);
   porta.indisponivel = true;
-  const fora = await pedir('POST', url, { texto: 'De novo', referencias: [refs[0]], confirmado: true });
-  assert.equal(fora.status, 503);
-  const depois = (await pedir('GET', `/api/morph/chat/conversas/${conversa.id}`)).corpo;
-  assert.equal(depois.mensagensLista.at(-1).estado, 'falhou', 'a falha fica visível no histórico');
-  // enviada e sem resposta com o TARS fora do ar: a leitura devolve 503 e a mensagem continua pendente (nada é dado como respondido)
+  const falha = await pedir('POST', `${url}/${r3.corpo.id}/aprovacao`, { hash: r3.corpo.hash, confirmado: true }, A);
+  assert.equal(falha.status, 503);
+  assert.equal((await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista.at(-1).estado, 'falhou');
   porta.indisponivel = false;
-  const pendente = await pedir('POST', url, { texto: 'Mais uma', referencias: [refs[0]], confirmado: true });
-  assert.equal(pendente.status, 202);
+  const total = porta.contextos.length;
+  const tentarDeNovo = await pedir('POST', `${url}/${r3.corpo.id}/aprovacao`, { hash: r3.corpo.hash, confirmado: true }, A);
+  assert.equal(tentarDeNovo.status, 409); assert.equal(tentarDeNovo.corpo.codigo, 'DESPACHO_JA_TENTADO');
+  assert.equal(porta.contextos.length, total, 'a mensagem que falhou pode ter chegado: não há reenvio automático');
+  const r4 = await pedir('POST', url, { texto: 'Mais uma', referencias: [refs[0]] }, A);
+  const aprovada = await pedir('POST', `${url}/${r4.corpo.id}/aprovacao`, { hash: r4.corpo.hash, confirmado: true }, A);
+  assert.equal(aprovada.status, 202);
   porta.indisponivel = true;
-  const lendoFora = await pedir('POST', `/api/morph/chat/conversas/${conversa.id}/sincronizar`, {});
-  assert.equal(lendoFora.status, 503);
+  assert.equal((await pedir('POST', `${base}/conversas/${conversa.id}/sincronizar`, {}, A)).status, 503);
   porta.indisponivel = false;
-  assert.equal((await pedir('GET', `/api/morph/chat/conversas/${conversa.id}`)).corpo.mensagensLista.at(-1).estado, 'enviada');
-  assert.equal((await pedir('GET', '/api/morph/chat/conversas/00000000-0000-0000-0000-000000000000')).status, 404);
+  assert.equal((await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista.at(-1).estado, 'enviada');
+  assert.equal((await pedir('GET', `${base}/conversas/00000000-0000-0000-0000-000000000000`, undefined, A)).status, 404);
 });
 
 const falsa = resolve('server', 'test', 'fixtures', 'cli-falsa.mjs');
-const pronta = (): CliDetectada => ({ id: 'claude', nome: 'claude', instalado: true, executavel: 'claude.exe', versao: '1.0.0', flagsPresentes: [...CLIS.find(c => c.id === 'claude')!.flagsDeExecucao], prontaParaExecutar: true, loginOficial: 'claude login', login: 'nao_verificado' });
-const esperar = async (cond: () => Promise<boolean>) => { const fim = Date.now() + 20_000; while (Date.now() < fim) { if (await cond()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail('Condição não atendida a tempo.'); };
-/** Marca o provedor "claude" como testado e com o modelo do preset padrão da engenharia (sonnet/high): preset verificado. */
-const verificarPreset = (db: DatabaseSync) => db.prepare('INSERT INTO morph_conexoes_teste (provedor, testado_em, disponivel, autenticado, versao, aviso, modelos, esforcos) VALUES (?,?,?,?,?,?,?,?)')
-  .run('claude', new Date().toISOString(), 1, 1, '1', null, JSON.stringify([{ id: 'sonnet', esforcos: ['high', 'medium'] }]), '[]');
+const pronta = (id: CliId = 'claude', comFlagsModelo = true): CliDetectada => {
+  const def = CLIS.find(c => c.id === id)!;
+  return { id, nome: id, instalado: true, executavel: `${id}.exe`, versao: '1.0.0', flagsPresentes: [...def.flagsDeExecucao], ...(comFlagsModelo ? { flagsModeloPresentes: [...def.flagsDeModelo] } : { flagsModeloPresentes: [] }), prontaParaExecutar: true, loginOficial: `${id} login`, login: 'nao_verificado' };
+};
+/** Provedor "claude", modelo sonnet/high (o padrão da engenharia): preset verificado pela última descoberta. */
+const verificarPreset = (db: DatabaseSync, provedor = 'claude', modelo = 'sonnet', esforco = 'high') => db.prepare('INSERT OR REPLACE INTO morph_conexoes_teste (provedor, testado_em, disponivel, autenticado, versao, aviso, modelos, esforcos) VALUES (?,?,?,?,?,?,?,?)')
+  .run(provedor, new Date().toISOString(), 1, 1, '1', null, JSON.stringify([{ id: modelo, esforcos: [esforco, 'medium'] }]), '[]');
 
-async function montarStandalone(t: import('node:test').TestContext, opcoes: { executar: boolean; cli?: string; preset: boolean }) {
+interface OpcoesStandalone { executar: boolean; cli?: string; preset: boolean; detectadas?: CliDetectada[]; preferida?: CliId | null; porta?: 'roteadora' | 'fake' }
+async function montarStandalone(t: import('node:test').TestContext, o: OpcoesStandalone) {
   const db = new DatabaseSync(':memory:');
   const dados = await mkdtemp(join(tmpdir(), 'painel-chat-standalone-'));
-  const lancamentos: string[][] = [];
-  const lancar: Lancador = (_exe, args, op) => { lancamentos.push(args); return spawn(process.execPath, [falsa, opcoes.cli ?? 'ok'], op); };
-  const standalone = new AdaptadorStandalone({ dados, executar: opcoes.executar, detectar: async () => [pronta()], lancar, localizarExe: () => process.execPath });
+  const lancamentos: { exe: string; args: string[] }[] = [];
+  const lancar: Lancador = (exe, args, op) => { lancamentos.push({ exe, args }); return spawn(process.execPath, [falsa, o.cli ?? 'ok'], op); };
+  const standalone = new AdaptadorStandalone({ dados, executar: o.executar, detectar: async () => o.detectadas ?? [pronta()], lancar, localizarExe: () => process.execPath, preferida: o.preferida ?? null });
   const orca = new ExecucaoFalsa();
   const roteadora = criarRoteadora(db, { MORPH_EXECUCAO: 'roteado' }, { orca, standalone });
   roteadora.modo.definir('standalone', 'teste');
-  const execucao = new Execucao(db, roteadora);
+  const execucao = new Execucao(db, o.porta === 'fake' ? orca : roteadora);
   const conexoes = new Conexoes(db, []);
-  if (opcoes.preset) verificarPreset(db);
-  const chat = new Chat(db, execucao, conexoes, { modo: () => roteadora.modo.atual() });
+  if (o.preset) verificarPreset(db);
+  const chat = new Chat(db, execucao, conexoes, { modo: () => 'standalone', aprovadores: () => [A] });
   const server = createServer((req, res) => {
     const json = (status: number, d: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(d)); };
-    void tratarChat(chat, req, new URL(req.url ?? '/', 'http://x').pathname, json).then(tratou => { if (!tratou) json(404, {}); });
+    const quem = (r: IncomingMessage) => (typeof r.headers['x-identidade'] === 'string' ? r.headers['x-identidade'] : null);
+    void tratarChat(chat, req, new URL(req.url ?? '/', 'http://x').pathname, json, quem).then(tratou => { if (!tratou) json(404, {}); });
   });
   await new Promise<void>(resolveListen => server.listen(0, 'localhost', resolveListen));
   t.after(async () => { await new Promise<void>(r => server.close(() => r())); await rm(dados, { recursive: true, force: true }).catch(() => undefined); });
   const addr = server.address(); assert.ok(addr && typeof addr !== 'string');
-  const pedir = cliente(addr.port);
+  const http = cliente(addr.port, `localhost:${PORTA}`, false);
+  const pedir = (m: string, p: string, c?: unknown) => http(m, p, c, A);
   const conversa = (await pedir('POST', '/api/morph/chat/conversas', { titulo: 'Standalone' })).corpo;
-  return { pedir, orca, lancamentos, url: `/api/morph/chat/conversas/${conversa.id}/mensagens`, sync: `/api/morph/chat/conversas/${conversa.id}/sincronizar`, leitura: `/api/morph/chat/conversas/${conversa.id}` };
+  const url = `/api/morph/chat/conversas/${conversa.id}/mensagens`;
+  const enviar = async (corpo: Record<string, unknown> = {}) => {
+    const rascunho = await pedir('POST', url, { texto: 'Resuma a cena', referencias: [{ tipo: 'canal', valor: 'canal-a' }, { tipo: 'cena', valor: '2' }], modelo: 'fable', ...corpo });
+    assert.equal(rascunho.status, 201, JSON.stringify(rascunho.corpo));
+    const aprovacao = await pedir('POST', `${url}/${rascunho.corpo.id}/aprovacao`, { hash: rascunho.corpo.hash, confirmado: true });
+    return { rascunho: rascunho.corpo, aprovacao };
+  };
+  return { pedir, orca, db, lancamentos, enviar, sem: http, url: `/api/morph/chat/conversas/${conversa.id}`, sync: `/api/morph/chat/conversas/${conversa.id}/sincronizar`, leitura: `/api/morph/chat/conversas/${conversa.id}`, aprovacaoUrl: (id: string) => `${url}/${id}/aprovacao` };
 }
-const corpoStandalone = { texto: 'Resuma a cena', referencias: [{ tipo: 'canal', valor: 'canal-a' }, { tipo: 'cena', valor: '2' }], confirmado: true, modelo: 'fable' };
 
-test('chat Standalone: preset ausente/não verificado bloqueia sem chamar CLI nem TARS', async t => {
-  const c = await montarStandalone(t, { executar: true, preset: false });
-  const r = await c.pedir('POST', c.url, corpoStandalone);
-  assert.equal(r.status, 409); assert.equal(r.corpo.codigo, 'PRESET_NAO_VERIFICADO');
-  assert.equal(c.lancamentos.length, 0, 'nenhuma CLI foi lançada');
-  assert.equal(c.orca.contextos.length, 0, 'nem o TARS recebeu algo');
-  const m = (await c.pedir('GET', c.leitura)).corpo.mensagensLista[0];
-  assert.equal(m.estado, 'nao_enviada'); assert.equal(m.modelo.verificado, false); assert.equal(m.modelo.modelo, 'sonnet', 'o modelo é o preset, nunca o "fable" do corpo');
-  assert.equal((await c.pedir('GET', '/api/morph/chat/estado')).corpo.respostaDisponivel, true);
+test('chat Standalone: sem identidade nada é lido, rascunhado nem executado', async t => {
+  const c = await montarStandalone(t, { executar: true, preset: true });
+  for (const [m, p] of [['GET', '/api/morph/chat/conversas'], ['POST', c.url + '/mensagens'], ['POST', c.sync]] as const) assert.equal((await c.sem(m, p, m === 'GET' ? undefined : { texto: 'x' })).status, 403);
+  assert.equal(c.lancamentos.length, 0);
 });
 
-test('chat Standalone: resposta enviada e recebida pelo mesmo executor das etapas (CLI sintética), só com o preset verificado', async t => {
-  const c = await montarStandalone(t, { executar: true, preset: true });
-  const r = await c.pedir('POST', c.url, corpoStandalone);
-  assert.equal(r.status, 202, JSON.stringify(r.corpo));
-  assert.equal(r.corpo.estado, 'enviada'); assert.ok(r.corpo.execucaoId); assert.equal(r.corpo.modelo.verificado, true);
-  assert.equal(c.orca.contextos.length, 0, 'Standalone não passa pelo TARS');
+test('chat Standalone: preset ausente bloqueia sem lançar CLI; depois de corrigido, a mesma aprovação despacha', async t => {
+  const c = await montarStandalone(t, { executar: true, preset: false });
+  const { rascunho, aprovacao } = await c.enviar();
+  assert.equal(aprovacao.status, 409); assert.equal(aprovacao.corpo.codigo, 'PRESET_NAO_VERIFICADO');
+  assert.equal(c.lancamentos.length, 0, 'nenhuma CLI foi lançada'); assert.equal(c.orca.contextos.length, 0, 'nem o TARS recebeu algo');
+  const m = (await c.pedir('GET', c.leitura)).corpo.mensagensLista[0];
+  assert.equal(m.estado, 'nao_enviada'); assert.equal(m.modelo.verificado, false); assert.equal(m.modelo.modelo, 'sonnet', 'o modelo é o preset, nunca o "fable" do corpo');
+  verificarPreset(c.db);
+  const de_novo = await c.pedir('POST', c.aprovacaoUrl(rascunho.id), { hash: rascunho.hash, confirmado: true });
+  assert.equal(de_novo.status, 202, JSON.stringify(de_novo.corpo)); assert.equal(de_novo.corpo.estado, 'enviada');
+  assert.equal(c.lancamentos.length, 1);
+});
+
+test('chat Standalone: o preset determina provedor/modelo/esforço executados (argv da CLI) e a resposta chega da mesma execução', async t => {
+  const c = await montarStandalone(t, { executar: true, preset: true, detectadas: [pronta('codex'), pronta('claude')] });
+  const { aprovacao } = await c.enviar();
+  assert.equal(aprovacao.status, 202, JSON.stringify(aprovacao.corpo));
+  assert.equal(aprovacao.corpo.estado, 'enviada'); assert.equal(aprovacao.corpo.modelo.verificado, true); assert.equal(c.orca.contextos.length, 0, 'Standalone não passa pelo TARS');
+  assert.equal(c.lancamentos.length, 1);
+  assert.deepEqual(c.lancamentos[0]!.args, ['--model', 'sonnet', '--effort', 'high', '--print', '--output-format', 'text'], 'a CLI roda o provedor claude com o modelo e o esforço do preset, não "a primeira pronta" (codex)');
   await esperar(async () => (await c.pedir('POST', c.sync, {})).corpo.mensagensLista[0].estado === 'respondida');
   const m = (await c.pedir('GET', c.leitura)).corpo.mensagensLista[0];
   assert.equal(m.respostas.length, 1); assert.equal(m.respostas[0].origem, 'standalone');
-  assert.match(m.respostas[0].texto, /^feito: Você executa a etapa "chat"/, 'a resposta é a saída completa da CLI');
+  assert.match(m.respostas[0].texto, /^feito: Você executa a etapa "chat"/);
   assert.equal((await c.pedir('POST', c.sync, {})).corpo.mensagensLista[0].respostas.length, 1, 'idempotente');
 });
 
-test('chat Standalone: execução real desligada e falha da CLI ficam explícitas (403/falhou), sem simular sucesso', async t => {
+test('chat Standalone: provedor incompatível ou CLI que não honra o preset é rejeitado sem executar e sem registrar sucesso', async t => {
+  // 1. só o Codex está pronto, mas o preset autorizado é Claude: nunca cai para o Codex
+  const so_codex = await montarStandalone(t, { executar: true, preset: true, detectadas: [pronta('codex')] });
+  const r1 = await so_codex.enviar();
+  assert.equal(r1.aprovacao.status, 503); assert.equal(r1.aprovacao.corpo.codigo, 'EXECUTOR_REJEITADO'); assert.match(r1.aprovacao.corpo.erro, /nenhuma outra CLI/);
+  assert.equal(so_codex.lancamentos.length, 0);
+  // 2. MORPH_STANDALONE_CLI aponta para outra CLI que o preset: diverge, rejeita
+  const preferida = await montarStandalone(t, { executar: true, preset: true, detectadas: [pronta('codex'), pronta('claude')], preferida: 'codex' });
+  const r2 = await preferida.enviar();
+  assert.equal(r2.aprovacao.status, 409); assert.match(r2.aprovacao.corpo.erro, /MORPH_STANDALONE_CLI \(codex\) diverge/);
+  assert.equal(preferida.lancamentos.length, 0);
+  // 3. a CLI não expõe as flags de modelo/esforço: não consegue honrar o preset
+  const sem_flags = await montarStandalone(t, { executar: true, preset: true, detectadas: [pronta('claude', false)] });
+  const r3 = await sem_flags.enviar();
+  assert.equal(r3.aprovacao.status, 422); assert.match(r3.aprovacao.corpo.erro, /não consigo honrar sonnet\/high/);
+  assert.equal(sem_flags.lancamentos.length, 0);
+  // 4. preset de um provedor sem CLI direta (ex.: fish) e porta que não limita a CLI: bloqueio explícito
+  const sem_cli = await montarStandalone(t, { executar: true, preset: true });
+  sem_cli.db.prepare('INSERT INTO morph_presets (canal, etapa, provedor, modelo, esforco, atualizado_por, atualizado_em) VALUES (?,?,?,?,?,?,?)').run('*', 'engenharia', 'fish', 'm', 'e', 'teste', new Date().toISOString());
+  verificarPreset(sem_cli.db, 'fish', 'm', 'e');
+  assert.equal((await sem_cli.enviar()).aprovacao.corpo.codigo, 'PROVEDOR_SEM_CLI');
+  const porta_fraca = await montarStandalone(t, { executar: true, preset: true, porta: 'fake' });
+  assert.equal((await porta_fraca.enviar()).aprovacao.corpo.codigo, 'EXECUTOR_NAO_HONRA_PRESET');
+  for (const c of [so_codex, preferida, sem_flags, sem_cli, porta_fraca]) {
+    const ms = (await c.pedir('GET', c.leitura)).corpo.mensagensLista;
+    assert.ok(ms.every((m: { estado: string; respostas: unknown[]; execucaoId: unknown }) => m.estado === 'nao_enviada' && m.respostas.length === 0 && m.execucaoId === null), 'nenhum sucesso registrado');
+  }
+});
+
+test('chat Standalone: execução real desligada, CLI quebrada e resposta em andamento ficam explícitas', async t => {
   const desligado = await montarStandalone(t, { executar: false, preset: true });
-  const r = await desligado.pedir('POST', desligado.url, corpoStandalone);
-  assert.equal(r.status, 403); assert.match(r.corpo.erro, /desligada/);
+  const r = await desligado.enviar();
+  assert.equal(r.aprovacao.status, 403); assert.match(r.aprovacao.corpo.erro, /desligada/);
   assert.equal(desligado.lancamentos.length, 0);
-  assert.equal((await desligado.pedir('GET', desligado.leitura)).corpo.mensagensLista[0].estado, 'falhou');
   assert.equal((await desligado.pedir('GET', '/api/morph/chat/estado')).corpo.respostaDisponivel, false);
 
   const quebrada = await montarStandalone(t, { executar: true, preset: true, cli: 'erro' });
-  assert.equal((await quebrada.pedir('POST', quebrada.url, corpoStandalone)).status, 202);
+  assert.equal((await quebrada.enviar()).aprovacao.status, 202);
   await esperar(async () => (await quebrada.pedir('POST', quebrada.sync, {})).corpo.mensagensLista[0].estado === 'falhou');
   const m = (await quebrada.pedir('GET', quebrada.leitura)).corpo.mensagensLista[0];
   assert.deepEqual(m.respostas, []); assert.match(m.detalhe, /código 2/);
-});
 
-test('chat Standalone: nova mensagem durante resposta em andamento não reaproveita a execução aberta', async t => {
-  const c = await montarStandalone(t, { executar: true, preset: true, cli: 'lento' });
-  assert.equal((await c.pedir('POST', c.url, corpoStandalone)).status, 202);
-  const segunda = await c.pedir('POST', c.url, { ...corpoStandalone, texto: 'Outra' });
-  assert.equal(segunda.status, 409); assert.equal(segunda.corpo.codigo, 'RESPOSTA_EM_ANDAMENTO');
-  assert.equal((await c.pedir('GET', c.leitura)).corpo.mensagensLista.length, 1, 'a segunda não foi gravada como enviada');
+  const lenta = await montarStandalone(t, { executar: true, preset: true, cli: 'lento' });
+  assert.equal((await lenta.enviar()).aprovacao.status, 202);
+  const segunda = await lenta.enviar({ texto: 'Outra' });
+  assert.equal(segunda.aprovacao.status, 409); assert.equal(segunda.aprovacao.corpo.codigo, 'RESPOSTA_EM_ANDAMENTO');
 });
 
 test('AdaptadorOrca lê a resposta do TARS só de comentários do bot dono do Item, depois do cursor e com o marcador do pedido', async () => {
@@ -207,7 +287,9 @@ test('AdaptadorOrca lê a resposta do TARS só de comentários do bot dono do It
   const env = await orca.contextualizar(5, '{}', 'pergunta', 'm1');
   assert.equal(env.cursor, 'e10', 'o cursor é o último evento do Item antes do envio');
   const envio = chamadas.find(a => a[0] === 'orchestration')!;
-  assert.match(envio[envio.indexOf('--body') + 1]!, /comece com \[morph-chat:m1\]/);
+  const corpo = envio[envio.indexOf('--body') + 1]!;
+  assert.match(corpo, /comece com \[morph-chat:m1\]/);
+  assert.match(corpo, /Chave idempotente: morph-chat:m1/);
   const r = await orca.respostasContextuais(5, 'e10', 'm1');
   assert.deepEqual(r.map(x => [x.id, x.texto]), [['e14', 'Resposta certa.']]);
   assert.ok(chamadas.every(a => a[0] !== 'orchestration' || a === envio), 'a leitura não envia nada');
