@@ -13,8 +13,10 @@ export type TipoReferencia = (typeof tiposReferencia)[number];
 
 export interface ReferenciaChat { tipo: TipoReferencia; valor: string; rotulo?: string }
 
-/** `aguardando_aprovacao`: rascunho gravado, nada enviado; `despachando`: aprovado e em envio (uma única vez); `enviada`: aguardando a resposta; `respondida`: a resposta chegou; `falhou`: erro ao enviar ou a execução falhou; `nao_enviada`: bloqueada antes de qualquer envio (pode ser aprovada de novo depois de corrigir o requisito). */
-export type EstadoMensagemChat = 'aguardando_aprovacao' | 'despachando' | 'enviada' | 'respondida' | 'falhou' | 'nao_enviada';
+/** `incerta` means a persistent Orca claim has no trustworthy transport result; reconcile manually and never retry it automatically. */
+/** `aguardando_aprovacao`: rascunho; `despachando`: claim persistido; `enviada`: aguardando resposta; `respondida`: a resposta chegou; `incerta`: handoff Orca ambíguo; `falhou`: erro CLI; `nao_enviada`: bloqueada antes do envio. */
+export type EstadoMensagemChat = 'aguardando_aprovacao' | 'despachando' | 'enviada' | 'respondida' | 'incerta' | 'falhou' | 'nao_enviada';
+export type EstadoDespachoChat = 'claimed' | 'sent' | 'acknowledged' | 'ambiguous' | null;
 
 export interface RespostaChat { id: string; origem: 'tars' | 'standalone'; texto: string; recebidaEm: string }
 
@@ -24,6 +26,9 @@ export interface MensagemChat {
   texto: string;
   modo: 'orca' | 'standalone';
   estado: EstadoMensagemChat;
+  /** Estado persistido do handoff Orca; não representa um recibo idempotente do receptor. */
+  estadoDespacho: EstadoDespachoChat;
+  reciboDespacho: string | null;
   /** Só as referências selecionadas naquele envio. */
   referencias: ReferenciaChat[];
   /** Item do TARS que recebeu o pedido (modo Orca). */

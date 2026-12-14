@@ -44,7 +44,7 @@ export function validarReferencias(bruto: unknown): ReferenciaChat[] {
 }
 
 
-interface LinhaMensagem { id: string; conversa_id: string; texto: string; modo: string; estado: string; referencias: string; item: number | null; modelo: string | null; detalhe: string | null; execucao_id: string | null; cursor: string | null; hash: string; operacao_id: string | null; solicitado_por: string | null; aprovado_por: string | null; criada_em: string }
+interface LinhaMensagem { id: string; conversa_id: string; texto: string; modo: string; estado: string; estado_despacho: 'claimed' | 'sent' | 'acknowledged' | 'ambiguous' | null; recibo_despacho: string | null; referencias: string; item: number | null; modelo: string | null; detalhe: string | null; execucao_id: string | null; cursor: string | null; hash: string; operacao_id: string | null; solicitado_por: string | null; aprovado_por: string | null; criada_em: string }
 
 export interface OpcoesChat {
   modo: () => ModoExecucao;
@@ -71,16 +71,18 @@ export class Chat {
     db.exec(`CREATE TABLE IF NOT EXISTS morph_chat_conversas (id TEXT PRIMARY KEY, titulo TEXT NOT NULL, criada_em TEXT NOT NULL, atualizada_em TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS morph_chat_mensagens (
         id TEXT PRIMARY KEY, conversa_id TEXT NOT NULL REFERENCES morph_chat_conversas(id), texto TEXT NOT NULL, modo TEXT NOT NULL, estado TEXT NOT NULL,
-        referencias TEXT NOT NULL, item INTEGER, modelo TEXT, detalhe TEXT, execucao_id TEXT, cursor TEXT, criada_em TEXT NOT NULL);
+        referencias TEXT NOT NULL, item INTEGER, modelo TEXT, detalhe TEXT, execucao_id TEXT, cursor TEXT, criada_em TEXT NOT NULL,
+        estado_despacho TEXT, recibo_despacho TEXT);
       CREATE INDEX IF NOT EXISTS morph_chat_mensagens_conversa ON morph_chat_mensagens (conversa_id, criada_em);
       CREATE TABLE IF NOT EXISTS morph_chat_respostas (
         id TEXT PRIMARY KEY, mensagem_id TEXT NOT NULL REFERENCES morph_chat_mensagens(id), conversa_id TEXT NOT NULL, origem TEXT NOT NULL, evento TEXT NOT NULL,
         texto TEXT NOT NULL, recebida_em TEXT NOT NULL, UNIQUE (mensagem_id, evento))`);
     const colunas = (db.prepare('PRAGMA table_info(morph_chat_mensagens)').all() as unknown as { name: string }[]).map(c => c.name);
-    for (const c of ['execucao_id', 'cursor', 'hash', 'operacao_id', 'solicitado_por', 'aprovado_por']) if (!colunas.includes(c)) db.exec(`ALTER TABLE morph_chat_mensagens ADD COLUMN ${c} TEXT`);
+    for (const c of ['execucao_id', 'cursor', 'hash', 'operacao_id', 'solicitado_por', 'aprovado_por', 'estado_despacho', 'recibo_despacho']) if (!colunas.includes(c)) db.exec(`ALTER TABLE morph_chat_mensagens ADD COLUMN ${c} TEXT`);
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS morph_chat_operacao ON morph_chat_mensagens (conversa_id, operacao_id) WHERE operacao_id IS NOT NULL');
     // "despachando" que sobrou de uma queda do processo: o envio pode ter ocorrido; nunca é reenviado sozinho.
-    db.prepare("UPDATE morph_chat_mensagens SET estado = 'falhou', detalhe = 'O Dashboard reiniciou durante o envio; pode ter sido enviado. Confira o Item/CLI antes de criar um novo rascunho.' WHERE estado = 'despachando'").run();
+    db.prepare("UPDATE morph_chat_mensagens SET estado = 'incerta', estado_despacho = 'ambiguous', detalhe = 'O Dashboard reiniciou durante o handoff Orca. Ele pode ter sido aceito; reconcilie o Item antes de qualquer novo envio.' WHERE estado = 'despachando' AND modo = 'orca'").run();
+    db.prepare("UPDATE morph_chat_mensagens SET estado = 'falhou', detalhe = 'O Dashboard reiniciou durante a execução CLI; confira o resultado antes de criar novo rascunho.' WHERE estado = 'despachando' AND modo = 'standalone'").run();
   }
 
   /** Falha fechada: sem identidade autenticada, sem aprovadores configurados ou fora da lista, nada é lido nem escrito. */
@@ -138,7 +140,7 @@ export class Chat {
   }
 
   private mensagem(l: LinhaMensagem): MensagemChat {
-    return { id: l.id, conversaId: l.conversa_id, texto: l.texto, modo: l.modo as MensagemChat['modo'], estado: l.estado as EstadoMensagemChat, referencias: JSON.parse(l.referencias) as ReferenciaChat[], item: l.item, modelo: l.modelo ? JSON.parse(l.modelo) : null, detalhe: l.detalhe, execucaoId: l.execucao_id, respostas: this.respostas(l.id), hash: l.hash, solicitadoPor: l.solicitado_por, aprovadoPor: l.aprovado_por, criadaEm: l.criada_em };
+    return { id: l.id, conversaId: l.conversa_id, texto: l.texto, modo: l.modo as MensagemChat['modo'], estado: l.estado as EstadoMensagemChat, estadoDespacho: l.estado_despacho, reciboDespacho: l.recibo_despacho, referencias: JSON.parse(l.referencias) as ReferenciaChat[], item: l.item, modelo: l.modelo ? JSON.parse(l.modelo) : null, detalhe: l.detalhe, execucaoId: l.execucao_id, respostas: this.respostas(l.id), hash: l.hash, solicitadoPor: l.solicitado_por, aprovadoPor: l.aprovado_por, criadaEm: l.criada_em };
   }
 
   /** O contexto enviado é construído SÓ a partir das referências selecionadas (nada mais do corpo da requisição entra). */
@@ -184,10 +186,12 @@ export class Chat {
     if (corpo.confirmado !== true) throw new ChatErro(400, 'A aprovação exige confirmado: true, dado por quem aprova.', 'SEM_CONFIRMACAO');
     if (corpo.aprovadoPor !== undefined && String(corpo.aprovadoPor).toLowerCase() !== identidade) throw new ChatErro(403, 'O nome informado não é o da identidade autenticada.', 'IDENTIDADE_DIVERGENTE');
     if (typeof corpo.hash !== 'string' || corpo.hash !== atual.hash) throw new ChatErro(409, 'O hash não confere com o rascunho; releia o que será enviado.', 'HASH_DIVERGENTE');
-    const reivindicou = this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'despachando', aprovado_por = ? WHERE id = ? AND estado IN ('aguardando_aprovacao', 'nao_enviada')").run(identidade, atual.id);
+    const modoAprovado = this.o.modo();
+    const reivindicou = this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'despachando', modo = ?, estado_despacho = CASE WHEN ? = 'orca' THEN 'claimed' ELSE NULL END, recibo_despacho = NULL, aprovado_por = ? WHERE id = ? AND estado IN ('aguardando_aprovacao', 'nao_enviada')").run(modoAprovado, modoAprovado, identidade, atual.id);
     if (Number(reivindicou.changes) !== 1) {
       const agora = this.linha(conversa.id, atual.id);
       if (agora.estado === 'despachando') throw new ChatErro(409, 'O envio desta mensagem já está em andamento; nada foi reenviado.', 'DESPACHO_EM_ANDAMENTO');
+      if (agora.estado === 'incerta' || agora.estado_despacho === 'ambiguous') throw new ChatErro(409, 'O handoff Orca está incerto. Confira o Item do TARS e reconcilie o operationId antes de qualquer novo envio; o Dashboard não tentará novamente.', 'DESPACHO_INCERTO');
       if (agora.estado === 'enviada' || agora.estado === 'respondida') return this.mensagem(agora); // retry idempotente: já despachada
       throw new ChatErro(409, 'Esta mensagem já foi tentada e falhou; ela pode ter chegado ao destino. Crie um novo rascunho depois de conferir o Item/CLI.', 'DESPACHO_JA_TENTADO');
     }
@@ -195,7 +199,7 @@ export class Chat {
     const modo = this.o.modo();
     const video = referencias.find(r => r.tipo === 'video')?.valor;
     const bloquear = (status: number, mensagem: string, codigo: string, extra: { modelo?: MensagemChat['modelo'] } = {}): never => {
-      this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'nao_enviada', modo = ?, detalhe = ?, modelo = ? WHERE id = ?").run(modo, mensagem.slice(0, 300), extra.modelo ? JSON.stringify(extra.modelo) : null, atual.id);
+      this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'nao_enviada', estado_despacho = NULL, modo = ?, detalhe = ?, modelo = ? WHERE id = ?").run(modo, mensagem.slice(0, 300), extra.modelo ? JSON.stringify(extra.modelo) : null, atual.id);
       throw new ChatErro(status, mensagem, codigo);
     };
     const falhou = (e: unknown, extra: { item?: number | null; modelo?: MensagemChat['modelo'] } = {}): never => {
@@ -208,7 +212,7 @@ export class Chat {
       else await this.despacharStandalone(conversa, atual, referencias, video, bloquear, falhou);
     } catch (e) {
       // Erro que escapou sem passar por bloquear/falhou: a mensagem sai de "despachando" (e não é reenviada sozinha).
-      if (this.linha(conversa.id, atual.id).estado === 'despachando') this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'falhou', detalhe = ? WHERE id = ?").run((e instanceof Error ? e.message : 'Falha').slice(0, 300), atual.id);
+      if (this.linha(conversa.id, atual.id).estado === 'despachando') this.db.prepare("UPDATE morph_chat_mensagens SET estado = CASE WHEN modo = 'orca' THEN 'incerta' ELSE 'falhou' END, estado_despacho = CASE WHEN modo = 'orca' THEN 'ambiguous' ELSE estado_despacho END, detalhe = ? WHERE id = ?").run((e instanceof Error ? e.message : 'Falha').slice(0, 300), atual.id);
       throw e;
     }
     return this.mensagem(this.linha(conversa.id, atual.id));
@@ -221,8 +225,15 @@ export class Chat {
     const doItem = referencias.find(r => r.tipo === 'item');
     if (doItem && doItem.valor !== String(item)) return bloquear(409, `O Item selecionado (${doItem.valor}) não é o Item do vídeo (#${item}); nada foi enviado.`, 'ITEM_DIVERGENTE');
     let cursor: string | null = null;
-    try { cursor = (await this.execucao.contextualizar(video, Chat.contexto(referencias), l.texto, l.id)).cursor ?? null; } catch (e) { return falhou(e, { item }); }
-    this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'enviada', modo = 'orca', item = ?, cursor = ?, detalhe = NULL WHERE id = ?").run(item, cursor, l.id);
+    let envio: { cursor?: string | null; mensagem?: string | null };
+    try { envio = await this.execucao.contextualizar(video, Chat.contexto(referencias), l.texto, l.id); cursor = envio.cursor ?? null; }
+    catch (e) {
+      this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'incerta', estado_despacho = 'ambiguous', modo = 'orca', item = ?, detalhe = ? WHERE id = ?")
+        .run(item, 'O transporte não confirmou se o Orca aceitou o handoff. Confira o Item antes de qualquer novo envio.', l.id);
+      throw new ChatErro(503, 'O handoff Orca está incerto. Confira o Item do TARS e reconcilie manualmente; nenhum retry automático será feito.', 'DESPACHO_INCERTO');
+    }
+    this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'enviada', estado_despacho = 'sent', recibo_despacho = ?, modo = 'orca', item = ?, cursor = ?, detalhe = NULL WHERE id = ?")
+      .run(envio.mensagem ?? null, item, cursor, l.id);
   }
 
   private async despacharStandalone(conversa: ConversaChat, l: LinhaMensagem, referencias: ReferenciaChat[], video: string | undefined,
@@ -267,7 +278,7 @@ export class Chat {
         if (m.modo === 'orca' && m.item) {
           const achadas = await this.execucao.respostasContextuais(m.item, m.cursor, m.id);
           for (const r of achadas) this.gravarResposta(m.id, conversaId, 'tars', r.id, r.texto);
-          if (achadas.length) this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'respondida' WHERE id = ?").run(m.id);
+          if (achadas.length) this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'respondida', estado_despacho = 'acknowledged' WHERE id = ?").run(m.id);
         } else if (m.modo === 'standalone' && m.execucao_id) {
           const st = await this.execucao.status(m.execucao_id);
           if (st.estado === 'concluida') {

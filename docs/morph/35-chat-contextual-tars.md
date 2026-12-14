@@ -20,11 +20,12 @@ padrão: só as caixas marcadas entram no corpo do envio. Histórico e referênc
   referências). `POST /conversas/<id>/mensagens/<mid>/aprovacao {hash, confirmado: true}` é o que despacha ao TARS ou à CLI, e só vale com o
   aprovador autenticado, o hash exato do rascunho e `confirmado: true`; `aprovadoPor` no corpo, se vier, tem de ser a identidade
   autenticada. O `confirmado` da UI nunca é a autoridade: sem a identidade/lista no servidor, ele não faz nada.
-- **Envio único:** a aprovação reivindica a mensagem de forma atômica (`despachando`). Aprovações repetidas ou simultâneas recebem 409
-  `DESPACHO_EM_ANDAMENTO` (em voo), a mensagem já enviada de volta de forma idempotente (retry depois do envio) ou 409 `DESPACHO_JA_TENTADO`
-  (falhou: pode ter chegado, então nunca é reenviada sozinha; é preciso conferir e criar novo rascunho). O rascunho aceita `operationId`: o
-  mesmo id devolve o mesmo rascunho (`OPERACAO_REUSADA` se o conteúdo mudar). O pedido ao TARS leva a chave `morph-chat:<id>` para o agente
-  ignorar repetição. Mensagens que ficaram `despachando` por queda do processo viram `falhou` na inicialização.
+- **Envio único:** a aprovação reivindica a mensagem atomicamente e persiste `estadoDespacho=claimed` antes do transporte. O retorno do Orca
+  persiste `sent` e, quando chega um comentário correlacionado, `acknowledged`; qualquer exceção no handoff ou reinício durante `claimed`
+  persiste `ambiguous`/estado visível `incerta`. `incerta` exige reconciliação explícita e nunca é reenviada automaticamente. Aprovações
+  concorrentes/repetidas não fazem outro envio. O rascunho aceita `operationId`, que identifica a mensagem persistida, e o pedido inclui
+  `morph-chat:<id>` para ajudar o TARS a detectar repetição. O Orca não fornece aqui recibo idempotente do receptor; isso é at-most-once no
+  emissor, não exactly-once ponta a ponta. Uma mensagem aceita cuja resposta de transporte se perdeu pode precisar de conferência manual.
 
 ## API (`server/src/morph/chat*.ts`, contrato em `shared/morph-chat.ts`)
 
@@ -39,7 +40,10 @@ idempotente). SQLite: `morph_chat_conversas`, `morph_chat_mensagens` e `morph_ch
   marcador `[morph-chat:<id da mensagem>]` que o TARS deve repetir no comentário de resposta.
 - **Orca Mode, resposta:** `sincronizar` chama `bot item show --after <cursor>` (o `lastEventId` anterior ao envio) e aceita só eventos
   `commented` do bot dono do Item que comecem com o marcador daquela mensagem. Idempotente; Orca fora do ar → 503 e a mensagem segue `enviada`.
-- **Standalone, preset manda no executor:** o modelo vem só do preset configurado (`Conexoes.resolver`). Preset não verificado → 409
+- **Standalone, preset manda no executor:** o modelo vem só do preset configurado (`Conexoes.resolver`). Codex usa `--sandbox read-only`;
+  Claude Code usa `--permission-mode plan --permission-prompts none` (somente quando `--help` declara todos os gates); Antigravity usa
+  `--mode plan` junto a `--settings` session-only que nega write_file, command, unsandboxed, URL actions e MCP. CLI sem o modo seguro ou sem
+  as flags/valores exigidos falha fechada e não pode ser escolhida. Preset não verificado → 409
   `PRESET_NAO_VERIFICADO`; provedor sem CLI direta → 409 `PROVEDOR_SEM_CLI`; porta que não limita a CLI → 503 `EXECUTOR_NAO_HONRA_PRESET`
   (todas deixam a mensagem `nao_enviada`, sem lançar nada). O pedido leva `executorAutorizado` (`provedor`, `modelo`, `esforco`) por código
   interno (o HTTP `execucoes` não o aceita) e o `AdaptadorStandalone` o **honra ou rejeita**: só a CLI do provedor autorizado, nunca

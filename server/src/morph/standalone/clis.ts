@@ -41,15 +41,19 @@ export const CLIS: CliDef[] = [
   },
   {
     id: 'claude', nome: 'Claude Code', argsAjuda: ['--help'], executaveis: ['claude'], variavel: 'MORPH_CLAUDE_EXE', loginOficial: 'claude  (depois, /login dentro dele)',
-    flagsDeExecucao: ['--print'],
-    argsDeExecucao: ['--print', '--output-format', 'text'],
+    // Non-interactive plan mode blocks write tools. --permission-prompts none
+    // makes every action that would need approval fail closed in headless use.
+    flagsDeExecucao: ['--print', '--permission-mode', 'plan', '--permission-prompts', 'none'],
+    argsDeExecucao: ['--print', '--permission-mode', 'plan', '--permission-prompts', 'none', '--output-format', 'text'],
     flagsDeModelo: ['--model', '--effort'],
     comModelo: (a, m, e) => ['--model', m, '--effort', e, ...a],
   },
   {
     id: 'antigravity', nome: 'Antigravity', argsAjuda: ['--help'], executaveis: ['agy'], variavel: 'MORPH_ANTIGRAVITY_EXE', loginOficial: 'agy  (entre com a conta pelo próprio Antigravity)',
-    flagsDeExecucao: ['--input-format', '--output-format', 'stream-json'],
-    argsDeExecucao: ['--input-format', 'stream-json', '--output-format', 'stream-json'],
+    // Plan mode is not itself a permission boundary in agy; session-only deny
+    // rules block all mutation, command, MCP and browser execution surfaces.
+    flagsDeExecucao: ['--input-format', '--output-format', 'stream-json', '--settings', '--mode', 'plan'],
+    argsDeExecucao: ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'plan', '--settings', JSON.stringify({ permissions: { deny: ['write_file(*)', 'command(*)', 'unsandboxed(*)', 'execute_url(*)', 'read_url(*)', 'mcp(*)'] } })],
     flagsDeModelo: ['--model', '--effort'],
     comModelo: (a, m, e) => ['--model', m, '--effort', e, ...a],
   },

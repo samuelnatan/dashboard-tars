@@ -45,6 +45,7 @@ export class ExecucaoFalsa implements PortaExecucao {
     this.chamadas.push(`contextualizar:${item}`);
     this.contextos.push({ item, contexto, pergunta });
     if (correlacao) this.correlacoes.push(correlacao);
+    if (this.falharDepoisDeAceitarContexto) { this.falharDepoisDeAceitarContexto = false; throw new OrcaIndisponivel('resposta do transporte perdida após aceite'); }
     return { item, mensagem: `msg-contexto-${item}`, cursor: `e${this.comentarios.length}` };
   }
   async respostasContextuais(item: number, depoisDe: string | null, correlacao: string) {
@@ -72,6 +73,8 @@ export class ExecucaoFalsa implements PortaExecucao {
   chavesRecebidas: string[] = [];
   /** Simula a falha ambígua: o Orca aceita a mensagem e a conexão cai antes da resposta. */
   falharDepoisDeAceitar = false;
+  /** Simula aceite do handoff pelo receptor e perda da confirmação do transporte. */
+  falharDepoisDeAceitarContexto = false;
   async reconciliar(info: { videoId: string; etapa: string; executor: string; token: number; resumo: string; chave: string; tentativa: number }) {
     this.vivo();
     this.chamadas.push(`reconciliar:${info.videoId}:${info.etapa}`);

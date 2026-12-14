@@ -101,6 +101,7 @@ test('chat HTTP no modo Orca: identidade, aprovação server-side, envio único,
   const corpoAprovacao = { hash: r1.corpo.hash, confirmado: true };
   const simultaneas = Promise.all([1, 2, 3, 4].map(() => pedir('POST', apr, corpoAprovacao, A)));
   await esperar(async () => (await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista[0].estado === 'despachando');
+  assert.equal((await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista[0].estadoDespacho, 'claimed', 'claim persistido antes do transporte');
   const durante = await pedir('POST', apr, corpoAprovacao, 'aprovador-b');
   assert.equal(durante.status, 409); assert.equal(durante.corpo.codigo, 'DESPACHO_EM_ANDAMENTO');
   liberar(); porta.aoContextualizar = null;
@@ -110,6 +111,7 @@ test('chat HTTP no modo Orca: identidade, aprovação server-side, envio único,
   assert.equal(porta.correlacoes.length, 1);
   const retry = await pedir('POST', apr, corpoAprovacao, A);
   assert.equal(retry.status, 202); assert.equal(retry.corpo.estado, 'enviada'); assert.equal(porta.contextos.length, 1, 'retry depois do envio é idempotente');
+  assert.equal(retry.corpo.estadoDespacho, 'sent'); assert.equal(retry.corpo.reciboDespacho, `msg-contexto-${item}`, 'recibo de transporte armazenado, sem alegar idempotência no receptor');
   const ok = retry.corpo;
   assert.equal(ok.item, item); assert.equal(ok.aprovadoPor, A); assert.equal(ok.modelo, null);
   const enviado = porta.contextos[0]!;
@@ -122,19 +124,21 @@ test('chat HTTP no modo Orca: identidade, aprovação server-side, envio único,
   porta.comentarios.push({ id: 'e1', texto: 'comentário solto' }, { id: 'e3', texto: `[morph-chat:${ok.id}] Reduza a velocidade do zoom para 60%.` });
   const respondida = (await pedir('POST', `${base}/conversas/${conversa.id}/sincronizar`, {}, A)).corpo;
   assert.equal(respondida.mensagensLista[0].estado, 'respondida');
+  assert.equal(respondida.mensagensLista[0].estadoDespacho, 'acknowledged');
   assert.deepEqual(respondida.mensagensLista[0].respostas.map((r: { texto: string; origem: string }) => [r.origem, r.texto]), [['tars', 'Reduza a velocidade do zoom para 60%.']]);
   assert.equal((await pedir('POST', `${base}/conversas/${conversa.id}/sincronizar`, {}, A)).corpo.mensagensLista[0].respostas.length, 1, 'idempotente');
 
-  // --- TARS fora do ar: o despacho falha (503) e NÃO é reenviado sozinho; a leitura devolve 503 e segue pendente
+  // --- Falha de transporte: estado explicitamente incerto e nenhum reenvio automático
   const r3 = await pedir('POST', url, { texto: 'Outra', referencias: [refs[0]], operationId: 'op-0002-falha' }, A);
   porta.indisponivel = true;
   const falha = await pedir('POST', `${url}/${r3.corpo.id}/aprovacao`, { hash: r3.corpo.hash, confirmado: true }, A);
   assert.equal(falha.status, 503);
-  assert.equal((await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista.at(-1).estado, 'falhou');
+  const incerta = (await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista.at(-1);
+  assert.equal(incerta.estado, 'incerta'); assert.equal(incerta.estadoDespacho, 'ambiguous');
   porta.indisponivel = false;
   const total = porta.contextos.length;
   const tentarDeNovo = await pedir('POST', `${url}/${r3.corpo.id}/aprovacao`, { hash: r3.corpo.hash, confirmado: true }, A);
-  assert.equal(tentarDeNovo.status, 409); assert.equal(tentarDeNovo.corpo.codigo, 'DESPACHO_JA_TENTADO');
+  assert.equal(tentarDeNovo.status, 409); assert.equal(tentarDeNovo.corpo.codigo, 'DESPACHO_INCERTO');
   assert.equal(porta.contextos.length, total, 'a mensagem que falhou pode ter chegado: não há reenvio automático');
   const r4 = await pedir('POST', url, { texto: 'Mais uma', referencias: [refs[0]] }, A);
   const aprovada = await pedir('POST', `${url}/${r4.corpo.id}/aprovacao`, { hash: r4.corpo.hash, confirmado: true }, A);
@@ -144,6 +148,28 @@ test('chat HTTP no modo Orca: identidade, aprovação server-side, envio único,
   porta.indisponivel = false;
   assert.equal((await pedir('GET', `${base}/conversas/${conversa.id}`, undefined, A)).corpo.mensagensLista.at(-1).estado, 'enviada');
   assert.equal((await pedir('GET', `${base}/conversas/00000000-0000-0000-0000-000000000000`, undefined, A)).status, 404);
+
+  // O receptor pode aceitar o handoff e a confirmação do transporte se perder: a chave permanece ambígua.
+  const r5 = await pedir('POST', url, { texto: 'Verifique outra coisa', referencias: [refs[0]], operationId: 'op-0003-ambig' }, A);
+  porta.falharDepoisDeAceitarContexto = true;
+  const queda = await pedir('POST', `${url}/${r5.corpo.id}/aprovacao`, { hash: r5.corpo.hash, confirmado: true }, A);
+  assert.equal(queda.status, 503); assert.equal(queda.corpo.codigo, 'DESPACHO_INCERTO');
+  const quantidadeAceita = porta.contextos.length;
+  const quedaDeNovo = await pedir('POST', `${url}/${r5.corpo.id}/aprovacao`, { hash: r5.corpo.hash, confirmado: true }, A);
+  assert.equal(quedaDeNovo.status, 409); assert.equal(quedaDeNovo.corpo.codigo, 'DESPACHO_INCERTO');
+  assert.equal(porta.contextos.length, quantidadeAceita, 'não há resend após aceitar e perder ack');
+});
+
+test('reinício converte claim de Orca em estado ambíguo e bloqueia retry', async () => {
+  const db = new DatabaseSync(':memory:'); const execucao = new Execucao(db, new ExecucaoFalsa()); const conexoes = new Conexoes(db, []);
+  const opcoes = { modo: () => 'orca' as const, aprovadores: () => [A] };
+  const primeiro = new Chat(db, execucao, conexoes, opcoes); const conversa = primeiro.criarConversa();
+  const mensagem = primeiro.rascunho(conversa.id, { texto: 'pedido', referencias: [{ tipo: 'video', valor: 'ep-1' }] }, A);
+  db.prepare("UPDATE morph_chat_mensagens SET estado = 'despachando', modo = 'orca', estado_despacho = 'claimed' WHERE id = ?").run(mensagem.id);
+  const reiniciado = new Chat(db, execucao, conexoes, opcoes);
+  const recuperada = reiniciado.obter(conversa.id).mensagensLista[0]!;
+  assert.equal(recuperada.estado, 'incerta'); assert.equal(recuperada.estadoDespacho, 'ambiguous');
+  await assert.rejects(() => reiniciado.aprovar(conversa.id, mensagem.id, { hash: mensagem.hash, confirmado: true }, A), (e: unknown) => e instanceof Error && 'codigo' in e && e.codigo === 'DESPACHO_INCERTO');
 });
 
 const falsa = resolve('server', 'test', 'fixtures', 'cli-falsa.mjs');
@@ -215,7 +241,7 @@ test('chat Standalone: o preset determina provedor/modelo/esforço executados (a
   assert.equal(aprovacao.status, 202, JSON.stringify(aprovacao.corpo));
   assert.equal(aprovacao.corpo.estado, 'enviada'); assert.equal(aprovacao.corpo.modelo.verificado, true); assert.equal(c.orca.contextos.length, 0, 'Standalone não passa pelo TARS');
   assert.equal(c.lancamentos.length, 1);
-  assert.deepEqual(c.lancamentos[0]!.args, ['--model', 'sonnet', '--effort', 'high', '--print', '--output-format', 'text'], 'a CLI roda o provedor claude com o modelo e o esforço do preset, não "a primeira pronta" (codex)');
+  assert.deepEqual(c.lancamentos[0]!.args, ['--model', 'sonnet', '--effort', 'high', '--print', '--permission-mode', 'plan', '--permission-prompts', 'none', '--output-format', 'text'], 'Claude fica em modo somente leitura no headless e usa o modelo/esforço do preset');
   await esperar(async () => (await c.pedir('POST', c.sync, {})).corpo.mensagensLista[0].estado === 'respondida');
   const m = (await c.pedir('GET', c.leitura)).corpo.mensagensLista[0];
   assert.equal(m.respostas.length, 1); assert.equal(m.respostas[0].origem, 'standalone');
@@ -229,6 +255,12 @@ test('chat Standalone: provedor incompatível ou CLI que não honra o preset é 
   const r1 = await so_codex.enviar();
   assert.equal(r1.aprovacao.status, 503); assert.equal(r1.aprovacao.corpo.codigo, 'EXECUTOR_REJEITADO'); assert.match(r1.aprovacao.corpo.erro, /nenhuma outra CLI/);
   assert.equal(so_codex.lancamentos.length, 0);
+  // 1b. Claude detectado, mas sem o modo plan/negação headless obrigatório: provider fica indisponível.
+  const claudeSemModo = { ...pronta('claude'), flagsPresentes: ['--print'], prontaParaExecutar: false };
+  const semSomenteLeitura = await montarStandalone(t, { executar: true, preset: true, detectadas: [claudeSemModo] });
+  const bloqueioModo = await semSomenteLeitura.enviar();
+  assert.equal(bloqueioModo.aprovacao.status, 503); assert.equal(bloqueioModo.aprovacao.corpo.codigo, 'EXECUTOR_REJEITADO');
+  assert.equal(semSomenteLeitura.lancamentos.length, 0, 'sem política somente leitura não há processo');
   // 2. MORPH_STANDALONE_CLI aponta para outra CLI que o preset: diverge, rejeita
   const preferida = await montarStandalone(t, { executar: true, preset: true, detectadas: [pronta('codex'), pronta('claude')], preferida: 'codex' });
   const r2 = await preferida.enviar();

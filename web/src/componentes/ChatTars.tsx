@@ -31,6 +31,7 @@ const rotuloTipo: Record<ReferenciaChat['tipo'], string> = { canal: 'Canal', vid
 function rotuloEstado(m: MensagemChat): string {
   if (m.estado === 'aguardando_aprovacao') return 'Rascunho: nada foi enviado. Confira as referências e aprove o envio.';
   if (m.estado === 'despachando') return 'Enviando...';
+  if (m.estado === 'incerta') return `Handoff incerto: confira o Item do TARS e reconcilie antes de qualquer novo envio. ${m.detalhe ?? ''}`;
   if (m.estado === 'respondida') return m.modo === 'orca' ? `Respondido pelo TARS${m.item ? ` (Item #${m.item})` : ''}` : 'Respondido pela CLI direta';
   if (m.estado === 'enviada') return m.modo === 'orca' ? `Enviado ao TARS${m.item ? ` (Item #${m.item})` : ''}, aguardando resposta` : 'Enviado à CLI direta, aguardando resposta';
   if (m.estado === 'falhou') return `Falhou: ${m.detalhe ?? 'sem detalhe'}`;
