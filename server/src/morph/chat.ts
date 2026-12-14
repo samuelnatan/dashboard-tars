@@ -256,14 +256,29 @@ export class Chat {
         limites: `Somente leitura; não altere arquivos nem inicie trabalho. Modelo: ${p.preset.provedor}/${p.preset.modelo}, esforço ${p.preset.esforco}.`, destino: `chat:${conversa.id}`,
       },
     };
+    // Só uma reserva NOVA, feita por este despacho com o executor autorizado, pode receber a mensagem. Uma execução `chat` já aberta
+    // (criada por outra rota, por outra conversa ou sobra anterior) é recusada: ela não foi lançada com este preset nem viu este prompt.
+    let reservou = false;
     let status;
-    try { status = await this.execucao.run(pedido); } catch (err) {
+    try {
+      status = await this.execucao.run(pedido, ref => {
+        reservou = true;
+        // amarra mensagem↔execução antes de qualquer lançamento; se falhar, a reserva é desfeita e nada executa
+        const ligou = this.db.prepare("UPDATE morph_chat_mensagens SET execucao_id = ?, modelo = ? WHERE id = ? AND estado = 'despachando' AND hash = ?").run(ref.id, JSON.stringify(modelo), l.id, l.hash);
+        if (Number(ligou.changes) !== 1) throw new ExecucaoErro(409, 'A mensagem não está mais em despacho; nada foi executado.');
+      });
+    } catch (err) {
+      // run desfaz a reserva ao falhar: a ligação gravada em aoReservar não pode sobrar apontando para uma execução apagada
+      if (reservou) this.db.prepare('UPDATE morph_chat_mensagens SET execucao_id = NULL WHERE id = ?').run(l.id);
       // Rejeição antes de lançar a CLI (provedor/flags/divergência de MORPH_STANDALONE_CLI): nada foi executado e nenhum sucesso é registrado.
       if (err instanceof ExecucaoErro && [409, 422, 503].includes(err.status)) return bloquear(err.status, err.message, 'EXECUTOR_REJEITADO', { modelo });
       return falhou(err, { modelo });
     }
-    const ocupada = this.db.prepare('SELECT id FROM morph_chat_mensagens WHERE execucao_id = ?').get(status.ref.id);
-    if (ocupada) return bloquear(409, 'Ainda há uma resposta em andamento para este vídeo/conversa; aguarde antes de enviar outra mensagem.', 'RESPOSTA_EM_ANDAMENTO', { modelo });
+    if (!reservou) {
+      const dona = this.db.prepare('SELECT id FROM morph_chat_mensagens WHERE execucao_id = ? AND id <> ?').get(status.ref.id, l.id);
+      if (dona) return bloquear(409, 'Ainda há uma resposta em andamento para este vídeo/conversa; aguarde antes de enviar outra mensagem.', 'RESPOSTA_EM_ANDAMENTO', { modelo });
+      return bloquear(409, 'Já existe uma execução "chat" aberta para este vídeo que não foi iniciada por esta aprovação; nada foi enviado. Aguarde ou cancele-a e aprove de novo.', 'EXECUCAO_CHAT_EXISTENTE', { modelo });
+    }
     this.conexoes.registrarEfetivo(status.ref.id, canal, etapa);
     this.db.prepare("UPDATE morph_chat_mensagens SET estado = 'enviada', modo = 'standalone', modelo = ?, execucao_id = ?, detalhe = NULL WHERE id = ?").run(JSON.stringify(modelo), status.ref.id, l.id);
   }

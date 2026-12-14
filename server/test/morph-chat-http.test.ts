@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { Chat } from '../src/morph/chat.js';
 import { tratarChat } from '../src/morph/chat-rotas.js';
 import { Conexoes } from '../src/morph/conexoes.js';
-import { Execucao, criarRoteadora } from '../src/morph/execucao.js';
+import { Execucao, ExecucaoErro, criarRoteadora, validarPedido } from '../src/morph/execucao.js';
 import { ExecucaoFalsa } from '../src/morph/execucao-fake.js';
 import { AdaptadorOrca } from '../src/morph/execucao-orca.js';
 import { AdaptadorStandalone, type Lancador } from '../src/morph/standalone/adaptador.js';
@@ -213,7 +213,7 @@ async function montarStandalone(t: import('node:test').TestContext, o: OpcoesSta
     const aprovacao = await pedir('POST', `${url}/${rascunho.corpo.id}/aprovacao`, { hash: rascunho.corpo.hash, confirmado: true });
     return { rascunho: rascunho.corpo, aprovacao };
   };
-  return { pedir, orca, db, lancamentos, enviar, sem: http, url: `/api/morph/chat/conversas/${conversa.id}`, sync: `/api/morph/chat/conversas/${conversa.id}/sincronizar`, leitura: `/api/morph/chat/conversas/${conversa.id}`, aprovacaoUrl: (id: string) => `${url}/${id}/aprovacao` };
+  return { pedir, orca, db, execucao, lancamentos, enviar, sem: http, url: `/api/morph/chat/conversas/${conversa.id}`, sync: `/api/morph/chat/conversas/${conversa.id}/sincronizar`, leitura: `/api/morph/chat/conversas/${conversa.id}`, aprovacaoUrl: (id: string) => `${url}/${id}/aprovacao` };
 }
 
 test('chat Standalone: sem identidade nada é lido, rascunhado nem executado', async t => {
@@ -301,6 +301,33 @@ test('chat Standalone: execução real desligada, CLI quebrada e resposta em and
   assert.equal((await lenta.enviar()).aprovacao.status, 202);
   const segunda = await lenta.enviar({ texto: 'Outra' });
   assert.equal(segunda.aprovacao.status, 409); assert.equal(segunda.aprovacao.corpo.codigo, 'RESPOSTA_EM_ANDAMENTO');
+});
+
+test('chat Standalone: execução chat já aberta (outra rota/preset) nunca é reaproveitada pela aprovação', async t => {
+  const c = await montarStandalone(t, { executar: true, preset: true });
+  const video = { tipo: 'video', valor: 'ep-001' };
+  // a rota HTTP genérica não abre a etapa reservada "chat"
+  assert.throws(() => validarPedido({ videoId: 'ep-001', etapa: 'chat', handoff }), (e: unknown) => e instanceof ExecucaoErro && e.status === 400);
+  // mesmo assim, uma execução chat aberta sem preset (sobra, outra conversa, escrita direta) existe para o mesmo vídeo
+  const generica = await c.execucao.run({ videoId: 'ep-001', etapa: 'chat', titulo: 'Genérica', handoff });
+  assert.equal(c.lancamentos.length, 1, 'a execução genérica lançou a CLI padrão uma vez, sem executor autorizado');
+  const antes = c.lancamentos.length;
+  const { rascunho, aprovacao } = await c.enviar({ referencias: [video, { tipo: 'canal', valor: 'canal-a' }] });
+  assert.equal(aprovacao.status, 409, JSON.stringify(aprovacao.corpo)); assert.equal(aprovacao.corpo.codigo, 'EXECUCAO_CHAT_EXISTENTE');
+  assert.equal(c.lancamentos.length, antes, 'nenhuma CLI/ferramenta extra foi executada');
+  const m = (await c.pedir('GET', c.leitura)).corpo.mensagensLista[0];
+  assert.equal(m.estado, 'nao_enviada'); assert.equal(m.execucaoId, null); assert.equal(m.respostas.length, 0);
+  assert.equal(c.db.prepare('SELECT COUNT(*) AS n FROM morph_execucoes WHERE video_id = ?').get('ep-001')!.n, 1, 'nenhuma reserva nova');
+  assert.equal(c.db.prepare('SELECT COUNT(*) AS n FROM morph_execucao_modelos').get()!.n, 0, 'o preset não é registrado como efetivo');
+  // com a execução antiga encerrada, a mesma aprovação (mesmo hash) despacha numa reserva nova ligada à mensagem
+  c.db.prepare("UPDATE morph_execucoes SET estado = 'falhou' WHERE id = ?").run(generica.ref.id);
+  const de_novo = await c.pedir('POST', c.aprovacaoUrl(rascunho.id), { hash: rascunho.hash, confirmado: true });
+  assert.equal(de_novo.status, 202, JSON.stringify(de_novo.corpo));
+  assert.notEqual(de_novo.corpo.execucaoId, generica.ref.id); assert.equal(c.lancamentos.length, antes + 1);
+  assert.deepEqual(c.lancamentos.at(-1)!.args.slice(0, 4), ['--model', 'sonnet', '--effort', 'high']);
+  // retry idempotente: nada novo é lançado
+  assert.equal((await c.pedir('POST', c.aprovacaoUrl(rascunho.id), { hash: rascunho.hash, confirmado: true })).status, 202);
+  assert.equal(c.lancamentos.length, antes + 1);
 });
 
 test('AdaptadorOrca lê a resposta do TARS só de comentários do bot dono do Item, depois do cursor e com o marcador do pedido', async () => {

@@ -25,6 +25,7 @@ export function validarPedido(corpo: Record<string, unknown>): PedidoDeEtapa {
   const h = corpo.handoff && typeof corpo.handoff === 'object' ? corpo.handoff as Record<string, unknown> : null;
   if (!ID.test(videoId)) throw new ExecucaoErro(400, 'videoId inválido.');
   if (!/^[a-z_]{2,40}$/.test(etapa)) throw new ExecucaoErro(400, 'etapa inválida.');
+  if (etapa === 'chat') throw new ExecucaoErro(400, 'A etapa "chat" é reservada ao chat contextual aprovado; ela não pode ser aberta por esta rota.');
   if (!h) throw new ExecucaoErro(400, 'handoff ausente.');
   const handoff = {
     ids: lista(h.ids), caminhos: lista(h.caminhos), delta: texto(h.delta, 2000), criterioDePronto: texto(h.criterioDePronto, 1000),
