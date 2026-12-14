@@ -314,7 +314,7 @@ export const server = createServer(async (req, res) => {
           return error instanceof MotorIndisponivel ? json(503, { erro: error.message }) : json(502, { erro: 'Falha ao consultar o Motor MORPH.' });
         }
       }
-      if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, editorRenderJobs, render, req, path, json)) return;
+      if (await tratarTimeline(arquivos, morph, producao, execucao, timelinePersistencia, editorRenderJobs, render, req, path, json, res)) return;
       try { if (await tratarMemoria(memoria, req, path, searchParams, json, req2 => identidadeAutenticada(req2, host))) return; } catch (error) { if (error instanceof RequisicaoInvalida || error instanceof SyntaxError) return json(400, { erro: 'Requisição inválida.' }); throw error; }
       if (await rotasRender(req, path, { fila: render.fila, despachante: render.despachante, recebedor: render.recebedor, token: render.token,
         editorAsset: (jobId, assetId, sha256) => editorRenderJobs.asset(jobId, assetId, sha256) }, json, res)) return;

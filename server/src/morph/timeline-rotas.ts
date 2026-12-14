@@ -1,4 +1,6 @@
-import type { IncomingMessage } from 'node:http';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { rotasMorph } from '../../../shared/morph.js';
 import type { Morph } from './index.js';
 import { lerCorpo } from '../http.js';
@@ -41,12 +43,12 @@ const invalidacaoDocumento = (render: boolean) => ({ versao: 0, escopo: 'documen
 
 /** Ponte segura entre as vistas MORPH e a fonte persistida do motor. Nenhum request do browser chega à porta 4330. */
 export async function tratarTimeline(arquivos: Arquivos, morph: Pick<Morph, 'porta'>, producao: Producao, execucao: Execucao, persistencia: TimelinePersistencia,
-  editorJobs: EditorRenderJobs, render: Render, req: IncomingMessage, path: string, json: Resposta): Promise<boolean> {
+  editorJobs: EditorRenderJobs, render: Render, req: IncomingMessage, path: string, json: Resposta, res?: ServerResponse): Promise<boolean> {
   if (path !== BASE && !path.startsWith(BASE + '/')) return false;
   const partes = path.slice(BASE.length).split('/').filter(Boolean).map(decodeURIComponent);
   try {
-    if (partes.length < 2 || partes.length > 4) { json(404, { erro: 'Rota de timeline inexistente.' }); return true; }
-    const [canal, episodio, acao, jobId] = partes;
+    if (partes.length < 2 || partes.length > 5) { json(404, { erro: 'Rota de timeline inexistente.' }); return true; }
+    const [canal, episodio, acao, jobId, artefato] = partes;
     if (acao === 'editor-jobs') {
       if (req.method === 'POST' && !jobId) {
         const corpo = await lerCorpoEditor(req);
@@ -55,12 +57,26 @@ export async function tratarTimeline(arquivos: Arquivos, morph: Pick<Morph, 'por
         json(resultado.reaproveitado ? 200 : 202, resultado);
         return true;
       }
-      if (req.method === 'GET' && jobId) {
+      if (req.method === 'GET' && jobId && !artefato) {
         const job = render.fila.obter(jobId);
         let recebido = render.recebedor?.obter(jobId) ?? null;
         if (job.estado === 'concluido' && !recebido && render.recebedor) recebido = await render.recebedor.receber(jobId);
         const resultado = await editorJobs.status(jobId, recebido);
-        json(200, { ...resultado, previsualizacaoUrl: resultado.recebido && !resultado.stale ? `${rotasMorph.render}/jobs/${encodeURIComponent(jobId)}/arquivo` : null });
+        json(200, { ...resultado, previsualizacaoUrl: resultado.recebido && !resultado.stale ? `${BASE}/${encodeURIComponent(canal!)}/${encodeURIComponent(episodio!)}/editor-jobs/${encodeURIComponent(jobId)}/arquivo` : null });
+        return true;
+      }
+      if (req.method === 'GET' && jobId && artefato === 'arquivo') {
+        if (!res || !render.recebedor) { json(404, { erro: 'Prévia recebida indisponível.' }); return true; }
+        const job = render.fila.obter(jobId);
+        let recebido = render.recebedor.obter(jobId);
+        if (job.estado === 'concluido' && !recebido) recebido = await render.recebedor.receber(jobId);
+        const estadoAtual = await editorJobs.status(jobId, recebido);
+        if (estadoAtual.stale || !estadoAtual.recebido) { json(409, { erro: 'A prévia pertence a uma revisão superada ou ainda não foi recebida.', codigo: 'PREVIEW_STALE' }); return true; }
+        const caminho = render.recebedor.arquivoRecebido(jobId);
+        if (!caminho) { json(404, { erro: 'Prévia recebida indisponível.' }); return true; }
+        const tamanho = (await stat(caminho)).size;
+        res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': tamanho, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        createReadStream(caminho).pipe(res);
         return true;
       }
       if (req.method === 'POST' && jobId) {

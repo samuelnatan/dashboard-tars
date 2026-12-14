@@ -6,6 +6,8 @@ const SHA = /^[a-f0-9]{64}$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const REL = /^[A-Za-z0-9._/-]{1,240}$/;
 const MAX_SNAPSHOT = 2_000_000;
+export const MAX_EDITOR_ASSET_BYTES = 64_000_000;
+export const MAX_EDITOR_ASSETS_BYTES = 96_000_000;
 
 export class EditorRenderErro extends Error {
   constructor(readonly status: number, readonly codigo: string, mensagem: string) { super(mensagem); }

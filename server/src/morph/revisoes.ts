@@ -321,7 +321,9 @@ export class Revisoes {
       const rev = await this.gravarRevisao(ctx, canal, episodio, {
         origin, autor, timeline, parentId: cabeca?.id ?? null, nota, dnaVersao, modelos, restauradaDe: null,
       });
-      if (limpar) this.db.prepare('DELETE FROM morph_rascunhos WHERE canal=? AND episodio=? AND autor=?').run(canal, episodio, autor);
+      if (limpar && corpo.preservarRascunho === true) {
+        this.db.prepare('UPDATE morph_rascunhos SET base_revisao_id=? WHERE canal=? AND episodio=? AND autor=?').run(rev.id, canal, episodio, autor);
+      } else if (limpar) this.db.prepare('DELETE FROM morph_rascunhos WHERE canal=? AND episodio=? AND autor=?').run(canal, episodio, autor);
       return { revisao: rev, aprovacoesSuperadas: this.superadas(canal, episodio, cabeca) };
     });
   }

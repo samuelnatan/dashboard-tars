@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import type { EditorRenderSnapshot } from '../../shared/morph.js';
 import { EditorRenderErro, EditorRenderJobs, hashEditorInput, validarEditorSnapshot } from '../src/morph/editor-render.js';
 import { Despachante } from '../src/morph/despachante.js';
 import { FilaRender } from '../src/morph/fila.js';
+import { blobDeHash } from '../src/morph/arquivos.js';
 import { tratarTimeline } from '../src/morph/timeline-rotas.js';
 
 function setup() {
@@ -135,4 +140,58 @@ test('edição nova cancela job editor ainda pendente ou executando e fences seu
   assert.equal(status.job.estado, 'cancelado');
   assert.throws(() => fila.concluir(job.id, lease.cerca, { nome: 'late.mp4', caminho: 'late.mp4', sha256: 'c'.repeat(64), bytes: 1,
     duracao_s: 1, streams: [{ tipo: 'video', codec: 'h264', largura: 854, altura: 480 }], volume_medio_db: null }), /cancelado/);
+});
+
+test('fetch do artefato revalida a revisão e recusa URL antiga antes de abrir o arquivo', async () => {
+  const { jobs, fila, editor, setHead } = setup();
+  const { job } = await jobs.criar('jardim-vertical', 'ep05', editor);
+  const lease = fila.reivindicar('sampc')!;
+  const sha = 'c'.repeat(64);
+  fila.concluir(job.id, lease.cerca, { nome: 'preview.mp4', caminho: 'preview.mp4', sha256: sha, bytes: 123,
+    duracao_s: 1, streams: [{ tipo: 'video', codec: 'h264', largura: 854, altura: 480 }, { tipo: 'audio', codec: 'aac', duracao_s: 1 }], volume_medio_db: -20 });
+  const recebido = { job_id: job.id, nome: 'preview.mp4', sha256: sha, bytes: 123, caminho: 'received/hash/preview.mp4', recebido_em: new Date().toISOString() };
+  setHead('rev-0002', 'd'.repeat(64));
+  let opened = 0;
+  const response: { value?: { status: number; body: any } } = {};
+  const req = Readable.from([]) as Readable & { method: string };
+  req.method = 'GET';
+  const res = { writeHead() { opened++; return this; }, end() { opened++; return this; } };
+  await tratarTimeline({} as never, {} as never, {} as never, {} as never, {} as never, jobs,
+    { fila, despachante: null, recebedor: { obter: () => recebido, receber: async () => recebido, arquivoRecebido: () => { opened++; return 'preview.mp4'; } } as never } as never,
+    req as never, `/api/morph/timeline/jardim-vertical/ep05/editor-jobs/${job.id}/arquivo`,
+    (status, body) => { response.value = { status, body }; }, res as never);
+  assert.equal(response.value?.status, 409);
+  assert.equal(response.value?.body.codigo, 'PREVIEW_STALE');
+  assert.equal(opened, 0, 'no stale artifact file is opened or streamed');
+});
+
+test('staging aplica limite individual e agregado antes de criar job ou codificar base64', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'morph-editor-size-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const validarTamanhos = async (sizes: number[]) => {
+    const db = new DatabaseSync(':memory:');
+    const fila = new FilaRender(db);
+    const activos = [] as { id: string; sha256: string }[];
+    const assets = [] as { id: string; sha256: string; relativePath: string }[];
+    for (let i = 0; i < sizes.length; i++) {
+      const bytes = Buffer.alloc(sizes[i]!, i + 1);
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      const id = `asset-${i}`;
+      const destino = join(root, blobDeHash(sha256));
+      await mkdir(join(destino, '..'), { recursive: true });
+      await writeFile(destino, bytes);
+      activos.push({ id, sha256 });
+      assets.push({ id, sha256, relativePath: `assets/${id}.bin` });
+    }
+    const revision = { id: 'rev-0001', hash: 'a'.repeat(64), ativos: activos };
+    const timeline = { sequencias: [] };
+    const revisoes = { abrir: async () => ({ revisao: revision, timeline }), listar: async () => ({ cabeca: revision.id, revisoes: [{ ...revision, atual: true }] }) };
+    const jobs = new EditorRenderJobs(db, fila, revisoes, { pastaDoCanal: async () => root } as never, { porAsset: 10, total: 15 });
+    const unsigned = { projectId: 'scratch', revisionId: revision.id, operationId: `cap-${sizes.join('-')}`, operation: 'preview' as const, sceneIds: [] as string[], profile: '480p' as const,
+      snapshot: { ...timeline, revisionHash: revision.hash }, assets };
+    const editor = { ...unsigned, inputHash: hashEditorInput(unsigned) };
+    return jobs.criar('jardim-vertical', 'ep05', editor);
+  };
+  await assert.rejects(() => validarTamanhos([11]), /per-file byte limit/);
+  await assert.rejects(() => validarTamanhos([8, 8]), /aggregate byte limit/);
 });

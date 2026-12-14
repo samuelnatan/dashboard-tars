@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { LinhaMorphDocumento } from '../../../shared/morph';
+import type { EditorRenderSnapshot, LinhaMorphDocumento } from '../../../shared/morph';
 import { rotasMorph } from '../../../shared/morph';
+import { apararQuadros, deslocamentoSemColisao, imantarQuadro } from '../lib/morphTimelineGestures';
 import '../estilos/morph-timeline.css';
 
 interface Canal { id: string; nome: string }
@@ -8,9 +9,11 @@ interface Episodio { episodio: string; titulo: string; motor: { projeto: string;
 interface Erro { erro?: string; codigo?: string }
 type Vista = 'storyboard' | 'blocos' | 'timeline';
 type Invalidacao = { versao: number; escopo: 'documento' | 'cena' | 'bloco'; alvo?: number; dependencias: string[]; estado: 'pendente' | 'nao_afetado'; vistoEm: string | null; atualizadoEm: string } | null;
-type Documento = { documento: LinhaMorphDocumento['documento'] & { somente_leitura?: boolean }; duracao: number; pode_desfazer: boolean; pode_refazer: boolean; avisos: string[]; invalidacao?: Invalidacao; itemTars?: number | null; regeneracao?: { cenas: number[]; blocosProntos: number[]; desdeBloco: string[] } };
+type Documento = { documento: LinhaMorphDocumento['documento'] & { somente_leitura?: boolean }; duracao: number; pode_desfazer: boolean; pode_refazer: boolean; avisos: string[]; projeto?: string; invalidacao?: Invalidacao; itemTars?: number | null; regeneracao?: { cenas: number[]; blocosProntos: number[]; desdeBloco: string[] } };
 type Clipe = LinhaMorphDocumento['documento']['sequencias'][number]['clipes'][number];
 type Trilha = LinhaMorphDocumento['documento']['sequencias'][number]['trilhas'][number];
+type EditorJob = { id: string; estado: string; progresso: number; mensagem: string | null; erro: string | null };
+type EditorJobStatus = { job: EditorJob; stale: boolean; recebido: { sha256: string; bytes: number } | null; previsualizacaoUrl: string | null };
 
 async function respostaJson<T>(res: Response): Promise<T> {
   const body = await res.json() as T & Erro;
@@ -26,6 +29,22 @@ async function lerCanais(): Promise<Canal[]> {
 const segundos = (q: number, qps: number) => `${(q / qps).toFixed(2)} s`;
 const cenaDe = (c: Clipe) => typeof c.origem?.cena === 'number' ? c.origem.cena : null;
 const blocoDe = (c: Clipe) => typeof c.origem?.bloco === 'number' ? c.origem.bloco : null;
+const canonico = (v: unknown): string => JSON.stringify(ordenar(v));
+function ordenar(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(ordenar);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([, item]) => item !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([k, item]) => [k, ordenar(item)]));
+  return v;
+}
+async function hashSnapshot(snapshot: unknown): Promise<string> {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonico(snapshot)));
+  return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function caminhoRelativoSeguro(value: unknown): string {
+  if (typeof value !== 'string' || !value || /^[A-Za-z]:/.test(value) || value.startsWith('/') || value.includes('\\')) throw new Error('O manifesto contém caminho de asset absoluto ou inválido.');
+  const partes = value.split('/');
+  if (partes.some(p => !p || p === '.' || p === '..') || !/^(assets|midia|cenas|saida)\//.test(value)) throw new Error('O caminho do asset não é relativo ao projeto MORPH.');
+  return value;
+}
 
 export function TimelineMorph() {
   const [canais, setCanais] = useState<Canal[]>([]);
@@ -43,6 +62,9 @@ export function TimelineMorph() {
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
   const [pedidoTars, setPedidoTars] = useState('');
   const [quadroCorte, setQuadroCorte] = useState<number | null>(null);
+  const [editorJobId, setEditorJobId] = useState('');
+  const [editorJob, setEditorJob] = useState<EditorJobStatus | null>(null);
+  const [editorBusy, setEditorBusy] = useState(false);
 
   useEffect(() => {
     let ativo = true;
@@ -55,7 +77,7 @@ export function TimelineMorph() {
     let ativo = true;
     void fetch(`/api/morph/arquivos/canais/${encodeURIComponent(canal)}/episodios`, { cache: 'no-store' })
       .then(res => respostaJson<{ episodios: Episodio[] }>(res))
-      .then(body => { if (ativo) { setEstado(null); setErro(''); setEpisodios(body.episodios); setEpisodio(body.episodios[0]?.episodio ?? ''); } })
+      .then(body => { if (ativo) { setEstado(null); setErro(''); setEditorJobId(''); setEditorJob(null); setEpisodios(body.episodios); setEpisodio(body.episodios[0]?.episodio ?? ''); } })
       .catch(e => { if (ativo) setErro(e instanceof Error ? e.message : 'Não foi possível carregar os episódios.'); });
     return () => { ativo = false; };
   }, [canal]);
@@ -65,10 +87,30 @@ export function TimelineMorph() {
     let ativo = true;
     void fetch(`${rotasMorph.timeline}/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}`, { cache: 'no-store' })
       .then(res => respostaJson<Documento>(res))
-      .then(atual => { if (ativo) { setErro(''); setMensagem(''); setEstado(atual); setSelecionado(atual.documento.sequencias[0]?.clipes[0]?.id ?? ''); } })
+      .then(atual => { if (ativo) { setErro(''); setMensagem(''); setEditorJobId(''); setEditorJob(null); setEstado(atual); setSelecionado(atual.documento.sequencias[0]?.clipes[0]?.id ?? ''); } })
       .catch(e => { if (ativo) setErro(e instanceof Error ? e.message : 'Não foi possível abrir a timeline deste episódio.'); });
     return () => { ativo = false; };
   }, [canal, episodio]);
+
+  useEffect(() => {
+    if (!editorJobId || !canal || !episodio) return;
+    let ativo = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const consultar = async () => {
+      try {
+        const base = `${rotasMorph.timeline}/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}/editor-jobs/${encodeURIComponent(editorJobId)}`;
+        const atual = await respostaJson<EditorJobStatus>(await fetch(base, { cache: 'no-store' }));
+        if (!ativo) return;
+        setEditorJob(atual);
+        const terminal = atual.stale || ['falhou', 'cancelado'].includes(atual.job.estado) || (atual.job.estado === 'concluido' && Boolean(atual.recebido));
+        if (!terminal) timer = setTimeout(() => { void consultar(); }, 1200);
+      } catch (e) {
+        if (ativo) setErro(e instanceof Error ? e.message : 'Não foi possível consultar a fila do preview MORPH.');
+      }
+    };
+    void consultar();
+    return () => { ativo = false; if (timer) clearTimeout(timer); };
+  }, [canal, episodio, editorJobId]);
 
   const sequencia = estado?.documento.sequencias.find(s => s.id === (estado.documento as { aberta?: string }).aberta) ?? estado?.documento.sequencias[0];
   const clipes = useMemo(() => sequencia?.clipes ?? [], [sequencia]);
@@ -100,6 +142,10 @@ export function TimelineMorph() {
     if (!canal || !episodio) return Promise.resolve();
     const executar = async () => {
       ocupadoRef.current = true; setOcupado(true); setErro(''); setMensagem('');
+      if (['op', 'desfazer', 'refazer'].includes(acao) && editorJob) {
+        setEditorJob(prev => prev ? { ...prev, stale: true, previsualizacaoUrl: null } : prev);
+        if (['pendente', 'executando'].includes(editorJob.job.estado)) void cancelarEditor();
+      }
       try {
         const res = await fetch(`${rotasMorph.timeline}/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}/${acao}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel': '1', Accept: 'application/json' }, body: JSON.stringify(corpo),
@@ -125,6 +171,65 @@ export function TimelineMorph() {
   const editar = (campos: Record<string, unknown>) => clip && operar('editar', { clipe: clip.id, ...campos });
   const valorRascunho = (chave: string, atual: string | number) => rascunhos[`${clip?.id}:${chave}`] ?? String(atual);
   const mudarRascunho = (chave: string, valor: string) => setRascunhos(atual => ({ ...atual, [`${clip?.id}:${chave}`]: valor }));
+  const enfileirarEditor = async (operacao: EditorRenderSnapshot['operation'], sceneIds: string[] = []) => {
+    if (!canal || !episodio || !estado?.projeto || ocupadoRef.current || editorBusy) return;
+    setEditorBusy(true); setErro(''); setMensagem(''); setEditorJobId(''); setEditorJob(null);
+    try {
+      const baseRevisoes = `/api/morph/revisoes/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}`;
+      const episodioInfo = await respostaJson<{ ativos: { id: string; sha256: string; caminho: string | null }[] }>(await fetch(`/api/morph/arquivos/canais/${encodeURIComponent(canal)}/episodios/${encodeURIComponent(episodio)}`, { cache: 'no-store' }));
+      const porId = new Map(episodioInfo.ativos.map(a => [a.id, a]));
+      const acervo = estado.documento.acervo ?? {};
+      const assets = Object.entries(acervo).map(([id, media]) => {
+        const ativo = porId.get(id);
+        if (!ativo || !/^[a-f0-9]{64}$/.test(ativo.sha256)) throw new Error(`Asset ${id} nao esta ligado por SHA ao manifesto OCE-67 atual.`);
+        const relativePath = caminhoRelativoSeguro(media.caminho);
+        if (typeof media.sha256 === 'string' && media.sha256.toLowerCase() !== ativo.sha256) throw new Error(`SHA do asset ${id} diverge entre o documento e OCE-67.`);
+        return { id, sha256: ativo.sha256, relativePath };
+      });
+      const timeline = { ...structuredClone(estado.documento), ativos: assets.map(a => ({ id: a.id, sha256: a.sha256, papel: null })) };
+      const rascunho = await respostaJson<{ rascunho: { seq: number; timeline: Record<string, unknown> } | null }>(await fetch(`${baseRevisoes}/rascunho`, { cache: 'no-store' }));
+      if (rascunho.rascunho && canonico(rascunho.rascunho.timeline) !== canonico(timeline)) throw new Error('Ha um rascunho OCE-67 diferente; ele foi preservado. Reabra ou reconcilie esse rascunho antes do preview.');
+      const fingerprint = await hashSnapshot({ projectId: estado.projeto, operation: operacao, sceneIds, profile: '480p', snapshot: timeline, assets } as Omit<EditorRenderSnapshot, 'inputHash' | 'revisionId' | 'operationId'> & Partial<Pick<EditorRenderSnapshot, 'revisionId' | 'operationId'>>);
+      const retryKey = `morph-editor-retry:${canal}:${episodio}`;
+      let editor: EditorRenderSnapshot | null = null;
+      try {
+        const pending = JSON.parse(sessionStorage.getItem(retryKey) ?? 'null') as { fingerprint?: string; editor?: EditorRenderSnapshot } | null;
+        if (pending?.fingerprint === fingerprint && pending.editor) editor = pending.editor;
+      } catch { sessionStorage.removeItem(retryKey); }
+      if (!editor) {
+        if (!rascunho.rascunho) await respostaJson(await fetch(`${baseRevisoes}/rascunho/autosave`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel': '1', Accept: 'application/json' }, body: JSON.stringify({ seq: 0, timeline }),
+        }));
+        const salvo = await respostaJson<{ revisao: { id: string; hash: string } }>(await fetch(`${baseRevisoes}/revisoes`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel': '1', Accept: 'application/json' },
+          body: JSON.stringify({ origem: 'MANUAL', nota: 'Snapshot MORPH para preview/regeneracao', preservarRascunho: true }),
+        }));
+        const unsigned: Omit<EditorRenderSnapshot, 'inputHash'> = {
+          projectId: estado.projeto, revisionId: salvo.revisao.id, operationId: crypto.randomUUID(), operation: operacao, sceneIds, profile: '480p',
+          snapshot: { ...timeline, revisionHash: salvo.revisao.hash }, assets,
+        };
+        editor = { ...unsigned, inputHash: await hashSnapshot(unsigned) };
+      }
+      const baseJobs = `${rotasMorph.timeline}/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}/editor-jobs`;
+      sessionStorage.setItem(retryKey, JSON.stringify({ fingerprint, editor }));
+      const criado = await respostaJson<{ job: EditorJob; reaproveitado: boolean }>(await fetch(baseJobs, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel': '1', Accept: 'application/json' }, body: JSON.stringify({ editor }),
+      }));
+      sessionStorage.removeItem(retryKey);
+      setEditorJobId(criado.job.id);
+      setEditorJob({ job: criado.job, stale: false, recebido: null, previsualizacaoUrl: null });
+      setMensagem(criado.reaproveitado ? 'Pedido idempotente retomado na Render Farm.' : 'Preview enfileirado; o rascunho OCE-67 foi mantido.');
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Nao foi possivel salvar o snapshot OCE-67 e enfileirar.'); }
+    finally { setEditorBusy(false); }
+  };
+  const cancelarEditor = async () => {
+    if (!editorJobId || !canal || !episodio) return;
+    try {
+      const base = `${rotasMorph.timeline}/${encodeURIComponent(canal)}/${encodeURIComponent(episodio)}/editor-jobs/${encodeURIComponent(editorJobId)}`;
+      const atual = await respostaJson<{ job: EditorJob }>(await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel': '1', Accept: 'application/json' }, body: '{}' }));
+      setEditorJob(prev => prev ? { ...prev, job: atual.job } : prev);
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Nao foi possivel cancelar o job editor.'); }
+  };
   const mover = (c: Clipe, direcao: -1 | 1) => {
     const passo = snap ? qps : 1;
     const alvo = Math.max(0, c.inicio + direcao * passo);
@@ -135,7 +240,7 @@ export function TimelineMorph() {
   const pedirRegeracaoCena = async (c: Clipe) => {
     const n = cenaDe(c);
     if (n === null || !estado?.regeneracao?.cenas.includes(n) || !window.confirm(`Pedir ao motor para regenerar a mídia da cena ${n + 1}? Isso pode acionar provedores configurados.`)) return;
-    await mutar('regenerar-cena', { cena: n, confirmado: true });
+    await enfileirarEditor('regenerate_scene', [String(n)]);
   };
   const pedirRegeracaoBloco = async (n: number, desde: string) => {
     if (!estado?.regeneracao?.blocosProntos.includes(n) || !window.confirm(`Pedir ao motor para refazer o bloco ${n} desde ${desde}? Isso pode acionar provedores configurados.`)) return;
@@ -172,6 +277,16 @@ export function TimelineMorph() {
 
       {erro && <div className="morph-timeline__alerta"><p role="alert">{erro}</p><button type="button" disabled={ocupado} onClick={() => void recarregar()}>Recarregar documento</button></div>}
       {mensagem && <p className="morph-timeline__mensagem" role="status">{mensagem}</p>}
+      {editorJob && <section className="morph-timeline__invalidacao" aria-label="Estado do preview MORPH">
+        <div><strong>{editorJob.stale ? 'Preview obsoleto descartado' : `Render Farm · ${editorJob.job.estado}`}</strong>
+          <span>Job {editorJob.job.id} · {Math.round(editorJob.job.progresso * 100)}%</span>
+          {editorJob.job.mensagem && <span>{editorJob.job.mensagem}</span>}
+          {editorJob.job.erro && <span role="alert">{editorJob.job.erro}</span>}
+          {!editorJob.stale && <progress max={1} value={editorJob.job.progresso} aria-label="Progresso do preview" />}
+        </div>
+        {['pendente', 'executando'].includes(editorJob.job.estado) && <button type="button" onClick={() => void cancelarEditor()}>Cancelar preview</button>}
+        {!editorJob.stale && editorJob.recebido && editorJob.previsualizacaoUrl && <video controls playsInline preload="metadata" src={editorJob.previsualizacaoUrl} aria-label="Preview MORPH com áudio" />}
+      </section>}
       {estado && invalidacao && <aside className={`morph-timeline__invalidacao is-${invalidacao.estado}`} aria-label="Estado das dependências">
         <div><strong>{invalidacao.estado === 'pendente' ? 'Dependências pendentes' : 'Nenhuma dependência de montagem afetada'}</strong><span>Documento v{invalidacao.versao} · {invalidacao.escopo}{invalidacao.alvo === undefined ? '' : ` ${invalidacao.alvo + (invalidacao.escopo === 'cena' ? 1 : 0)}`}</span>
           {invalidacao.dependencias.length > 0 && <span>Requer atualização: {invalidacao.dependencias.join(', ')}</span>}
@@ -188,6 +303,7 @@ export function TimelineMorph() {
           </div>
           <div className="morph-timeline__acoes">
             <label className="morph-timeline__snap"><input type="checkbox" checked={snap} onChange={e => setSnap(e.target.checked)} /> Snap · {snap ? '1 s' : '1 quadro'}</label>
+            <button type="button" disabled={ocupado || editorBusy || somenteLeitura || !estado.projeto} onClick={() => void enfileirarEditor('preview')}>Gerar preview 480p</button>
             <button type="button" disabled={!estado.pode_desfazer || ocupado || somenteLeitura} onClick={() => void mutar('desfazer', {})}>Desfazer</button>
             <button type="button" disabled={!estado.pode_refazer || ocupado || somenteLeitura} onClick={() => void mutar('refazer', {})}>Refazer</button>
           </div>
@@ -210,7 +326,7 @@ export function TimelineMorph() {
         </div>}
 
         {vista === 'timeline' && <div className="morph-timeline__trilhas" aria-label="Projeção multitrilha">
-          {trilhas.map(t => <Track key={t.id} trilha={t} clipes={clipes.filter(c => c.trilha === t.id)} duracao={duracao} selecionar={selecionar} selecionado={selecionado} qps={qps} ocupado={ocupado} edicaoBloqueada={somenteLeitura} alterarTrilha={(valor) => void operar('trilha', { acao: 'trancada', trilha: t.id, valor })} />)}
+          {trilhas.map(t => <Track key={t.id} trilha={t} clipes={clipes.filter(c => c.trilha === t.id)} todosClipes={clipes} duracao={duracao} snap={snap} qps={qps} selecionar={selecionar} selecionado={selecionado} ocupado={ocupado} edicaoBloqueada={somenteLeitura} mover={(id, delta) => void operar('mover', { clipes: [id], delta })} aparar={(id, side, frame) => void operar('aparar', { clipe: id, lado: side, quadro: frame })} alterarTrilha={(valor) => void operar('trilha', { acao: 'trancada', trilha: t.id, valor })} />)}
         </div>}
 
         {clip && <section className="morph-timeline__inspetor" aria-label="Propriedades do clipe selecionado">
@@ -240,8 +356,41 @@ export function TimelineMorph() {
   );
 }
 
-function Track({ trilha, clipes, duracao, selecionar, selecionado, qps, ocupado, edicaoBloqueada, alterarTrilha }: { trilha: Trilha; clipes: Clipe[]; duracao: number; selecionar: (id: string) => void; selecionado: string; qps: number; ocupado: boolean; edicaoBloqueada: boolean; alterarTrilha: (valor: boolean) => void }) {
+function Track({ trilha, clipes, todosClipes, duracao, snap, selecionar, selecionado, qps, ocupado, edicaoBloqueada, mover, aparar, alterarTrilha }: { trilha: Trilha; clipes: Clipe[]; todosClipes: Clipe[]; duracao: number; snap: boolean; selecionar: (id: string) => void; selecionado: string; qps: number; ocupado: boolean; edicaoBloqueada: boolean; mover: (id: string, delta: number) => void; aparar: (id: string, side: 'esq' | 'dir', frame: number) => void; alterarTrilha: (valor: boolean) => void }) {
+  const gesture = useRef<{ clip: Clipe; startX: number; side: 'mover' | 'esq' | 'dir'; changed: boolean; delta?: number; frame?: number } | null>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
+  const down = (event: React.PointerEvent<HTMLButtonElement>, clip: Clipe) => {
+    if (ocupado || edicaoBloqueada || trilha.trancada || event.button !== 0) return;
+    event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); selecionar(clip.id);
+    const rect = event.currentTarget.getBoundingClientRect(), edge = Math.min(8, rect.width / 5);
+    gesture.current = { clip, startX: event.clientX, side: event.clientX - rect.left < edge ? 'esq' : rect.right - event.clientX < edge ? 'dir' : 'mover', changed: false };
+  };
+  const move = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const g = gesture.current, line = lineRef.current;
+    if (!g || !line) return;
+    const frameDelta = Math.round((event.clientX - g.startX) * duracao / line.clientWidth);
+    const snapFrames = snap ? qps : 1;
+    let delta = Math.round(frameDelta / snapFrames) * snapFrames;
+    if (delta === 0) return;
+    if (g.side === 'mover') {
+      const targets = todosClipes.filter(other => other.id !== g.clip.id).flatMap(other => [{ quadro: other.inicio, tipo: 'borda' }, { quadro: other.inicio + other.dur, tipo: 'borda' }]);
+      const start = imantarQuadro(g.clip.inicio + delta, targets, snap, null, Math.max(1, Math.ceil(9 * duracao / line.clientWidth)));
+      delta = deslocamentoSemColisao([g.clip], start.quadro - g.clip.inicio, todosClipes.filter(other => other.id !== g.clip.id)) ?? 0;
+      if (delta) { g.changed = true; g.delta = delta; }
+    } else {
+      const end = g.side === 'esq' ? g.clip.inicio + delta : g.clip.inicio + g.clip.dur + delta;
+      const trimmed = apararQuadros(g.clip, g.side, end, todosClipes.filter(other => other.trilha === g.clip.trilha && other.id !== g.clip.id));
+      g.changed = trimmed.inicio !== g.clip.inicio || trimmed.dur !== g.clip.dur;
+      g.frame = g.side === 'esq' ? trimmed.inicio : trimmed.inicio + trimmed.dur;
+    }
+  };
+  const up = () => {
+    const g = gesture.current; gesture.current = null;
+    if (!g?.changed) return;
+    if (g.side === 'mover' && g.delta) mover(g.clip.id, g.delta);
+    else if (g.side !== 'mover' && g.frame !== undefined) aparar(g.clip.id, g.side, g.frame);
+  };
   return <section className="morph-timeline__trilha"><header><div><strong>{trilha.nome}</strong><small>{trilha.tipo} · {clipes.length} clipe(s)</small></div><button type="button" aria-pressed={Boolean(trilha.trancada)} disabled={ocupado || edicaoBloqueada} onClick={() => alterarTrilha(!trilha.trancada)}>{trilha.trancada ? 'Destrancar trilha' : 'Trancar trilha'}</button></header>
-    <div className="morph-timeline__linha" style={{ minWidth: `${Math.max(100, duracao / qps * 28)}%` }}>{clipes.map(c => <button type="button" key={c.id} className={`morph-timeline__clip${c.id === selecionado ? ' is-selected' : ''}`} style={{ left: `${c.inicio / Math.max(1, duracao) * 100}%`, width: `${Math.max(1.6, c.dur / Math.max(1, duracao) * 100)}%` }} onClick={() => selecionar(c.id)} title={`${c.nome || c.id}: ${segundos(c.inicio, qps)} · ${segundos(c.dur, qps)}`}><strong>{c.nome || c.tipo}</strong><small>{segundos(c.dur, qps)}</small></button>)}</div>
+    <div className="morph-timeline__linha" ref={lineRef} style={{ minWidth: `${Math.max(100, duracao / qps * 28)}%` }}>{clipes.map(c => <button type="button" key={c.id} className={`morph-timeline__clip${c.id === selecionado ? ' is-selected' : ''}`} style={{ left: `${c.inicio / Math.max(1, duracao) * 100}%`, width: `${Math.max(1.6, c.dur / Math.max(1, duracao) * 100)}%`, cursor: trilha.trancada ? 'not-allowed' : 'grab', touchAction: 'none' }} onPointerDown={event => down(event, c)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => selecionar(c.id)} title={`${c.nome || c.id}: ${segundos(c.inicio, qps)} · ${segundos(c.dur, qps)} (drag para mover; bordas para aparar)`}><strong>{c.nome || c.tipo}</strong><small>{segundos(c.dur, qps)}</small></button>)}</div>
   </section>;
 }

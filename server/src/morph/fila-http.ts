@@ -8,6 +8,7 @@ import { lerCorpo } from '../http.js';
 import type { Despachante } from './despachante.js';
 import type { Recebedor } from './recebedor.js';
 import { ErroFila, type FilaRender } from './fila.js';
+import { MAX_EDITOR_ASSET_BYTES } from './editor-contract.js';
 
 export interface ContextoRender {
   fila: FilaRender;
@@ -57,6 +58,7 @@ export async function rotasRender(req: IncomingMessage, path: string, ctx: Conte
       }
       const id = resto[1];
       if (id && resto.length === 3 && resto[2] === 'arquivo' && metodo === 'GET') {
+        if (ctx.fila.obter(id).etapa === 'editor') { json(404, { erro: 'Prévia editor só está disponível pelo gate de revisão.' }); return true; }
         const caminho = ctx.recebedor?.arquivoRecebido(id);
         if (!caminho || !res) { json(404, { erro: 'Prévia recebida indisponível.' }); return true; }
         const tamanho = (await stat(caminho)).size;
@@ -113,6 +115,7 @@ async function rotasExecutor(req: IncomingMessage, resto: string[], metodo: stri
     const sha = String(corpo.sha256 ?? '');
     ctx.fila.validarAssetEditor(resto[1], corpo.cerca, resto[3], sha);
     const bytes = await ctx.editorAsset(resto[1], resto[3], sha);
+    if (bytes.length > MAX_EDITOR_ASSET_BYTES) { json(413, { erro: 'Asset editor excede o limite antes da codificação base64.' }); return true; }
     json(200, { assetId: resto[3], sha256: sha, bytes: bytes.length, base64: bytes.toString('base64') });
     return true;
   }

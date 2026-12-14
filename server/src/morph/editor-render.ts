@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import type { JobRender, RecebidoRender } from '../../../shared/morph.js';
 import { transacao } from '../banco.js';
 import { ErroFila, type FilaRender } from './fila.js';
 import { Arquivos, blobDeHash } from './arquivos.js';
 import { resolverSeguro, sha256Arquivo } from './arquivos-seguranca.js';
 import type { EditorRenderSnapshot } from '../../../shared/morph.js';
-import { validarEditorSnapshot } from './editor-contract.js';
+import { MAX_EDITOR_ASSET_BYTES, MAX_EDITOR_ASSETS_BYTES, validarEditorSnapshot } from './editor-contract.js';
 export { EditorRenderErro, hashEditorInput, validarEditorSnapshot } from './editor-contract.js';
 import { EditorRenderErro } from './editor-contract.js';
 import { canonico } from './validacao.js';
@@ -16,16 +16,20 @@ export interface RevisaoEditor {
   abrir(canal: string, episodio: string, ref: string): Promise<{ revisao: { id: string; hash: string; ativos: { id: string; sha256: string }[] }; timeline: unknown }>;
   listar(canal: string, episodio: string): Promise<{ cabeca: string | null; revisoes: { id: string; hash: string; atual: boolean }[] }>;
 }
+export interface LimitesAssetsEditor { porAsset: number; total: number }
 
 /** Registers immutable editor jobs in the canonical render queue and gates accepted previews by OCE-67 head hash. */
 export class EditorRenderJobs {
   private readonly serial = new Map<string, Promise<unknown>>();
-  constructor(private readonly db: DatabaseSync, private readonly fila: FilaRender, private readonly revisoes: RevisaoEditor, private readonly arquivos: Arquivos) {
+  constructor(private readonly db: DatabaseSync, private readonly fila: FilaRender, private readonly revisoes: RevisaoEditor, private readonly arquivos: Arquivos,
+    private readonly limites: LimitesAssetsEditor = { porAsset: MAX_EDITOR_ASSET_BYTES, total: MAX_EDITOR_ASSETS_BYTES }) {
     db.exec(`CREATE TABLE IF NOT EXISTS morph_editor_render_jobs (
       operation_id TEXT PRIMARY KEY, job_id TEXT NOT NULL UNIQUE, canal TEXT NOT NULL, episodio TEXT NOT NULL,
       revision_id TEXT NOT NULL, revision_hash TEXT NOT NULL, input_hash TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'pendente',
       recebido TEXT, atualizado_em TEXT NOT NULL)`);
     db.exec(`CREATE TABLE IF NOT EXISTS morph_editor_render_assets(job_id TEXT NOT NULL,asset_id TEXT NOT NULL,sha256 TEXT NOT NULL,source_rel TEXT NOT NULL,PRIMARY KEY(job_id,asset_id))`);
+    const colunas = db.prepare('PRAGMA table_info(morph_editor_render_assets)').all() as { name: string }[];
+    if (!colunas.some(c => c.name === 'bytes')) db.exec('ALTER TABLE morph_editor_render_assets ADD COLUMN bytes INTEGER NOT NULL DEFAULT -1');
   }
 
   async criar(canal: string, episodio: string, value: unknown): Promise<{ job: JobRender; reaproveitado: boolean }> {
@@ -47,9 +51,17 @@ export class EditorRenderJobs {
     const permitidos = new Map(aberta.revisao.ativos.map(a => [a.id, a.sha256]));
     if (editor.assets.some(a => permitidos.get(a.id) !== a.sha256)) throw new EditorRenderErro(409, 'ASSET_FORA_REVISAO', 'Manifesto contém asset não pertencente à revisão exata.');
     const raizCanal = await this.arquivos.pastaDoCanal(canal);
+    let totalAssets = 0;
+    const tamanhos = new Map<string, number>();
     for (const asset of editor.assets) {
       const sourceRel = blobDeHash(asset.sha256);
       const source = await resolverSeguro(raizCanal, sourceRel).catch(() => null);
+      if (!source) throw new EditorRenderErro(422, 'ASSET_INDISPONIVEL', 'Asset unavailable in OCE-67 storage.');
+      const tamanho = (await stat(source)).size;
+      if (tamanho > this.limites.porAsset) throw new EditorRenderErro(413, 'ASSET_GRANDE', `Asset ${asset.id} exceeds the per-file byte limit.`);
+      totalAssets += tamanho;
+      if (totalAssets > this.limites.total) throw new EditorRenderErro(413, 'ASSETS_GRANDES', 'Editor asset manifest exceeds the aggregate byte limit.');
+      tamanhos.set(asset.id, tamanho);
       if (!source || await sha256Arquivo(source) !== asset.sha256) throw new EditorRenderErro(422, 'ASSET_INDISPONIVEL', `Asset ${asset.id} não confere no armazenamento OCE-67.`);
     }
 
@@ -62,8 +74,8 @@ export class EditorRenderJobs {
     transacao(this.db, () => {
       this.db.prepare('INSERT OR IGNORE INTO morph_editor_render_jobs(operation_id,job_id,canal,episodio,revision_id,revision_hash,input_hash,estado,atualizado_em) VALUES(?,?,?,?,?,?,?,\'pendente\',?)')
         .run(editor.operationId, job.id, canal, episodio, editor.revisionId, aberta.revisao.hash, editor.inputHash, new Date().toISOString());
-      for (const asset of editor.assets) this.db.prepare('INSERT OR IGNORE INTO morph_editor_render_assets(job_id,asset_id,sha256,source_rel) VALUES(?,?,?,?)')
-        .run(job.id, asset.id, asset.sha256, blobDeHash(asset.sha256));
+      for (const asset of editor.assets) this.db.prepare('INSERT OR IGNORE INTO morph_editor_render_assets(job_id,asset_id,sha256,source_rel,bytes) VALUES(?,?,?,?,?)')
+        .run(job.id, asset.id, asset.sha256, blobDeHash(asset.sha256), tamanhos.get(asset.id) ?? 0);
     });
     return { job, reaproveitado };
   }
@@ -72,11 +84,24 @@ export class EditorRenderJobs {
     const job = this.fila.obter(jobId);
     const editor = job.etapa === 'editor' ? validarEditorSnapshot(job.entradas.editor) : null;
     const wanted = editor?.assets.find(a => a.id === assetId && a.sha256 === sha256);
-    const row = this.db.prepare('SELECT source_rel FROM morph_editor_render_assets WHERE job_id=? AND asset_id=? AND sha256=?').get(jobId, assetId, sha256) as { source_rel: string } | undefined;
+    const row = this.db.prepare('SELECT source_rel,bytes FROM morph_editor_render_assets WHERE job_id=? AND asset_id=? AND sha256=?').get(jobId, assetId, sha256) as { source_rel: string; bytes: number } | undefined;
     if (!wanted || !row) throw new EditorRenderErro(404, 'ASSET_NAO_ALLOWLISTED', 'Asset não pertence ao snapshot deste job.');
     const root = await this.arquivos.pastaDoCanal(String((this.db.prepare('SELECT canal FROM morph_editor_render_jobs WHERE job_id=?').get(jobId) as { canal: string }).canal));
+    const rows = this.db.prepare('SELECT source_rel,bytes FROM morph_editor_render_assets WHERE job_id=?').all(jobId) as { source_rel: string; bytes: number }[];
+    let totalAtual = 0;
+    for (const asset of rows) {
+      const caminho = await resolverSeguro(root, asset.source_rel);
+      const bytesAtuais = (await stat(caminho)).size;
+      if (bytesAtuais > this.limites.porAsset) throw new EditorRenderErro(413, 'ASSET_GRANDE', 'Editor asset exceeds the per-file byte limit before base64 encoding.');
+      totalAtual += bytesAtuais;
+      if (totalAtual > this.limites.total) throw new EditorRenderErro(413, 'ASSETS_GRANDES', 'Editor asset manifest exceeds the aggregate byte limit before base64 encoding.');
+    }
+    if (row.bytes > this.limites.porAsset) throw new EditorRenderErro(413, 'ASSET_GRANDE', 'Editor asset exceeds the per-file byte limit before base64 encoding.');
     const file = await resolverSeguro(root, row.source_rel);
+    const tamanho = (await stat(file)).size;
+    if (tamanho > this.limites.porAsset || (row.bytes >= 0 && tamanho !== row.bytes)) throw new EditorRenderErro(413, 'ASSET_GRANDE', 'Asset exceeds the byte limit or changed size after enqueue.');
     const bytes = await readFile(file);
+    if (bytes.byteLength > this.limites.porAsset) throw new EditorRenderErro(413, 'ASSET_GRANDE', 'Asset exceeds the per-file byte limit before base64 encoding.');
     if (createHash('sha256').update(bytes).digest('hex') !== sha256) throw new EditorRenderErro(409, 'ASSET_HASH_DIVERGENTE', 'Asset mudou depois do enqueue.');
     return bytes;
   }

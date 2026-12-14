@@ -10,6 +10,7 @@ import { problemasDoRelatorio } from './validacao.js';
 import { argsFfmpegVertical, ehVertical, entradasVertical, problemasEntradasVertical, timeoutVerticalMs } from './vertical.js';
 import { validarEditorSnapshot } from './editor-contract.js';
 import { resolverSeguro } from './arquivos-seguranca.js';
+import { MAX_EDITOR_ASSET_BYTES } from './editor-contract.js';
 
 /**
  * Executor de render do SamPC (ou de qualquer máquina). Sem IA: pega job da fila, roda o Motor MORPH,
@@ -51,7 +52,7 @@ export class ClienteFila {
   async asset(caminho: string, cerca: number, sha256Esperado: string): Promise<Buffer> {
     const resposta = await this.chamar(caminho, { cerca, sha256: sha256Esperado });
     if (resposta.status !== 200 || typeof resposta.corpo.base64 !== 'string' || resposta.corpo.sha256 !== sha256Esperado ||
-        typeof resposta.corpo.bytes !== 'number' || resposta.corpo.bytes > 256_000_000) throw new Definitivo('Dashboard recusou ou corrompeu um asset do snapshot editor.');
+        typeof resposta.corpo.bytes !== 'number' || resposta.corpo.bytes > MAX_EDITOR_ASSET_BYTES) throw new Definitivo('Dashboard recusou ou corrompeu um asset do snapshot editor.');
     const bytes = Buffer.from(resposta.corpo.base64, 'base64');
     if (bytes.length !== resposta.corpo.bytes || await hashBuffer(bytes) !== sha256Esperado) throw new Definitivo('SHA-256 do asset recebido diverge do snapshot.');
     return bytes;
