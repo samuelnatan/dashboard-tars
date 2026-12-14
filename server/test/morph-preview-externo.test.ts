@@ -133,7 +133,7 @@ test('rejects MP4 tracks without an audio or video handler and empty sample tabl
   for (const marker of ['vide', 'stts']) {
     const invalid = Buffer.from(f.bytes);
     if (marker === 'vide') invalid.write('    ', invalid.indexOf('vide'), 'ascii');
-    else invalid.writeUInt32BE(0, invalid.indexOf('stts') + 12);
+    else invalid.writeUInt32BE(0, invalid.indexOf('stts') + 8);
     await writeFile(f.output, invalid);
     await assert.rejects(() => f.service.registrar('canal-a', 'video-a', {
       ...f.body, bytes: invalid.length, sha256: hash(invalid),
